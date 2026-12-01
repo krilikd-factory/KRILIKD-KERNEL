@@ -190,4 +190,16 @@ if [ -z "$KG_BBG" ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-sta
     fi
   fi
 fi
+# A family without a boot-attested set of its own uses the owner's reviewed BBG pin
+# (.github/bbg-reviewed-pins.json: a revision taken from a boot-attested set of
+# another family, compile-checked on this one). No pin there still fails closed.
+if [ -z "$KG_BBG" ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-stable}" = stable ] && \
+   [[ "${IN_KVER:-}" =~ ^([0-9]+\.[0-9]+)\.x-(android[0-9]+)$ ]] && [ -f .github/bbg-reviewed-pins.json ]; then
+  BBG_FAMILY="${BASH_REMATCH[2]}-${BASH_REMATCH[1]}"
+  BBG_PINNED="$(jq -r --arg k "$BBG_FAMILY" '.[$k].bbg_commit // empty' .github/bbg-reviewed-pins.json)"
+  if [[ "$BBG_PINNED" =~ ^[0-9a-f]{40}$ ]]; then
+    KG_BBG="$BBG_PINNED"
+    echo "::notice::Stable BBG uses the reviewed pin for $BBG_FAMILY ($KG_BBG, from $(jq -r --arg k "$BBG_FAMILY" '.[$k].from' .github/bbg-reviewed-pins.json)); compile-checked on this family, not boot-attested."
+  fi
+fi
 echo "pin_bbg_commit=${KG_BBG}" >> "$GITHUB_OUTPUT"

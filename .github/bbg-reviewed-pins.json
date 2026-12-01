@@ -1,0 +1,15 @@
+{
+  "_doc": "Stable latest builds pin Baseband-guard (BBG) to a reviewed revision. A boot-attested known-good set for the same family/patch/root wins; when a family has none, the pin below is used instead of failing. Each pin is a revision already in a boot-attested set of another family, chosen by the owner on 2026-12-01; on the family below it is compile-checked in CI only, not boot-attested. No entry and no known-good set still fails closed.",
+  "android15-6.6": {
+    "bbg_commit": "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082",
+    "from": "android16-6.12-2026-03/KernelSU-Next",
+    "from_status": "boot_attested_only",
+    "on_this_family": "compile_checked_only"
+  },
+  "android14-6.1": {
+    "bbg_commit": "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082",
+    "from": "android16-6.12-2026-03/KernelSU-Next",
+    "from_status": "boot_attested_only",
+    "on_this_family": "compile_checked_only"
+  }
+}
