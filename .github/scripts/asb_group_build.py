@@ -200,6 +200,45 @@ def publish(run_id, target, page):
     print("Published kernel and companion artifacts to the configured ASB topic.")
 
 
+def references_from_runs():
+    """Build references for completed main.yml runs (6.12, 6.6, 6.1 order), so builds the owner
+    already flashed are published as they are. Each run must be a successful Build Kernels run
+    whose kernel artifact is the expected family; with the exec gate requested, its BuildInfo
+    must list EXECGATE."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    ids = [x.strip() for x in os.environ.get("ASB_BUILD_RUNS", "").split(",") if x.strip()]
+    if len(ids) != 3 or not all(x.isdecimal() for x in ids):
+        raise ValueError("ASB_BUILD_RUNS needs three run IDs: 6.12, 6.6, 6.1")
+    checked = {x.strip() for x in os.environ.get("ASB_DEVICE_CHECKED", "").split(",") if x.strip()}
+    if checked - set(TARGET_IDS.values()):
+        raise ValueError("ASB_DEVICE_CHECKED takes 612, 66 or 61")
+    gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() == "true"
+    prefixes = {TARGET_ORDER[0]: "6.12.69-", TARGET_ORDER[1]: "6.6.118-", TARGET_ORDER[2]: "6.1.157-"}
+    out = Path("build-references")
+    for target, run_id in zip(TARGET_ORDER, ids):
+        info = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}"))
+        if info.get("name") != "Build Kernels" or info.get("conclusion") != "success":
+            raise RuntimeError(f"Run {run_id} is not a successful Build Kernels run")
+        names = [a["name"] for a in json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"] if not a["expired"]]
+        kernels = [n for n in names if n.endswith("-AnyKernel3")]
+        if len(kernels) != 1 or not kernels[0].startswith(prefixes[target]) or "KernelSU-Next" not in kernels[0]:
+            raise RuntimeError(f"Run {run_id} does not hold the {target} KernelSU-Next kernel")
+        if gate:
+            info_name = kernels[0].replace("-KRILIKD-AnyKernel3", "-BuildInfo")
+            with tempfile.TemporaryDirectory() as tmp:
+                run("gh", "run", "download", run_id, "--repo", repo, "--name", info_name, "--dir", tmp)
+                if not any("EXECGATE" in p.read_text(errors="ignore") for p in Path(tmp).rglob("*.md")):
+                    raise RuntimeError(f"Run {run_id} was built without the exec gate")
+        family = TARGETS[target][0]
+        os.environ["ASB_EXEC_GATE"] = "true" if gate else "false"
+        features = feature_settings("KernelSU-Next", family)
+        ref = {"run_id": int(run_id), "target": target, "page_size": "4k", "root_flavor": "KernelSU-Next",
+               "features": features, "device_checked": TARGET_IDS[target] in checked}
+        folder = out / ("asb-build-reference-" + TARGET_IDS[target])
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "asb-build-reference.json").write_text(json.dumps(ref))
+
+
 def publish_group():
     """Send the three kernels and one copy of the shared files as one album."""
     repo = os.environ["GITHUB_REPOSITORY"]
@@ -273,17 +312,25 @@ def publish_group():
             if power in ("all", "sdp-900ma"): enabled.append("SDP900")
             if exec_gate: enabled.append("KRILIKD exec gate")
             feature_text = "⚙️ Запрошено для 6.12: " + ", ".join(enabled) + ". Для других ядер состав может отличаться."
-        links = []
+        links, devices = [], []
+        names = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("Ace 6", "6.6.118"),
+                 TARGET_ORDER[2]: ("OnePlus 12 / Ace 5", "6.1.157")}
         for target in TARGET_ORDER:
             entry = next(e for e in references if e["target"] == target)
-            label = {TARGET_ORDER[0]:"15/15R", TARGET_ORDER[1]:"Ace 6", TARGET_ORDER[2]:"12 / Ace 5"}[target]
-            links.append(f'<a href="https://github.com/{repo}/actions/runs/{entry["run_id"]}">{label}</a>')
-        text = ("🛠 <b>KRILIKD · тестовые ядра</b>\n"
-                "📱 OnePlus 15/15R · 6.12.69; Ace 6 · 6.6.118; OnePlus 12 / Ace 5 · 6.1.157\n"
-                f"🔑 {html.escape(', '.join(root for root in root_order if root in roots))} · 4K\n"
+            label, version = names[target]
+            links.append(f'<a href="https://github.com/{repo}/actions/runs/{entry["run_id"]}">{html.escape(label)}</a>')
+            status = ("✅ загрузка проверена на устройстве" if entry.get("device_checked")
+                      else "🧪 собрано в CI, загрузку проверьте у себя")
+            devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}")
+        gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")
+        text = ("⚡ <b>KRILIKD · ядра " + html.escape(", ".join(root for root in root_order if root in roots)) + "</b>\n"
+                "<i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i>\n\n"
+                + "\n".join(devices) + "\n\n"
+                "🔑 4K · менеджер и модули в этом же альбоме\n"
                 f"{feature_text}\n"
-                "Совместимость с прошивкой и успешная загрузка требуют проверки.\n"
-                "🔗 Сборки и артефакты: " + " · ".join(links))
+                + ("🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку\n" if gate else "")
+                + "⚠️ Перед прошивкой сохраните boot/init_boot и держите способ восстановления.\n"
+                "🔗 Сборки: " + " · ".join(links))
 
         # Telegram limits the entire multipart request, not only each document. Split at
         # 40 MB to leave room for encoding; every file is still sent exactly once.
@@ -329,6 +376,9 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["matrix"]:
             matrix()
         elif sys.argv[1:] == ["publish-group"]:
+            publish_group()
+        elif sys.argv[1:] == ["publish-runs"]:
+            references_from_runs()
             publish_group()
         else:
             main()

@@ -227,3 +227,66 @@ class GroupBuildTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishRunsTests(unittest.TestCase):
+    """publish-runs: builds the owner already flashed are published as they are."""
+    KERNELS = {"11": "6.12.69-android16-2026-03-KernelSU-Next-KRILIKD-AnyKernel3",
+               "22": "6.6.118-android15-2026-01-KernelSU-Next-KRILIKD-AnyKernel3",
+               "33": "6.1.157-android14-2025-12-KernelSU-Next-KRILIKD-AnyKernel3"}
+
+    def run_publish(self, runs="11,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None):
+        import tempfile
+        kernels = kernels or self.KERNELS
+        env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
+               "TG_TOKEN": "t", "TG_TOPIC": "3042", "TG_CHAT": "@AutoSystemBoost", "GITHUB_REPOSITORY": "owner/repo"}
+        captions = []
+        def fake_run(*args):
+            if args[:2] == ("gh", "api") and args[2].endswith("/artifacts?per_page=100"):
+                run_id = args[2].split("/")[-2]
+                names = [kernels[run_id], kernels[run_id].replace("-KRILIKD-AnyKernel3", "-BuildInfo"),
+                         "KernelSU_Next.apk", "NoMount-x", "VPNHide-x"]
+                return json.dumps({"artifacts": [{"name": n, "expired": False} for n in names]})
+            if args[:2] == ("gh", "api"):
+                return json.dumps({"name": name, "conclusion": "success"})
+            if args[:3] == ("gh", "run", "download"):
+                folder = Path(args[args.index("--dir") + 1]); folder.mkdir(parents=True, exist_ok=True)
+                (folder / ("summary.md" if args[args.index("--name") + 1].endswith("BuildInfo") else "payload")).write_text(buildinfo)
+                return ""
+            if args[0] == "curl":
+                media = json.loads(next(x[6:] for x in args if x.startswith("media=")))
+                captions.append(media[0]["caption"])
+                return json.dumps({"ok": True, "result": [None] * len(media)})
+            raise AssertionError(args)
+        def fake_subprocess(args, **kwargs):
+            if args[0] == "zip": Path(args[2]).write_bytes(b"zip")
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, env):
+            old = Path.cwd(); os.chdir(work)
+            try:
+                with patch.object(subject, "run", side_effect=fake_run), patch.object(subject.subprocess, "run", side_effect=fake_subprocess):
+                    subject.references_from_runs(); subject.publish_group()
+            finally:
+                os.chdir(old)
+        return captions
+
+    def test_publishes_flashed_builds_with_honest_check_status(self):
+        caption = self.run_publish()[0]
+        self.assertIn("<b>OnePlus 15/15R</b> · 6.12.69 — ✅ загрузка проверена на устройстве", caption)
+        self.assertIn("<b>Ace 6</b> · 6.6.118 — 🧪 собрано в CI", caption)
+        self.assertIn("<b>OnePlus 12 / Ace 5</b> · 6.1.157 — 🧪 собрано в CI", caption)
+        self.assertIn("KRILIKD exec gate", caption)
+        self.assertIn("actions/runs/11", caption)
+
+    def test_refuses_a_build_without_the_gate(self):
+        with self.assertRaises(RuntimeError):
+            self.run_publish(buildinfo="| Added | none |")
+
+    def test_refuses_wrong_family_order_or_run(self):
+        with self.assertRaises(RuntimeError):
+            self.run_publish(runs="22,11,33")
+        with self.assertRaises(RuntimeError):
+            self.run_publish(name="KRILIKD Update Check")
+        with self.assertRaises(ValueError):
+            self.run_publish(runs="11,22")
+        with self.assertRaises(ValueError):
+            self.run_publish(checked="99")

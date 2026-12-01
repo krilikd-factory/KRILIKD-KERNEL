@@ -3,9 +3,25 @@ on:
   workflow_dispatch:
     inputs:
       source_run:
-        description: 'Completed ASB group build run ID'
+        description: 'Completed ASB group build run ID (or leave empty and use build_runs)'
         type: string
-        required: true
+        required: false
+        default: ''
+      build_runs:
+        description: 'Instead: three Build Kernels run IDs, 6.12,6.6,6.1 (the builds already flashed)'
+        type: string
+        required: false
+        default: ''
+      device_checked:
+        description: 'With build_runs: targets whose boot the owner confirmed on a device (612,66,61)'
+        type: string
+        required: false
+        default: ''
+      exec_gate:
+        description: 'With build_runs: the builds carry the KRILIKD exec gate (checked in each BuildInfo)'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
   actions: read
@@ -16,6 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Validate source run
+        if: ${{ inputs.build_runs == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ inputs.source_run }}
@@ -23,15 +40,28 @@ jobs:
           case "$SOURCE_RUN" in ''|*[!0-9]*) exit 1;; esac
           gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,status --jq 'select(.workflowName == "KRILIKD · ASB group build" and .status == "completed")' | grep -q .
       - uses: actions/download-artifact@v7
+        if: ${{ inputs.build_runs == '' }}
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.source_run }}
           pattern: asb-build-reference-*
           path: build-references
       - name: Publish compiled files
+        if: ${{ inputs.build_runs == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
           TG_CHAT: '@AutoSystemBoost'
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
         run: python3 -I .github/scripts/asb_group_build.py publish-group
+      - name: Publish the given Build Kernels runs
+        if: ${{ inputs.build_runs != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
+          TG_CHAT: '@AutoSystemBoost'
+          TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
+          ASB_BUILD_RUNS: ${{ inputs.build_runs }}
+          ASB_DEVICE_CHECKED: ${{ inputs.device_checked }}
+          ASB_EXEC_GATE: ${{ inputs.exec_gate }}
+        run: python3 -I .github/scripts/asb_group_build.py publish-runs
