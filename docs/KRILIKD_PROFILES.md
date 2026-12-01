@@ -23,6 +23,7 @@ Brand: KRILIKD                     (uname -r: 6.12.69-android16-<KMI>-KRILIKD)
 Page size: 4k
 LTO: none                          (any LTO drops CONFIG_RUST on 6.12 with BTF; Android does not boot)
 Performance: bore_adios            (Perf + BORE + ADIOS, as Update Check sends it)
+Exec gate: off                     (opt-in: compatibility_patches=both+exec-gate, or krilikd_exec_gate in the ASB group build)
 ```
 
 ## ASB boundary

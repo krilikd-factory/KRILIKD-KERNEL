@@ -13,7 +13,9 @@ import os
 from collections import Counter
 from pathlib import Path
 
-FEATURE_ORDER = ("SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode", "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900")
+FEATURE_ORDER = ("SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode", "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE")
+# Opt-in features are never implied by the legacy feature_set "All".
+OPT_IN_ONLY = ("EXECGATE",)
 FEATURES = {
     "SUSFS": ("🛡️ SUSFS", "Kernel-side SUSFS integration; matching userspace remains required"),
     "NoMount": ("🧩 NoMount", "Mount metamodule integration; companion artifact is built separately"),
@@ -32,6 +34,7 @@ FEATURES = {
     "RK": ("🧊 Re-Kernel", "Pinned built-in Re-Kernel driver and its netlink transport"),
     "AWL": ("🌙 ASB wakeup blocker", "Bounded exact-name wakeup-source blocklist, empty by default"),
     "SDP900": ("🔌 OPLUS SDP 900 mA", "USB data-port SDP limit raised from 500 to 900 mA"),
+    "EXECGATE": ("🚪 KRILIKD exec gate (opt-in)", "Fail-safe post-exec hold for the KriZygisk monitor; disarmed until a root monitor arms it"),
 }
 
 # One guide for every feature generation: no separate, sparsely explained legacy
@@ -105,6 +108,10 @@ FEATURE_GUIDE = {
         "Changes only the OPLUS USB SDP data-port current limit from 500 to 900 mA for the reviewed Android 16 / 6.12 integration.",
         "Raises a negotiated data-port ceiling; it does not force 900 mA, change charging algorithms or guarantee faster charging.",
         "Cable, host port and device policy still determine current. Check /proc/sdp900ma and measure physically; build success is not charging validation."),
+    "EXECGATE": (
+        "Adds the built-in /dev/krilikd_exec_gate misc device (root, CAP_SYS_ADMIN, one opener) and a sched_process_exec probe; a connected monitor can hold a task that exec'd one of at most 8 exact paths until it releases it.",
+        "No scheduler, frequency or power policy. While disarmed the exec path pays one flag check; a held task waits at most 3000 ms.",
+        "Fail-safe: nothing is gated without a connected, armed monitor; close or monitor death releases every held task; more than 5 gated execs within 60 s turn the gate off until reboot. Zygote/KriZygisk behavior requires on-device validation."),
 }
 
 ASB_CONTROL_GUIDE = (
@@ -145,7 +152,7 @@ def read_json(path: Path):
 def enabled_features(raw: str) -> list[str]:
     tokens = [x.strip() for x in raw.split("+") if x.strip()]
     if raw.strip() == "All":
-        return list(FEATURE_ORDER)
+        return [x for x in FEATURE_ORDER if x not in OPT_IN_ONLY]
     return [x for x in FEATURE_ORDER if x in tokens] + [x for x in tokens if x not in FEATURE_ORDER]
 
 
@@ -540,6 +547,12 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
     if wakeup_sha:
         lines += ["### 🌙 ASB wakeup blocker", "",
                   f"Reviewed patch SHA-256 `{md(wakeup_sha)}`. Exact-name list, empty by default; physical suspend/modem/alarm/call/charging behavior is not attested.", ""]
+
+    gate_sha = env.get("KRILIKD_EXEC_GATE_SOURCE_SHA256")
+    if gate_sha:
+        lines += ["### 🚪 KRILIKD exec gate (opt-in)", "",
+                  f"Built-in source SHA-256 `{md(gate_sha)}`; no exported symbols. `/dev/krilikd_exec_gate` starts disarmed with an empty watch list; "
+                  "3000 ms hold cap, release on close, safe mode after more than 5 gated execs in 60 s. Zygote/KriZygisk behavior is not attested by the build.", ""]
 
     sdp_sha = env.get("OPLUS_SDP_900MA_PATCH_SHA256")
     if sdp_sha:

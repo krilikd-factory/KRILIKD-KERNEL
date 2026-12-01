@@ -11,6 +11,24 @@ No blind undervolt, overclock, thermal-limit bypass, fixed refresh-rate override
 IRQ-affinity mutation is included. Those changes require the actual OnePlus 15
 vendor/device tree and boot-tested stock KMI data. ASB remains the policy owner.
 
+## KRILIKD exec gate for KriZygisk (opt-in)
+
+- `CONFIG_KRILIKD_EXEC_GATE` (feature token `EXECGATE`) is a self-contained built-in driver for
+  `android14-6.1`, `android15-6.6` and `android16-6.12`, integrated by
+  `.github/scripts/krilikd_exec_gate_apply.py` at end-of-file anchors (no per-sublevel patch):
+  preflight first, idempotent re-run, partial integrations refused, provenance JSON in BuildInfo,
+  final-config `--require app.krilikd_exec_gate`.
+- Off by default everywhere: `compatibility_patches=*+exec-gate` (Build Kernels has no free input
+  slot) or `krilikd_exec_gate` in the ASB group build. `All`, scheduled builds and existing
+  known-good compositions do not get it; Update Check carries the token when it is recorded.
+- Fail-safe: inert without an armed root monitor, 3000 ms hold cap, release on close/monitor
+  death, safe mode after more than 5 gated execs in 60 s, fail open on allocation/task_work errors.
+  No exported symbols, so KMI and the KMI CRC guard are unaffected.
+- Verified here: arm64 clang `W=1`/`WERROR`/`CFI_CLANG` compile against upstream 6.1.157,
+  6.6.118 and 6.12.69, and a QEMU x86_64 6.12.69 run with KASAN/lockdep (protocol and race
+  stress). Not verified: an Android boot with the gate, KriZygisk client, SELinux on the ROM.
+  Protocol: [krilikd-exec-gate.md](krilikd-exec-gate.md).
+
 ## Update Check composition and physical boot evidence (kernel dev66)
 
 - **Known-good evidence and candidate policy are separate:** Update Check validates the selected

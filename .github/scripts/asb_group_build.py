@@ -39,6 +39,13 @@ def feature_settings(root, family):
         raise ValueError("Invalid performance or power feature selection")
     cfg["use_perf"] = perf if family == "6.12.x-android16" else ("false" if perf == "false" else "true")
     cfg["power_app_features"] = power if family == "6.12.x-android16" else "none"
+    # Opt-in KRILIKD exec gate (reviewed for all three group families). main.yml is
+    # at the 25-input limit, so it travels as a suffix of compatibility_patches.
+    gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() or "false"
+    if gate not in ("true", "false"):
+        raise ValueError("Invalid KRILIKD exec gate selection")
+    if gate == "true":
+        cfg["compatibility_patches"] += "+exec-gate"
     return cfg
 
 def matrix():
@@ -253,6 +260,8 @@ def publish_group():
             labels = {"use_susfs":"SUSFS", "use_nomount":"NoMount", "use_bbg":"BBG", "use_net":"NET", "use_ds":"DS", "use_ntsync":"NTSync", "use_bpf":"BPF", "use_vpnhide":"VPN", "use_usb_arsenal":"USB"}
             enabled = [label for key, label in labels.items() if sample.get(key) == "true"]
             compat = sample.get("compatibility_patches", "none")
+            exec_gate = compat.endswith("+exec-gate")
+            compat = compat.removesuffix("+exec-gate")
             if compat in ("both", "ptrace"): enabled.append("Ptrace")
             if compat in ("both", "unicode"): enabled.append("Unicode")
             perf = sample.get("use_perf")
@@ -262,6 +271,7 @@ def publish_group():
             if power in ("all", "both", "rekernel"): enabled.append("Re-Kernel")
             if power in ("all", "both", "wakeup-blocker"): enabled.append("ASB wakeup blocker")
             if power in ("all", "sdp-900ma"): enabled.append("SDP900")
+            if exec_gate: enabled.append("KRILIKD exec gate")
             feature_text = "⚙️ Запрошено для 6.12: " + ", ".join(enabled) + ". Для других ядер состав может отличаться."
         links = []
         for target in TARGET_ORDER:

@@ -83,6 +83,25 @@ Final config presence does not prove freezer compatibility, safe blocking of a p
 
 ---
 
+## KriZygisk exec gate (opt-in)
+
+| Feature | Description | Source / ABI |
+| --------- | ------------- | -------- |
+| KRILIKD exec gate | Off by default. Lets the KriZygisk monitor (root, ptrace-based Zygisk) hold a task that has just exec'd one of up to 8 exact paths (e.g. `/system/bin/app_process64`) before its first user-space instruction, so it can catch Zygote without tracing `init` for the whole boot. `android14-6.1`, `android15-6.6`, `android16-6.12`; feature token `EXECGATE` | `/dev/krilikd_exec_gate` / `CONFIG_KRILIKD_EXEC_GATE`, built-in `drivers/misc/krilikd_exec_gate.c` |
+
+Fail-safe by construction:
+
+- Nothing is held unless a monitor has the device open (root, `CAP_SYS_ADMIN`, one opener) **and** has armed it; Android boots exactly as without it otherwise.
+- A held task waits at most **3000 ms** (killable) and then runs; timeouts are counted and logged.
+- Closing the device, including the monitor crashing or being killed, disarms the gate and releases every held task at once.
+- More than 5 gated execs within 60 s switch the gate off for the rest of the boot (safe mode), so a Zygote crash loop is never slowed down by it.
+- Allocation, `task_work` or event-queue failures mean "do not hold".
+- Built in only, no exported symbols and no shared type changes: the KMI and the KMI CRC guard are unaffected. No module parameters, debugfs, procfs or sysfs files.
+
+Enable it with `compatibility_patches` = `both+exec-gate` (or `ptrace+`/`unicode+`/`none+exec-gate`) in **Build Kernels**, or `krilikd_exec_gate: true` in the ASB group build. `All` and scheduled builds never include it. SELinux policy is not changed: the node keeps the default `device` label and the monitor runs in the root manager's domain. Text protocol for the client: [krilikd-exec-gate.md](krilikd-exec-gate.md). Build evidence is not proof of Zygote or KriZygisk behavior on a device.
+
+---
+
 ## Debugging, Tracing & BPF
 
 | Feature | Description | Source |

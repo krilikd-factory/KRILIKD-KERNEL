@@ -24,6 +24,7 @@ if "USB" in _fs: feats.append("USB Arsenal")
 if "RK" in _fs: feats.append("Re-Kernel")
 if "AWL" in _fs: feats.append("ASB wakeup blocker (empty by default)")
 if "SDP900" in _fs: feats.append("OnePlus SDP 900 mA")
+if "EXECGATE" in _fs: feats.append("KRILIKD exec gate (opt-in; disarmed until KriZygisk arms it)")
 if env("PAGE_SIZE","4k")=="16k": feats.append("16 KB page size (ARM64)")
 
 def _read_prop(path, key):

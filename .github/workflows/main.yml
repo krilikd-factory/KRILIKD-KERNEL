@@ -110,13 +110,17 @@ on:
         type: boolean
         default: true
       compatibility_patches:
-        description: "Compatibility patches: both, ptrace only, unicode only, or none"
+        description: "Compatibility patches: both, ptrace only, unicode only, or none; +exec-gate adds the opt-in KriZygisk exec gate (6.1/6.6/6.12)"
         type: choice
         options:
           - both
           - ptrace
           - unicode
           - none
+          - both+exec-gate
+          - ptrace+exec-gate
+          - unicode+exec-gate
+          - none+exec-gate
         default: both
       use_bpf:
         description: "BPF Stack (BTF + eBPF + FUSE-BPF)"
@@ -645,15 +649,23 @@ jobs:
             F_DS=true;     F_NTSYNC=true;  F_PTRACE=true; F_UNICODE=true
             F_BPF=true;    F_PERF=true;    F_VPN=true;    F_USB=true; F_RK=true; F_AWL=true; F_SDP=true
             F_BORE=true;   F_ADIOS=true
+            # The exec gate is opt-in only: never part of a scheduled build.
+            F_EXECGATE=false
           else
             F_SUSFS="${{ inputs.use_susfs }}";   F_NOMOUNT="${{ inputs.use_nomount }}"
             F_BBG="${{ inputs.use_bbg }}";        F_NET="${{ inputs.use_net }}"
             F_DS="${{ inputs.use_ds }}";          F_NTSYNC="${{ inputs.use_ntsync }}"
+            # The dispatch form is at GitHub's 25-input limit, so the opt-in
+            # KriZygisk exec gate rides on this choice as a "+exec-gate" suffix.
             case "${{ inputs.compatibility_patches }}" in
-              both)    F_PTRACE=true;  F_UNICODE=true ;;
-              ptrace)  F_PTRACE=true;  F_UNICODE=false ;;
-              unicode) F_PTRACE=false; F_UNICODE=true ;;
-              none)    F_PTRACE=false; F_UNICODE=false ;;
+              both)    F_PTRACE=true;  F_UNICODE=true;  F_EXECGATE=false ;;
+              ptrace)  F_PTRACE=true;  F_UNICODE=false; F_EXECGATE=false ;;
+              unicode) F_PTRACE=false; F_UNICODE=true;  F_EXECGATE=false ;;
+              none)    F_PTRACE=false; F_UNICODE=false; F_EXECGATE=false ;;
+              both+exec-gate)    F_PTRACE=true;  F_UNICODE=true;  F_EXECGATE=true ;;
+              ptrace+exec-gate)  F_PTRACE=true;  F_UNICODE=false; F_EXECGATE=true ;;
+              unicode+exec-gate) F_PTRACE=false; F_UNICODE=true;  F_EXECGATE=true ;;
+              none+exec-gate)    F_PTRACE=false; F_UNICODE=false; F_EXECGATE=true ;;
               *) echo "Unsupported compatibility_patches selection" >&2; exit 2 ;;
             esac
             F_BPF="${{ inputs.use_bpf }}"
@@ -698,6 +710,7 @@ jobs:
           [ "$F_RK" = "true" ] && FEATURES="${FEATURES}RK+"
           [ "$F_AWL" = "true" ] && FEATURES="${FEATURES}AWL+"
           [ "$F_SDP" = "true" ] && FEATURES="${FEATURES}SDP900+"
+          [ "$F_EXECGATE" = "true" ] && FEATURES="${FEATURES}EXECGATE+"
           FEATURES_NO_BORE="${FEATURES//BORE+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
@@ -2297,8 +2310,8 @@ jobs:
           USE_DS: ${{ inputs.use_ds || (github.event_name == 'schedule' && true) || false }}
           USE_NET: ${{ inputs.use_net || (github.event_name == 'schedule' && true) || false }}
           USE_NTSYNC: ${{ inputs.use_ntsync || (github.event_name == 'schedule' && true) || false }}
-          USE_PTRACE: ${{ github.event_name == 'schedule' || inputs.compatibility_patches == 'both' || inputs.compatibility_patches == 'ptrace' }}
-          USE_UNICODE: ${{ github.event_name == 'schedule' || inputs.compatibility_patches == 'both' || inputs.compatibility_patches == 'unicode' }}
+          USE_PTRACE: ${{ github.event_name == 'schedule' || startsWith(inputs.compatibility_patches, 'both') || startsWith(inputs.compatibility_patches, 'ptrace') }}
+          USE_UNICODE: ${{ github.event_name == 'schedule' || startsWith(inputs.compatibility_patches, 'both') || startsWith(inputs.compatibility_patches, 'unicode') }}
           USE_BPF: ${{ inputs.use_bpf || (github.event_name == 'schedule' && true) || false }}
           # Resolve the preview from the same composed feature set as the builds;
           # scheduled runs have no inputs.use_perf value.

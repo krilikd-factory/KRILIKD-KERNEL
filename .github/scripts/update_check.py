@@ -28,7 +28,7 @@ MAX_LOG = 25
 # with whichever feature defaults main.yml happens to have today.
 FEATURE_ORDER = (
     "SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode",
-    "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900",
+    "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE",
 )
 FEATURE_INPUTS = {
     "SUSFS": "use_susfs", "NoMount": "use_nomount", "BBG": "use_bbg",
@@ -64,6 +64,9 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
     compat = ("Ptrace" in enabled, "Unicode" in enabled)
     inputs["compatibility_patches"] = {(True, True): "both", (True, False): "ptrace",
                                       (False, True): "unicode", (False, False): "none"}[compat]
+    if "EXECGATE" in enabled:
+        # main.yml carries the opt-in exec gate as a suffix of this choice (25-input limit).
+        inputs["compatibility_patches"] += "+exec-gate"
     inputs["use_perf"] = ("bore_adios" if "ADIOS" in enabled else "bore") if "BORE" in enabled else ("true" if "Perf" in enabled else "false")
     inputs["power_app_features"] = POWER_INPUTS[tuple(name in enabled for name in ("RK", "AWL", "SDP900"))]
     return canonical, inputs

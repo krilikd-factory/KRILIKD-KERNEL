@@ -84,10 +84,10 @@ The dispatch form deliberately stays at GitHub's maximum of 25 inputs. Two group
 
 | Grouped input | Choices |
 | --- | --- |
-| Compatibility patches | `both`, `ptrace`, `unicode`, `none` |
+| Compatibility patches | `both`, `ptrace`, `unicode`, `none`, and the same four with `+exec-gate` (`both+exec-gate`, ...) |
 | Re-Kernel / ASB wakeup blocker / SDP 900 mA | `all`, `both`, `rekernel`, `wakeup-blocker`, `sdp-900ma`, `none` |
 
-These features apply only to `android16-6.12`; `all` adds SDP 900 mA to `both`. Selecting the wakeup blocker does not add a default block rule: its policy starts empty. Scheduled builds retain the previous all-features behavior.
+The `+exec-gate` suffix additionally builds the opt-in [KRILIKD exec gate](krilikd-exec-gate.md) into `android14-6.1`, `android15-6.6` and `android16-6.12` kernels (other families skip it with a warning); it is never part of `All` or of scheduled builds. The power features apply only to `android16-6.12`; `all` adds SDP 900 mA to `both`. Selecting the wakeup blocker does not add a default block rule: its policy starts empty. Scheduled builds retain the previous all-features behavior.
 
 ### Example: Current Android 15 / Linux 6.6 LTS
 

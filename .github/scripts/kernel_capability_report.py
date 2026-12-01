@@ -84,6 +84,11 @@ CAPABILITIES = {
         "runtime_paths": [],
         "asb_use": "external freezer integration through Re-Kernel Generic Netlink; ASB is not a second owner",
     },
+    "app.krilikd_exec_gate": {
+        "configs": ["CONFIG_KRILIKD_EXEC_GATE"],
+        "runtime_paths": ["/dev/krilikd_exec_gate"],
+        "asb_use": "none: opt-in KriZygisk post-exec hold; root single-opener, disarmed until armed, 3000 ms cap, released on close, 60 s safe mode; ASB is not an owner",
+    },
     "power.wakeup_blocker": {
         "configs": ["CONFIG_ASB_WAKEUP_BLOCKER"],
         "runtime_paths": ["/sys/kernel/asb_wakeup/blocklist", "/sys/kernel/asb_wakeup/blocked_events", "/sys/kernel/asb_wakeup/abi_version", "/sys/kernel/asb_wakeup/rule_stats"],

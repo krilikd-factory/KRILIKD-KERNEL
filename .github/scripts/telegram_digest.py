@@ -473,6 +473,10 @@ def main() -> int:
         if "unicode" in feats_on:
             flines2.append("- Unicode Fix")
             rlines2.append("- **Unicode Fix**")
+        if "execgate" in feats_on and fam in ("build-android14-6-1", "build-android15-6-6",
+                                              "build-android16-6-12"):
+            flines2.append("- KRILIKD exec gate (opt-in; disarmed until KriZygisk arms it)")
+            rlines2.append("- **KRILIKD exec gate** (opt-in; disarmed until KriZygisk arms it)")
         if "bpf" in feats_on:
             flines2.append("- BTF / eBPF / FUSE-BPF")
             rlines2.append("- **BTF / eBPF / FUSE-BPF**")

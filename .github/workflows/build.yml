@@ -600,6 +600,22 @@ jobs:
           kernel_version: ${{ inputs.kernel_version }}
           commit: ${{ env.PIN_USB_ARSENAL_COMMIT }}
 
+      # Opt-in only: the EXECGATE token is never implied by feature_set == 'All'.
+      # Runs after every context patch that touches drivers/misc (SDP900, NTSync)
+      # and only appends at end-of-file anchors, so their order cannot collide.
+      - name: Integrate KRILIKD exec gate (opt-in)
+        if: contains(inputs.feature_set, 'EXECGATE') && (inputs.version == 'android14-6.1' || inputs.version == 'android15-6.6' || inputs.version == 'android16-6.12')
+        uses: ./.github/actions/krilikd-exec-gate
+        with:
+          version: ${{ inputs.version }}
+
+      - name: Note exec gate is not integrated for this family
+        if: contains(inputs.feature_set, 'EXECGATE') && !(inputs.version == 'android14-6.1' || inputs.version == 'android15-6.6' || inputs.version == 'android16-6.12')
+        shell: bash
+        run: |
+          echo "::warning::KRILIKD exec gate is reviewed for android14-6.1, android15-6.6 and android16-6.12 only; not integrated into ${{ inputs.version }}."
+          echo "KRILIKD exec gate: not integrated into ${{ inputs.version }} (unreviewed family)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Apply OnePlus 15 integrity and scheduler config
         # This repository targets CPH2745/SM8850. Apply after DroidSpaces and
         # every other feature action: DroidSpaces requests POSIX_MQUEUE and
@@ -704,6 +720,13 @@ jobs:
               REQUIRE+=(--require charging.sdp_900ma)
             fi
           fi
+          case "${{ inputs.version }}" in
+            android14-6.1|android15-6.6|android16-6.12)
+              if [[ "+${{ inputs.feature_set }}+" == *"+EXECGATE+"* ]]; then
+                REQUIRE+=(--require app.krilikd_exec_gate)
+              fi
+              ;;
+          esac
           python3 -I .github/scripts/kernel_capability_report.py \
             --config kernel-final.config --feature-set "${{ inputs.feature_set }}" \
             --output kernel-capabilities.json "${REQUIRE[@]}"
@@ -768,6 +791,7 @@ jobs:
             ${{ github.workspace }}/rekernel-provenance.json
             ${{ github.workspace }}/asb-wakeup-blocker-provenance.json
             ${{ github.workspace }}/asb-wakeup-blocker-preflight.log
+            ${{ github.workspace }}/krilikd-exec-gate-provenance.json
             ${{ github.workspace }}/build-delta.json
             ${{ github.workspace }}/patch-inventory.json
             ${{ github.workspace }}/performance-patch-audit.json

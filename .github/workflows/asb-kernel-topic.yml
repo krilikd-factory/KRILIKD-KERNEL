@@ -39,6 +39,11 @@ on:
         options: [all, both, rekernel, wakeup-blocker, sdp-900ma, none]
         default: all
         required: true
+      krilikd_exec_gate:
+        description: 'KRILIKD exec gate for KriZygisk (opt-in, all three kernels; disarmed until the monitor arms it)'
+        type: boolean
+        default: false
+        required: false
       page_size_61:
         description: "OnePlus 12 · kernel page size"
         type: choice
@@ -91,6 +96,7 @@ jobs:
           ASB_DISABLED_FEATURES: ${{ inputs.disable_features }}
           ASB_PERF_MODE: ${{ inputs.perf_mode }}
           ASB_POWER_FEATURES: ${{ inputs.power_features }}
+          ASB_EXEC_GATE: ${{ inputs.krilikd_exec_gate }}
         run: python3 .github/scripts/asb_group_build.py matrix >> "$GITHUB_OUTPUT"
 
   build-and-publish:
@@ -115,6 +121,7 @@ jobs:
           ASB_DISABLED_FEATURES: ${{ inputs.disable_features }}
           ASB_PERF_MODE: ${{ inputs.perf_mode }}
           ASB_POWER_FEATURES: ${{ inputs.power_features }}
+          ASB_EXEC_GATE: ${{ inputs.krilikd_exec_gate }}
           ASB_DEFER_PUBLISH: "1"
         run: python3 -I .github/scripts/asb_group_build.py
       - uses: actions/upload-artifact@v7

@@ -65,6 +65,7 @@ Check the family, patch level, page size, root implementation and feature set **
 | 🧊 **Re-Kernel** | Built-in app and network event delivery for compatible userspace tools | Optional `android16-6.12` integration; third-party freezer compatibility is not assumed. |
 | ⚡ **SDP 900 mA** | Optional USB data-port input-limit adjustment | `android16-6.12`; actual charging behavior depends on the device and firmware. |
 | 🔧 **Ptrace · Unicode** | Compatibility fixes selected for matching kernel trees | Availability is family- and source-dependent. |
+| 🚪 **KRILIKD exec gate · EXECGATE** | Opt-in post-exec hold for the KriZygisk monitor (`/dev/krilikd_exec_gate`) | Off by default; `6.1`/`6.6`/`6.12`; disarmed until a root monitor arms it, 3000 ms cap, released on close. See [exec gate](docs/krilikd-exec-gate.md). |
 | 🧠 **Memory & pressure** | MGLRU, PSI and zram-related capabilities | ASB discovers available interfaces at runtime; exact support depends on the kernel. |
 
 **BORE, ADIOS, Re-Kernel, AWL and SDP 900 mA are available for the supported `android16-6.12` branch; they are not automatically present in every kernel.** AWL starts with an empty rule list. A configuration option alone does not guarantee that its interface is available or functional on a particular firmware.

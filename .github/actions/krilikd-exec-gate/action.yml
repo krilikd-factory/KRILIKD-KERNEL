@@ -1,0 +1,55 @@
+name: 'KRILIKD exec gate'
+description: 'Integrate the opt-in, fail-safe KriZygisk exec gate as a built-in misc driver and enable CONFIG_KRILIKD_EXEC_GATE'
+
+inputs:
+  version:
+    description: 'Kernel family; reviewed for android14-6.1, android15-6.6 and android16-6.12'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Preflight and integrate exec gate source
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel/common
+      run: |
+        set -euo pipefail
+        case "${{ inputs.version }}" in
+          android14-6.1|android15-6.6|android16-6.12) ;;
+          *)
+            echo "::error::KRILIKD exec gate has only been reviewed for android14-6.1, android15-6.6 and android16-6.12" >&2
+            exit 1
+            ;;
+        esac
+        SOURCE="${{ github.workspace }}/.github/kernel-src/krilikd_exec_gate/krilikd_exec_gate.c"
+        python3 -I "${{ github.workspace }}/.github/scripts/krilikd_exec_gate_apply.py" \
+          --tree "${{ github.workspace }}/kernel/common" \
+          --family "${{ inputs.version }}" \
+          --source "$SOURCE" \
+          --output "${{ github.workspace }}/krilikd-exec-gate-provenance.json"
+        [ "$(grep -Fcx 'obj-$(CONFIG_KRILIKD_EXEC_GATE)	+= krilikd_exec_gate.o' drivers/misc/Makefile)" -eq 1 ]
+        [ "$(grep -Fcx 'config KRILIKD_EXEC_GATE' drivers/misc/Kconfig)" -eq 1 ]
+        cmp -s "$SOURCE" drivers/misc/krilikd_exec_gate.c
+        if grep -Eq '\bEXPORT_SYMBOL[A-Z_]*[[:space:]]*\(' drivers/misc/krilikd_exec_gate.c; then
+          echo "::error::exec gate must not export symbols (KMI)" >&2
+          exit 1
+        fi
+        echo "KRILIKD_EXEC_GATE_SOURCE_SHA256=$(sha256sum "$SOURCE" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+    - name: Enable exec gate (disarmed until a monitor arms it)
+      uses: ./.github/actions/set-kernel-config
+      with:
+        config_list: |
+          CONFIG_KRILIKD_EXEC_GATE=y
+
+    - name: Summarize safety contract
+      shell: bash
+      run: |
+        {
+          echo '### KRILIKD exec gate (opt-in)'
+          echo '- Built-in `drivers/misc/krilikd_exec_gate.c`; no exported symbols, no KMI change.'
+          echo '- `/dev/krilikd_exec_gate`: mode 0600, CAP_SYS_ADMIN, one opener; at most 8 exact paths of 127 bytes.'
+          echo '- Nothing is gated until a monitor connects and arms it; close/monitor death disarms and releases all held tasks.'
+          echo '- A held task waits at most 3000 ms (killable). More than 5 gated execs within 60 s: safe mode until reboot.'
+          echo '- Build/config evidence is not boot, Zygote or KriZygisk validation.'
+        } >> "$GITHUB_STEP_SUMMARY"

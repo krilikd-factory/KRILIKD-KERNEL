@@ -1,5 +1,16 @@
 # KRILIKD — ядро для OnePlus 15 (ColorOS 17, GKI 6.12.69)
 
+## 01.12.2026: KRILIKD exec gate для KriZygisk (opt-in, по умолчанию выключен)
+
+- Новая встроенная функция `CONFIG_KRILIKD_EXEC_GATE` (токен `EXECGATE`) для
+  `android14-6.1`, `android15-6.6` и `android16-6.12`: монитор KriZygisk может
+  поймать Zygote сразу после `execve()`, не трассируя `init` всю загрузку.
+  Протокол и гарантии — [krilikd-exec-gate.md](krilikd-exec-gate.md).
+- Включается только явно: в **Build Kernels** — `compatibility_patches` с
+  суффиксом `+exec-gate` (свободных inputs нет, лимит 25), в групповой сборке
+  ASB — `krilikd_exec_gate: true`. `All`, scheduled-сборки и существующие
+  known-good наборы её не получают.
+
 ## 23.11.2026: сравнение файлов перед отправкой в Telegram
 
 - Бот сравнивает SHA-256 содержимого артефактов с последней успешной доставкой
@@ -143,6 +154,12 @@ KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, C
 
 `SDP900` применяет вендоренный `.github/patches/android16-6.12/oplus-sdp-900ma.patch` (WildKernels/kernel_patches `a9ccf6e`, `oneplus/0001-misc-oplus-sdp-900ma.patch`). На раннем boot он правит live device tree: лимит входного тока для обычного USB-порта данных (SDP) поднимается с 500 до 900 mA, включая таблицу мощности charger V2. Вендорные модули зарядки остаются стоковыми, DCP/CDP/PD не трогаются, все температурные ограничения работают как раньше. Состояние на устройстве: `cat /proc/sdp900ma`. Отключить без пересборки: параметр загрузки `oplus_sdp_900ma=0`, либо выбрать `both`. Для портов USB 2.0 это выше спецификации (500 mA); сборка не доказывает фактический ток зарядки.
 
+### KRILIKD exec gate (opt-in)
+
+`EXECGATE` копирует `.github/kernel-src/krilikd_exec_gate/krilikd_exec_gate.c` в `drivers/misc/` и программно добавляет `config KRILIKD_EXEC_GATE` (bool, default n) перед последним `endmenu` и строку объекта в конец Makefile — одинаково для 6.1, 6.6 и 6.12, без патчей под конкретный sublevel. До изменений скрипт проверяет версию дерева, прототип tracepoint `sched_process_exec`, `task_work_add`/`TWA_RESUME` и anchors; повторный запуск ничего не меняет, частичная интеграция отклоняется. Драйвер не экспортирует символы и не меняет общие типы, поэтому KMI и KMI CRC guard не затрагиваются.
+
+`/dev/krilikd_exec_gate` (0600, `CAP_SYS_ADMIN`, один открывший): монитор задаёт до 8 точных путей, `arm`, получает `exec <pid> <index>` и отпускает процесс `release <pid>`. Гарантии: без подключённого и взведённого монитора ничего не задерживается; задержка не дольше 3000 мс; закрытие устройства или смерть монитора отпускают всех; больше 5 задержанных exec за 60 с — safe mode до перезагрузки; любая ошибка выделения памяти или task_work означает «не задерживать». Финальный `.config` проверяется fail-closed (`app.krilikd_exec_gate`), provenance — в BuildInfo. SELinux: политика не меняется, узел получает стандартную метку `device`, монитор работает в домене root-менеджера (`su`).
+
 ### Исправления v13
 
 - Run 117316696254 падал на компиляции `asb_wakeup_blocker.c`: `list_for_each_entry_rcu`, `list_add_rcu`, `list_del_rcu` объявлены в `<linux/rculist.h>`, а не в `<linux/list.h>`. Патч теперь включает `<linux/rculist.h>` и собственный `<linux/asb_wakeup_blocker.h>`; тест проверяет соответствие includes используемым API.
@@ -153,7 +170,7 @@ KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, C
 
 В v10 форма **Build Kernels** содержит ровно **25 inputs** — верхний предел GitHub для `workflow_dispatch`. Прежние 27 inputs вызывали startup failure ещё до запуска jobs. Четыре независимых выбора сохранены в двух grouped choices:
 
-- `compatibility_patches`: `both`, `ptrace`, `unicode`, `none`;
+- `compatibility_patches`: `both`, `ptrace`, `unicode`, `none`; варианты с суффиксом `+exec-gate` (`both+exec-gate` и т. д.) дополнительно включают opt-in KRILIKD exec gate;
 - `power_app_features`: `all` (Re-Kernel + wakeup blocker + SDP 900 mA, по умолчанию), `both` (первые два), `rekernel`, `wakeup-blocker`, `sdp-900ma`, `none`.
 
 Resolver раскрывает choices в прежние feature flags; release-notes preview использует те же значения и не ссылается на удалённые inputs. Scheduled builds по-прежнему включают обе группы полностью. Regression разбирает YAML, проверяет лимит и все mappings, включая отсутствие устаревших ссылок.
@@ -217,19 +234,22 @@ Android на user-сборках не монтирует debugfs, поэтому
 | `.github/actions/rekernel/action.yml` | exact-commit интеграция Re-Kernel и provenance |
 | `.github/actions/asb-wakeup-blocker/action.yml` + `.github/patches/android16-6.12/asb-wakeup-blocker.patch` | reviewed blocker integration и пустой по умолчанию sysfs policy |
 | `.github/actions/oplus-sdp-900ma/action.yml` + `.github/patches/android16-6.12/oplus-sdp-900ma.patch` | вендоренный SDP 900 mA и проверка anchors |
+| `.github/actions/krilikd-exec-gate/action.yml` + `.github/scripts/krilikd_exec_gate_apply.py` + `.github/kernel-src/krilikd_exec_gate/` | opt-in exec gate для KriZygisk: preflight, идемпотентная интеграция, provenance |
 | `.github/scripts/device_evidence.py` | URL-only boot attestation, template и проверка полного device checklist |
 | `.github/workflows/update-check.yml` + `scripts/update_check.py` | проверка обновлений без auto-apply |
 | `.github/workflows/mark-known-good.yml` | ручное promotion только stable + явный evidence scope |
 | `scripts/kmi_crc_guard.py`, `scripts/stock_config_guard.py` | прежние защиты загрузки |
 | `tests/test_build_evidence.py` | regression новых contracts |
+| `tests/test_krilikd_exec_gate.py` | apply-скрипт на фейковом дереве, opt-in wiring, свойства безопасности C-кода |
 
 ## Что сознательно не реализовано / не утверждается
 
 - Никакие значения частот, voltage, thermal limits, IRQ affinity, camera/ISP, audio, modem или UFS QoS не hardcode'ятся.
 - Не заявляются проценты прироста FPS, снижения нагрева или расхода: для этого нужны A/B-замеры на OnePlus 15.
-- Не добавлены непроверенные SoC-specific writers, произвольный sysfs path/value ABI, persistent polling или app-specific политики; единственный новый ABI ограничен exact-name wakeup rules.
+- Не добавлены непроверенные SoC-specific writers, произвольный sysfs path/value ABI, persistent polling или app-specific политики; новые ABI ограничены exact-name wakeup rules и opt-in `/dev/krilikd_exec_gate` (только root-монитор, жёсткие лимиты, fail-safe).
 - Для SDP 900 mA реализован только early-boot device-tree patch и read-only `/proc/sdp900ma`; runtime-writer тока/напряжения в ASB не добавлен. Узел сообщает configured result, а не измеренный физический ток.
 - Не заданы wakeup-имена по умолчанию и не доказана безопасность блокировки любого конкретного источника. Suspend, modem, Wi‑Fi, alarms, calls и charging требуют полевой проверки.
 - Не утверждается совместимость конкретного freezer с Re-Kernel или фактическое unfreeze-by-event до on-device теста.
+- Не утверждается, что KriZygisk уже работает с exec gate: клиентская сторона реализуется отдельно; загрузка Zygote с gate проверяется на устройстве.
 - KMI guard, stock-config guard, `allow_version_mismatch` и вендорный thermal ownership не ослаблены.
 - Host tests, source-anchor apply check и успешная CI-сборка не равны boot/runtime validation на физическом устройстве.
