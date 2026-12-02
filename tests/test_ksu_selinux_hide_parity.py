@@ -8,11 +8,25 @@ UPSTREAM = (
     "static int backup_string_to_context_struct(struct policydb *pol, struct policydb *live_pol, struct sidtab *sidtabp,\n"
     "    char *scontext, struct context *ctx, u32 policy_generation, u32 def_sid);\n"
     "static void f(void) { (void)policy->latest_granting; }\n"
-    + parity.DECL_ANCHOR +
+    "typedef int (*setprocattr_fn)(const char *name, void *value, size_t size);\n"
     "static int __nocfi my_setprocattr(const char *name, void *value, size_t size)\n{\n"
     "    if (size && str[0] && str[0] != '\\n') {\n"
     "        if (str[size - 1] == '\\n') {\n            str[size - 1] = 0;\n            size--;\n        }\n"
-    + parity.BLOCK_OLD + "    return 0;\n}\n")
+    "        error = security_context_to_sid_live(value, size, &sid);\n"
+    "        if (error == -EAGAIN) {\n"
+    "            // stale type mark, use the dual parse\n"
+    "            error2 = security_context_to_sid_with_policy(backup_sepolicy, value, size, &tmp_sid, SECSID_NULL,\n"
+    "                                                         GFP_KERNEL, &sid, &error);\n"
+    "            if (error2 || error)\n"
+    "                return error2 ?: error;\n"
+    "        } else if (error) {\n"
+    "            return error;\n"
+    "        }\n"
+    "    }\n\n    new = prepare_creds();\n"
+    "    return 0;\n}\n")
+# The pinned upstream shape: exported function, __-prefixed helper.
+PINNED = UPSTREAM.replace("static int __nocfi my_setprocattr", "int __nocfi my_setprocattr").replace(
+    "error2 = security_context_to_sid_with_policy", "error2 = __security_context_to_sid_with_policy")
 
 
 class Parity(unittest.TestCase):
@@ -21,9 +35,16 @@ class Parity(unittest.TestCase):
         self.assertEqual(st, "patched")
         self.assertEqual(out.count("krilikd_setprocattr_parity(str + 1, size - 1);"), 1)
         self.assertIn("security_context_to_sid_live(value, size, &sid);", out)
-        self.assertLess(out.index("static noinline void krilikd_setprocattr_parity"), out.index(parity.DECL_ANCHOR))
+        self.assertIn("} else if (size > 1 && str[0] == '\\n') {", out)
+        self.assertLess(out.index("static noinline void krilikd_setprocattr_parity"), out.index("my_setprocattr(const char"))
         again, st2 = parity.patch_text(out)
         self.assertEqual((again, st2), (out, "already_patched"))
+
+    def test_pinned_upstream_shape(self):
+        out, st = parity.patch_text(PINNED)
+        self.assertEqual(st, "patched")
+        self.assertIn("__security_context_to_sid_with_policy", out)
+        self.assertEqual(out.count("krilikd_setprocattr_parity(str + 1, size - 1);"), 1)
 
     def test_changed_upstream_is_left_alone(self):
         changed = UPSTREAM.replace("// stale type mark, use the dual parse", "// changed upstream")

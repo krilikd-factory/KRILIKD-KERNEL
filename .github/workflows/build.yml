@@ -467,6 +467,9 @@ jobs:
           python3 -I .github/scripts/ksu_selinux_hide_parity.py --tree "$GITHUB_WORKSPACE/kernel" \
             --output "$GITHUB_WORKSPACE/ksu-selinux-hide-parity.json"
           cat "$GITHUB_WORKSPACE/ksu-selinux-hide-parity.json"
+          if grep -q '"anchor_missing' "$GITHUB_WORKSPACE/ksu-selinux-hide-parity.json"; then
+            echo "::warning::KernelSU selinux_hide changed upstream: the attr/current timing parity was NOT applied (review .github/scripts/ksu_selinux_hide_parity.py)"
+          fi
 
       - name: Baseband Guard
         if: (contains(inputs.feature_set, 'BBG') || inputs.feature_set == 'All')
