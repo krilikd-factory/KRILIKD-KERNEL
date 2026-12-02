@@ -69,8 +69,13 @@ rings = "".join(f'<ellipse cx="{f(CX)}" cy="{f(fy)}" rx="{f(r*S)}" ry="{f(r*S*0.
 
 if V == "card":
     t1, t2, fs1, fs2, ls1 = 54, 190, 128, 40, 18
-    chips = [("left", 150, 360, "🔑 <b>KernelSU</b> Next"), ("left", 150, 650, "🛡 <b>SUSFS</b> · NoMount"),
-             ("right", 150, 360, "⚙️ <b>BORE</b> + ADIOS"), ("right", 150, 650, "🚪 <b>Exec gate</b> for KriZygisk")]
+    # Every feature of the KRILIKD family, five glass pills a side (fix: the cover showed 4 of 18).
+    ys = (292, 396, 500, 604, 708)
+    left = ("🔑 <b>KernelSU</b> Next", "🛡 <b>SUSFS</b> · NoMount", "🕵️ <b>VPN Hide</b> · Ptrace fix",
+            "🧱 <b>Baseband</b> Guard", "🔌 <b>USB</b> Arsenal · SDP 900 mA")
+    right = ("⚙️ <b>BORE</b> + ADIOS", "🚪 <b>Exec gate</b> for KriZygisk", "🔋 <b>Re-Kernel</b> · Wakeup blocker",
+             "🌐 <b>NET</b> · BBR · CAKE", "🧬 <b>BPF</b> · NTSync · DroidSpaces")
+    chips = [("left", 70, y, t) for y, t in zip(ys, left)] + [("right", 70, y, t) for y, t in zip(ys, right)]
 else:
     t1, t2, fs1, fs2, ls1 = 54, 190, 128, 40, 18
     chips = [("left", 150, 360, "🔑 <b>KernelSU</b> Next"), ("left", 150, 650, "🛡 <b>SUSFS</b> · NoMount"),
