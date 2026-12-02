@@ -5,6 +5,8 @@
 
 <div align="center">
 
+<img src="assets/banner.png" alt="KRILIKD Kernel" width="88%">
+
 # ⚡ KRILIKD Kernel
 
 **Кастомное GKI-ядро для устройств OnePlus**<br>

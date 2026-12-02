@@ -5,6 +5,8 @@
 
 <div align="center">
 
+<img src="docs/assets/banner.png" alt="KRILIKD Kernel" width="88%">
+
 # ⚡ KRILIKD Kernel
 
 **Custom GKI kernels for OnePlus devices**<br>
