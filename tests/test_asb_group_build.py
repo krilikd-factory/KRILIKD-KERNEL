@@ -121,10 +121,20 @@ class GroupBuildTests(unittest.TestCase):
                         folder = Path(args[args.index("--dir") + 1])
                         (folder / "payload").write_bytes(b"data")
                         return ""
+                    if args[0] == "curl" and args[-1].endswith("/sendMessage"):
+                        text = next(item[5:] for item in args if item.startswith("text="))
+                        self.assertIn("ниже: ядра, менеджер, модули", text)
+                        self.assertFalse(any(a.startswith("--form") and "document" in a for a in args))
+                        return json.dumps({"ok": True, "result": {}})
                     if args[0] == "curl":
-                        media = json.loads(args[args.index("media=" + next(
-                            item[6:] for item in args if item.startswith("media=")))][6:])
+                        media = json.loads(next(item[6:] for item in args if item.startswith("media=")))
                         self.assertEqual(len(media), 6)
+                        self.assertFalse(any("caption" in item for item in media), "files carry no caption")
+                        files = [a for a in args if a.startswith("file")]
+                        self.assertTrue(files[0].endswith("3-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[1].endswith("2-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[2].endswith("1-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[3].endswith("/payload"), "manager after the kernels")
                         return json.dumps({"ok": True, "result": [None] * len(media)})
                     raise AssertionError(args)
                 def fake_subprocess(args, **kwargs):
@@ -135,7 +145,9 @@ class GroupBuildTests(unittest.TestCase):
                     subject.publish_group()
                 downloads = [args for args in calls if args[:3] == ("gh", "run", "download")]
                 self.assertEqual(downloads[0][3], "3", "OnePlus 15/15R must publish first")
-                self.assertEqual(sum(args[0] == "curl" for args in calls), 1)
+                self.assertEqual(sum(args[0] == "curl" for args in calls), 2)
+                self.assertTrue(next(a for a in calls if a[0] == "curl")[-1].endswith("/sendMessage"),
+                                "the description goes first")
                 self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 6)
             finally:
                 os.chdir(old)
@@ -161,9 +173,12 @@ class GroupBuildTests(unittest.TestCase):
                         downloads.append((args[3], args[args.index("--name") + 1]))
                         (Path(args[args.index("--dir") + 1]) / "payload").write_bytes(b"data")
                         return ""
+                    if args[0] == "curl" and args[-1].endswith("/sendMessage"):
+                        captions.append(next(x[5:] for x in args if x.startswith("text=")))
+                        return json.dumps({"ok": True, "result": {}})
                     if args[0] == "curl":
                         raw = next(x[6:] for x in args if x.startswith("media="))
-                        media = json.loads(raw); captions.append(media[0]["caption"])
+                        media = json.loads(raw)
                         return json.dumps({"ok": True, "result": [None] * len(media)})
                     raise AssertionError(args)
                 def fake_subprocess(args, **kwargs):
@@ -253,9 +268,12 @@ class PublishRunsTests(unittest.TestCase):
                 folder = Path(args[args.index("--dir") + 1]); folder.mkdir(parents=True, exist_ok=True)
                 (folder / ("summary.md" if args[args.index("--name") + 1].endswith("BuildInfo") else "payload")).write_text(buildinfo)
                 return ""
+            if args[0] == "curl" and args[-1].endswith("/sendMessage"):
+                captions.append(next(x[5:] for x in args if x.startswith("text=")))
+                return json.dumps({"ok": True, "result": {}})
             if args[0] == "curl":
                 media = json.loads(next(x[6:] for x in args if x.startswith("media=")))
-                captions.append(media[0]["caption"])
+                assert not any("caption" in item for item in media)
                 return json.dumps({"ok": True, "result": [None] * len(media)})
             raise AssertionError(args)
         def fake_subprocess(args, **kwargs):

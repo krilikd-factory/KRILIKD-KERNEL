@@ -292,7 +292,12 @@ def publish_group():
                     file = files[0]
                 if file.stat().st_size > 49_000_000:
                     raise RuntimeError("Artifact exceeds Telegram upload limit: " + name)
-                attachments.append(file)
+                kind = 0 if name.endswith("-AnyKernel3") else 1 if name.endswith(".apk") else 2
+                attachments.append((kind, len(attachments), file))
+        # Files go out after the description, grouped: kernels (device order), then the
+        # manager(s), then the shared modules.
+        kinds = {kind for kind, _, _ in attachments}
+        attachments = [file for _, _, file in sorted(attachments)]
         sample = references[0].get("features")
         feature_text = "Настройки сборки — в действиях GitHub."
         if sample:
@@ -326,12 +331,19 @@ def publish_group():
         text = ("⚡ <b>KRILIKD · ядра " + html.escape(", ".join(root for root in root_order if root in roots)) + "</b>\n"
                 "<i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i>\n\n"
                 + "\n".join(devices) + "\n\n"
-                "🔑 4K · менеджер и модули в этом же альбоме\n"
+                "🔑 4K · " + "ниже: " + ", ".join(
+                    part for flag, part in ((0 in kinds, "ядра"), (1 in kinds, "менеджер"), (2 in kinds, "модули")) if flag) + "\n"
                 f"{feature_text}\n"
                 + ("🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку\n" if gate else "")
                 + "⚠️ Перед прошивкой сохраните boot/init_boot и держите способ восстановления.\n"
                 "🔗 Сборки: " + " · ".join(links))
 
+        # The description is its own message; the files follow it as captionless albums,
+        # so the post reads top-down instead of text wedged between documents.
+        telegram("sendMessage", "chat_id=" + os.environ["TG_CHAT"], "message_thread_id=" + topic,
+                 "parse_mode=HTML", "link_preview_options=" + json.dumps({"is_disabled": True}),
+                 "text=" + text)
+        print("Published the description", flush=True)
         # Telegram limits the entire multipart request, not only each document. Split at
         # 40 MB to leave room for encoding; every file is still sent exactly once.
         groups, current, size = [], [], 0
@@ -348,18 +360,13 @@ def publish_group():
             cmd = ["curl", "--silent", "--show-error", "--fail-with-body", "--max-time", "300",
                    "--form-string", "chat_id=" + os.environ["TG_CHAT"],
                    "--form-string", "message_thread_id=" + topic]
-            caption = text if group_index == 0 else "📦 Остальные файлы сборки KRILIKD"
             if len(group) == 1:
-                cmd += ["--form", f"document=@{group[0]}", "--form-string", "caption=" + caption,
-                        "--form-string", "parse_mode=HTML",
+                cmd += ["--form", f"document=@{group[0]}",
                         "https://api.telegram.org/bot" + token + "/sendDocument"]
             else:
                 media = []
                 for index, path in enumerate(group):
-                    item = {"type": "document", "media": "attach://file" + str(index)}
-                    if index == 0:
-                        item.update(caption=caption, parse_mode="HTML")
-                    media.append(item)
+                    media.append({"type": "document", "media": "attach://file" + str(index)})
                     cmd += ["--form", f"file{index}=@{path}"]
                 cmd += ["--form-string", "media=" + json.dumps(media, ensure_ascii=False),
                         "https://api.telegram.org/bot" + token + "/sendMediaGroup"]
