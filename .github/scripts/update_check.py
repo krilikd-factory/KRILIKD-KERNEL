@@ -95,7 +95,7 @@ def select_build_composition(kg_all: dict, requested_key: str = "") -> tuple[str
 
 
 def select_automatic_candidate_composition(kg_all: dict, requested_key: str = "") -> tuple[str, str, dict[str, str]] | None:
-    """Compose the automatic candidate explicitly with BORE, without rewriting attestation.
+    """Compose the automatic candidate explicitly with BORE and the exec gate, without rewriting attestation.
 
     known-good.feature_set remains the exact composition that physically booted. The
     automatic update candidate is a new, explicitly un-attested composition instead.
@@ -113,6 +113,10 @@ def select_automatic_candidate_composition(kg_all: dict, requested_key: str = ""
         enabled.append("BORE")
     if "ADIOS" not in enabled:
         enabled.append("ADIOS")
+    # The owner runs KriZygisk on the KRILIKD exec gate (no ptrace of init). A known-good entry
+    # promoted from a build without it must not silently drop the gate from the next candidate.
+    if "EXECGATE" not in enabled:
+        enabled.append("EXECGATE")
     canonical, inputs = dispatch_inputs_for_feature_set("+".join(enabled))
     return key, canonical, inputs
 

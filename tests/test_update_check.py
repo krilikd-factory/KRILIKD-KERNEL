@@ -178,7 +178,10 @@ class UpdateCheckFeatureInheritanceTest(unittest.TestCase):
         self.assertIn("BORE", candidate.split("+"))
         self.assertIn("ADIOS", candidate.split("+"))
         self.assertEqual(inputs["use_perf"], "bore_adios")
+        self.assertIn("EXECGATE", candidate.split("+"))
+        self.assertEqual(inputs["compatibility_patches"], "both+exec-gate")
         self.assertNotIn("BORE", kg_all[key]["feature_set"].split("+"))
+        self.assertNotIn("EXECGATE", kg_all[key]["feature_set"].split("+"))
         self.assertEqual(json.dumps(kg_all, sort_keys=True), before)
 
     def test_live_known_good_keeps_bore_adios_and_is_not_rewritten(self):
@@ -189,6 +192,8 @@ class UpdateCheckFeatureInheritanceTest(unittest.TestCase):
         self.assertIn("BORE", candidate.split("+"))
         self.assertIn("ADIOS", candidate.split("+"))
         self.assertEqual(inputs["use_perf"], "bore_adios")
+        # The live entry came from a build without the gate; the candidate still carries it.
+        self.assertTrue(inputs["compatibility_patches"].endswith("+exec-gate"))
         self.assertEqual(json.dumps(kg_all, sort_keys=True), before)
 
     def test_automatic_bore_policy_fails_closed_without_perf_or_supported_family(self):
