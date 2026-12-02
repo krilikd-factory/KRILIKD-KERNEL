@@ -455,6 +455,19 @@ jobs:
           sublevel: ${{ steps.extract.outputs.sublevel }}
           root_flavor: ${{ inputs.root_flavor }}
 
+      - name: KernelSU selinux_hide timing parity
+        # Detectors time two failing attr/current writes in app_zygote; the hide hook made the
+        # unknown-type write the dearer one, the reverse of a stock kernel. The patch gives the
+        # newline-prefixed write the same (discarded) parse work; results and errors unchanged.
+        # Applied only where the reviewed anchors match; otherwise the source stays as it is.
+        if: inputs.root_flavor != '' && inputs.root_flavor != 'none'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/ksu_selinux_hide_parity.py --tree "$GITHUB_WORKSPACE/kernel" \
+            --output "$GITHUB_WORKSPACE/ksu-selinux-hide-parity.json"
+          cat "$GITHUB_WORKSPACE/ksu-selinux-hide-parity.json"
+
       - name: Baseband Guard
         if: (contains(inputs.feature_set, 'BBG') || inputs.feature_set == 'All')
         uses: ./.github/actions/bbg
