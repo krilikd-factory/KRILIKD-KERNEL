@@ -57,7 +57,7 @@ jobs:
             id="$(echo "$id" | tr -d ' ')"
             [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::bad run id $id"; exit 1; }
             info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")"
-            [ "$(jq -r .name <<< "$info")" = "Build Kernels" ] && [ "$(jq -r .conclusion <<< "$info")" = success ] \
+            [ "$(jq -r .path <<< "$info")" = ".github/workflows/main.yml" ] && [ "$(jq -r .conclusion <<< "$info")" = success ] \
               || { echo "::error::run $id is not a successful Build Kernels run"; exit 1; }
             [ -n "$first" ] || first="$id"
             names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')"
