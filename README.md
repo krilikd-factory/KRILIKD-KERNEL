@@ -6,7 +6,7 @@
 <div align="center">
 
 <p align="center">
-  <img src="docs/assets/cover.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%"><br><a href="https://github.com/krilikd-factory/KRILIKD-kernel"><img src="docs/assets/cover-rail-1.svg" alt="KRILIKD Kernel" width="33.33%"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/cover-rail-2.svg" alt="KriZygisk" width="33.33%"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/cover-rail-3.svg" alt="AutoSystemBoost" width="33.33%"></a>
+  <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-kernel"><img src="docs/assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
 </p>
 <p align="center"><sub>▲ Tap a card to open that project</sub></p>
 
