@@ -9,8 +9,6 @@
   <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-kernel"><img src="docs/assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
 </p>
 
-# ⚡ KRILIKD Kernel
-
 **Custom GKI kernels for OnePlus devices**<br>
 KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 
