@@ -5,7 +5,7 @@
 
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="KRILIKD Kernel" width="88%">
+<img src="docs/assets/cover.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%">
 
 # ⚡ KRILIKD Kernel
 
