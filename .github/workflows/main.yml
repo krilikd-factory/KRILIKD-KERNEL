@@ -2566,6 +2566,14 @@ jobs:
       COMMIT_MODE: ${{ needs.resolve-sources.outputs.commit_mode }}
       NEEDS_JSON: ${{ toJSON(needs) }}
     steps:
+      - name: Check out the change report script
+        if: ${{ env.TG_TOKEN != '' }}
+        uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - name: Download artifacts
         if: ${{ env.TG_TOKEN != '' }}
         uses: actions/download-artifact@v7
@@ -2590,6 +2598,11 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$previous/zip" > previous-delivery.zip
             unzip -p previous-delivery.zip delivery.json > previous-delivery.json
             jq -e 'type == "object"' previous-delivery.json > /dev/null
+            # What the owner got last time (pins, patches, manager and module versions); older
+            # deliveries do not have it and are compared with the previous release instead.
+            if ! unzip -p previous-delivery.zip owner-pins.json > previous-pins.json 2>/dev/null; then
+              rm -f previous-pins.json
+            fi
           fi
           touch delivery-ready
 
@@ -2601,6 +2614,19 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
             jq -s '[.[].artifacts[] | {key: .name, value: .id}] | from_entries' > artifact-ids.json
+
+      # What changed since the previous delivery: component pins with their upstream commits,
+      # kernel version, patch level, features, applied patches, manager and module versions.
+      - name: Describe changes since the previous delivery
+        if: ${{ env.TG_TOKEN != '' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          DELIVERY_DATE="$(TZ=Europe/Moscow date +%d.%m.%Y)" python3 -I .github/scripts/release_changes.py \
+            --owner-art art --owner-prev previous-pins.json --owner-out changes.html \
+            --owner-snapshot owner-pins-new.json --run-number "${GITHUB_RUN_NUMBER:-}" \
+            || { echo "::warning::No change report for this delivery."; rm -f changes.html owner-pins-new.json; }
 
       - name: Send to the owner
         if: ${{ env.TG_TOKEN != '' }}
@@ -2751,6 +2777,11 @@ jobs:
             '{inline_keyboard: [[{text: "Открыть артефакты на GitHub", url: $url}]]}')"
           telegram sendMessage --form-string text="$summary" --form-string reply_markup="$run_button" \
             || echo '::warning::Telegram rejected the build summary.'
+          if [ "$#" -gt 0 ] && [ -s changes.html ]; then
+            telegram sendMessage --form-string text="$(cat changes.html)" \
+              --form-string link_preview_options='{"is_disabled":true}' \
+              || echo '::warning::Telegram rejected the change report.'
+          fi
 
           record_delivery() {
             [ -f delivery-ready ] || return 0
@@ -2799,6 +2830,14 @@ jobs:
             fi
           done
           echo "Telegram delivery: $sent attachment(s), $linked download link(s), $(( $# - sent - linked )) undelivered."
+          # Keep what the owner now has for the next change report.
+          if [ -f delivery-ready ]; then
+            if [ $((sent + linked)) -gt 0 ] && [ -s owner-pins-new.json ]; then
+              cp owner-pins-new.json owner-pins.json
+            elif [ -s previous-pins.json ]; then
+              cp previous-pins.json owner-pins.json
+            fi
+          fi
 
       - name: Record successfully delivered files
         if: ${{ env.TG_TOKEN != '' && !cancelled() }}
@@ -2806,6 +2845,8 @@ jobs:
         continue-on-error: true
         with:
           name: telegram-owner-delivery
-          path: delivery.json
+          path: |
+            delivery.json
+            owner-pins.json
           if-no-files-found: ignore
           overwrite: true

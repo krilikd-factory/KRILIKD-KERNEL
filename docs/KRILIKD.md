@@ -53,6 +53,13 @@
   `TELEGRAM_BOT_TOKEN`) и нажатый Start в личном чате с этим ботом. Id владельца берётся из
   секрета `KRILIKD_TG_OWNER`, а без него — создатель группы AutoSystemBoost (бот должен быть её
   администратором). Ошибка отправки сборку не валит.
+  После сводки бот присылает «Что изменилось с прошлой отправки»: пины компонентов (KernelSU-Next,
+  SUSFS, NoMount, Baseband Guard, DroidSpaces, kernel_patches, AnyKernel3, USB Arsenal, Re-Kernel,
+  VPN Hide, исходники) с темами коммитов апстрима, версию ядра, уровень патчей, version code root,
+  функции, добавленные/обновлённые/убранные патчи, версии APK менеджеров и модулей
+  (`release_changes.py --owner-art`). Снимок отправленного хранится в артефакте
+  `telegram-owner-delivery` (`owner-pins.json`) рядом с `delivery.json`; пока его нет, сравнение
+  идёт с последним GitHub-релизом.
 - **Удалены workflow:** `opencode.yml` (ИИ-ответы на issues/PR без ключа, запускался на каждой
   задаче), `commit-status.yml` (ручной отчёт, который дублирует Update Check), `sync-matrix.yml`
   (добавлял ветки других ядер в матрицу апстрима, у форка был выключен), `clear-cache.yml`

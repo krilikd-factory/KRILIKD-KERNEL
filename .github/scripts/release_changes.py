@@ -19,6 +19,15 @@ Build Kernels runs its notes link to.
   release_changes.py --runs 6.12,6.6,6.1-run-ids [--notes in.md --notes-out out.md]
                      [--snapshot build-pins.json] [--tg out.html] [--md out.md]
 
+The owner's private Telegram delivery (main.yml, notify-owner) uses the same diff against the
+previous delivery instead of a release: --owner-art reads the run's downloaded artifacts (pins,
+BuildInfo, manager APK and module artifact names), --owner-prev is the snapshot kept with the
+previous delivery, --owner-out gets the Russian HTML message and --owner-snapshot the snapshot to
+keep for the next one.
+
+  release_changes.py --owner-art art --owner-prev prev.json --owner-out changes.html
+                     --owner-snapshot owner-pins.json [--run-number N]
+
 Read-only towards GitHub and upstream; it never fails a publication on its own: callers treat an
 error as "no changes block".
 """
@@ -107,6 +116,20 @@ def _applied(folder: Path) -> dict[str, str]:
     return out
 
 
+PINS_KEY = re.compile(r"(android\d+-\d+\.\d+)-(\d{4}-\d{2}|lts)/(.+)$")
+
+
+def family_key(family: str, flavor: str) -> str:
+    """KernelSU-Next builds keep the plain family key (as in releases); other root flavours of the
+    same family are told apart."""
+    return family if flavor == "KernelSU-Next" else f"{family}/{flavor}"
+
+
+def _label(fam: str) -> str:
+    base, _, flavor = fam.partition("/")
+    return FAMILY_LABEL.get(base, base) + (f" {flavor}" if flavor else "")
+
+
 def snapshot_from_runs(run_ids: list[str]) -> dict:
     families: dict[str, dict] = {}
     for run_id in run_ids:
@@ -118,7 +141,7 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
                                capture_output=True, check=True)
                 data = json.loads((Path(tmp) / "known-good-candidate.json").read_text())
             for key, pins in data.items():
-                m = re.match(r"(android\d+-\d+\.\d+)-(\d{4}-\d{2}|lts)/(.+)$", key)
+                m = PINS_KEY.match(key)
                 if not m or not isinstance(pins, dict):
                     continue
                 entry = {"family": m[1], "patch_level": m[2], "root_flavor": m[3], "run_id": int(run_id),
@@ -214,7 +237,7 @@ def diff(base: dict, cur: dict) -> dict:
     for fam in fams:
         new_e = cur["families"][fam]
         old_e = base["families"].get(fam)
-        label = FAMILY_LABEL.get(fam, fam)
+        label = _label(fam)
         if not old_e:
             scalars.append({"kind": "new_family", "families": [label]})
             continue
@@ -384,47 +407,192 @@ def render_md(d: dict, prev_tag: str, lang: str, total: int) -> str:
     return "\n".join(out)
 
 
-def render_tg(d: dict, prev_tag: str, total: int, budget: int = 2600) -> str:
-    """Russian HTML block for the group post; commit lists go into expandable quotes."""
+def _tg_lines(d: dict, total: int, max_commits: int) -> list[str]:
     e = html.escape
-    head = f"🆕 <b>Что изменилось с прошлого релиза</b> ({e(prev_tag)})"
-    if not d["components"] and not d["scalars"] and not any(d["patches"].values()):
-        return head + "\nКомпоненты, патчи и функции те же — пересборка."
+    lines = []
+    for s in d["scalars"]:
+        line = _scalar_line(s, "ru", total)
+        lines.append(re.sub(r"\*\*(.+?)\*\*", lambda m: f"<b>{m[1]}</b>", e(line)))
+    for g in d["components"]:
+        fam = _fams(g["families"], total)
+        n = len(g["commits"])
+        cnt = ("новая ревизия" if g["field"] == "kernel_source_commit"
+               else plural(n, "ru", "commit", COMMITS_RU) if n else "обновлён")
+        lines.append(f"{_icon(g['field'])} <b>{e(g['name'])}</b> {e(g['old'][:7])} → "
+                     f"<a href=\"{e(g['compare'])}\">{e(g['new'][:7])}</a> · {cnt}"
+                     + (f" ({e(fam)})" if fam else ""))
+        if g["commits"] and max_commits:
+            quote = [f"▫️ {e(s)}" for _h, s in g["commits"][:max_commits]]
+            if n > max_commits:
+                quote.append(f"…и ещё {n - max_commits}")
+            lines.append("<blockquote expandable>" + "\n".join(quote) + "</blockquote>")
+    p = d["patches"]
+    parts = []
+    for key, icon in (("added", "➕"), ("updated", "🔄"), ("removed", "➖")):
+        if p[key]:
+            parts.append(icon + " " + ", ".join(e(n) for n in sorted(p[key])))
+    if parts:
+        lines.append("🩹 <b>Патчи:</b> " + " · ".join(parts))
+    return lines
 
-    def build(max_commits: int) -> str:
-        lines = [head]
-        for s in d["scalars"]:
-            line = _scalar_line(s, "ru", total)
-            lines.append(re.sub(r"\*\*(.+?)\*\*", lambda m: f"<b>{m[1]}</b>", e(line)))
-        for g in d["components"]:
-            fam = _fams(g["families"], total)
-            n = len(g["commits"])
-            cnt = ("новая ревизия" if g["field"] == "kernel_source_commit"
-                   else plural(n, "ru", "commit", COMMITS_RU) if n else "обновлён")
-            lines.append(f"{_icon(g['field'])} <b>{e(g['name'])}</b> {e(g['old'][:7])} → "
-                         f"<a href=\"{e(g['compare'])}\">{e(g['new'][:7])}</a> · {cnt}"
-                         + (f" ({e(fam)})" if fam else ""))
-            if g["commits"] and max_commits:
-                quote = [f"▫️ {e(s)}" for _h, s in g["commits"][:max_commits]]
-                if n > max_commits:
-                    quote.append(f"…и ещё {n - max_commits}")
-                lines.append("<blockquote expandable>" + "\n".join(quote) + "</blockquote>")
-        p = d["patches"]
-        parts = []
-        for key, icon in (("added", "➕"), ("updated", "🔄"), ("removed", "➖")):
-            if p[key]:
-                parts.append(icon + " " + ", ".join(e(n) for n in sorted(p[key])))
-        if parts:
-            lines.append("🩹 <b>Патчи:</b> " + " · ".join(parts))
-        if d["unchanged"]:
-            lines.append("Без изменений: " + e(", ".join(d["unchanged"])))
-        return "\n".join(lines)
 
+def _empty(d: dict) -> bool:
+    return not d["components"] and not d["scalars"] and not any(d["patches"].values())
+
+
+def _fit(build, budget: int) -> str:
+    text = ""
     for k in (MAX_TG_COMMITS, 2, 1, 0):
         text = build(k)
         if len(text) <= budget:
             return text
     return text[:budget].rsplit("\n", 1)[0]
+
+
+def render_tg(d: dict, prev_tag: str, total: int, budget: int = 2600) -> str:
+    """Russian HTML block for the group post; commit lists go into expandable quotes."""
+    e = html.escape
+    head = f"🆕 <b>Что изменилось с прошлого релиза</b> ({e(prev_tag)})"
+    if _empty(d):
+        return head + "\nКомпоненты, патчи и функции те же — пересборка."
+
+    def build(max_commits: int) -> str:
+        lines = [head] + _tg_lines(d, total, max_commits)
+        if d["unchanged"]:
+            lines.append("Без изменений: " + e(", ".join(d["unchanged"])))
+        return "\n".join(lines)
+
+    return _fit(build, budget)
+
+
+# ---------------------------------------------------------------------------------------------
+# The owner's private delivery: what changed since the previous delivery
+
+APK_NAME = re.compile(r"^(?P<name>.+?)_(?P<ver>v[^_]+?)(?P<spoofed>-spoofed)?_(?P<code>\d+)-release\.apk$")
+MODULE_NAMES = (("NoMount", re.compile(r"^NoMount-Metamodule-(?P<ver>.+)$")),
+                ("VPN Hide", re.compile(r"^VPNHide-Builtin-Module-(?P<ver>.+)$")))
+
+
+def snapshot_from_dir(art: Path, run_number: str = "") -> dict:
+    """Snapshot of one run from its downloaded artifacts (one folder per artifact)."""
+    families: dict[str, dict] = {}
+    managers: dict[str, str] = {}
+    modules: dict[str, str] = {}
+    for folder in sorted(p for p in art.iterdir() if p.is_dir()):
+        name = folder.name
+        if name.endswith("-Pins"):
+            try:
+                data = json.loads((folder / "known-good-candidate.json").read_text())
+            except (ValueError, OSError):
+                data = {}
+            for key, pins in (data.items() if isinstance(data, dict) else ()):
+                m = PINS_KEY.match(str(key))
+                if not m or not isinstance(pins, dict):
+                    continue
+                info = art / (name[:-len("-Pins")] + "-BuildInfo")
+                families.setdefault(family_key(m[1], m[3]), {
+                    "family": m[1], "patch_level": m[2], "root_flavor": m[3],
+                    "pins": {k: v for k, v in pins.items() if isinstance(v, (str, int))},
+                    "patches": _applied(info) if info.is_dir() else {}})
+            continue
+        m = APK_NAME.match(name)
+        if m and not m["spoofed"]:
+            managers[m["name"].replace("_", " ")] = f"{m['ver']} ({m['code']})"
+            continue
+        for label, rx in MODULE_NAMES:
+            m = rx.match(name)
+            if m:
+                modules[label] = m["ver"]
+    return {"schema": 1, "run_number": str(run_number), "families": families,
+            "managers": managers, "modules": modules}
+
+
+def merge_snapshots(prev: dict, cur: dict) -> dict:
+    """What the owner has after this delivery: the previous state with this run's builds on top."""
+    out = {"schema": 1, "run_number": cur.get("run_number", ""), "date": cur.get("date", "")}
+    for key in ("families", "managers", "modules"):
+        out[key] = {**(prev.get(key) or {}), **(cur.get(key) or {})}
+    return out
+
+
+def _versions(prev: dict, cur: dict, key: str, icon: str, kind: str) -> tuple[list[str], list[str]]:
+    e = html.escape
+    lines, same = [], []
+    old_all = prev.get(key) or {}
+    for name, ver in sorted((cur.get(key) or {}).items()):
+        old = old_all.get(name)
+        if old == ver:
+            same.append(f"{kind.lower()} {name}")
+        elif old:
+            lines.append(f"{icon} {kind} <b>{e(name)}</b> {e(old)} → <b>{e(ver)}</b>")
+        elif old_all:
+            lines.append(f"{icon} {kind} <b>{e(name)}</b> {e(ver)} · впервые")
+    return lines, same
+
+
+def render_owner(prev: dict, cur: dict, since: str, budget: int = 3500) -> str:
+    """Russian HTML message for the owner: kernel components, patches, features, manager and
+    module versions that differ from the previous delivery."""
+    e = html.escape
+    head = f"🆕 <b>Что изменилось {e(since)}</b>"
+    mgr, mgr_same = _versions(prev, cur, "managers", "📱", "Менеджер")
+    mod, mod_same = _versions(prev, cur, "modules", "🧩", "Модуль")
+    fams = cur.get("families") or {}
+    d = diff({"families": prev.get("families") or {}}, {"families": fams}) if fams else None
+    total = len(fams)
+
+    def build(max_commits: int) -> str:
+        lines = [head]
+        if d is not None:
+            if _empty(d):
+                lines.append("🐧 Ядро: компоненты, патчи и функции те же — пересборка.")
+            else:
+                lines += _tg_lines(d, total, max_commits)
+        lines += mgr + mod
+        same = ([f"ядро: {', '.join(d['unchanged'])}"] if d is not None and d["unchanged"] else []) \
+            + mgr_same + mod_same
+        if len(lines) == 1:
+            lines.append("Версии те же, что в прошлой отправке.")
+        elif same:
+            lines.append("Без изменений — " + e("; ".join(same)))
+        return "\n".join(lines)
+
+    return _fit(build, budget)
+
+
+def owner_main(a) -> int:
+    cur = snapshot_from_dir(Path(a.owner_art), a.run_number)
+    cur["date"] = os.environ.get("DELIVERY_DATE", "")
+    prev: dict = {}
+    if a.owner_prev and Path(a.owner_prev).is_file():
+        try:
+            prev = json.loads(Path(a.owner_prev).read_text())
+        except ValueError:
+            prev = {}
+    prev = prev if isinstance(prev, dict) else {}
+    since = ""
+    if prev.get("families") or prev.get("managers") or prev.get("modules"):
+        when = " · ".join(x for x in (f"запуск #{prev['run_number']}" if prev.get("run_number") else "",
+                                      prev.get("date", "")) if x)
+        since = "с прошлой отправки" + (f" ({when})" if when else "")
+    elif cur["families"]:
+        try:
+            found = previous_release(set())
+        except Exception as exc:  # no release to compare with is not an error
+            print(f"previous release unavailable: {type(exc).__name__}")
+            found = None
+        if found:
+            tag, base = found
+            prev = {"families": base.get("families") or {}}
+            since = f"с прошлого релиза ({tag})"
+    text = render_owner(prev, cur, since) if since else ""
+    Path(a.owner_out).write_text(text)
+    if a.owner_snapshot:
+        keep = merge_snapshots(prev if since.startswith("с прошлой") else {}, cur)
+        Path(a.owner_snapshot).write_text(json.dumps(keep, indent=1, sort_keys=True) + "\n")
+    print(f"owner delivery changes: {'compared ' + since if since else 'nothing to compare with'}; "
+          f"{len(cur['families'])} kernel build(s), {len(cur['managers'])} manager(s), {len(cur['modules'])} module(s)")
+    return 0
 
 
 def insert_into_notes(notes: str, en: str, ru: str) -> str:
@@ -460,13 +628,22 @@ def tg_block(run_ids: list[str]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", required=True)
+    ap.add_argument("--runs", default="")
+    ap.add_argument("--owner-art", default="")
+    ap.add_argument("--owner-prev", default="")
+    ap.add_argument("--owner-out", default="")
+    ap.add_argument("--owner-snapshot", default="")
+    ap.add_argument("--run-number", default="")
     ap.add_argument("--notes", default="")
     ap.add_argument("--notes-out", default="")
     ap.add_argument("--snapshot", default="")
     ap.add_argument("--md", default="")
     ap.add_argument("--tg", default="")
     a = ap.parse_args()
+    if a.owner_art:
+        if not a.owner_out:
+            raise SystemExit("--owner-art needs --owner-out")
+        return owner_main(a)
     ids = [x.strip() for x in a.runs.split(",") if x.strip()]
     if not ids or not all(x.isdecimal() for x in ids):
         raise SystemExit("--runs takes comma-separated run IDs")

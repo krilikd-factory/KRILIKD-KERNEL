@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -89,6 +91,61 @@ class ReleaseChangesTests(unittest.TestCase):
         marked = rc.insert_into_notes("x <!-- krilikd:changes:en --> y <!-- krilikd:changes:ru -->", "E", "R")
         self.assertEqual(marked, "x E y R")
         self.assertTrue(rc.insert_into_notes("plain", "E", "R").endswith("E\n\nR\n"))
+
+
+    def test_owner_delivery_reads_artifacts_and_compares_with_the_previous_delivery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp)
+            pins = art / "6.12.69-android16-2026-03-KernelSU-Next-Pins"
+            pins.mkdir()
+            (pins / "known-good-candidate.json").write_text(json.dumps({"android16-6.12-2026-03/KernelSU-Next": {
+                "root_commit": B, "susfs_commit": A, "root_version_code": "33757",
+                "kernel_version_string": "6.12.69-android16-6-KRILIKD", "feature_set": "SUSFS+NM"}}))
+            info = art / "6.12.69-android16-2026-03-KernelSU-Next-BuildInfo" / "deep"
+            info.mkdir(parents=True)
+            (info / "patch-inventory.json").write_text(json.dumps({"patches": [
+                {"name": "p1", "decision": "apply", "sha256": "1"}, {"name": "skipped", "decision": "skip"}]}))
+            for name in ("KernelSU_Next_v3.4.2-402-g4db69eac_33757-release.apk",
+                         "KernelSU_Next_v3.4.2-402-g4db69eac-spoofed_33757-release.apk",
+                         "NoMount-Metamodule-v2.3.1-786-6849f00", "VPNHide-Builtin-Module-v1.3.1-de336b6",
+                         "6.12.69-android16-2026-03-KernelSU-Next-KRILIKD-AnyKernel3", "manager-apks"):
+                (art / name).mkdir()
+            cur = rc.snapshot_from_dir(art, "12")
+        self.assertEqual(list(cur["families"]), ["android16-6.12"])
+        self.assertEqual(cur["families"]["android16-6.12"]["patches"], {"p1": "1"})
+        self.assertEqual(cur["managers"], {"KernelSU Next": "v3.4.2-402-g4db69eac (33757)"})
+        self.assertEqual(cur["modules"], {"NoMount": "v2.3.1-786-6849f00", "VPN Hide": "v1.3.1-de336b6"})
+
+        prev = json.loads(json.dumps(cur))
+        prev["families"]["android16-6.12"]["pins"]["root_commit"] = A
+        prev["families"]["android16-6.12"]["patches"] = {"p0": "0"}
+        prev["managers"]["KernelSU Next"] = "v3.4.2-391-gbf1d3f0d (33746)"
+        log = ["bbbbbbb 2026-12-03 kernel: fix one"]
+        with patch.object(rc.update_check, "commits_between", return_value=(log, "")):
+            text = rc.render_owner(prev, cur, "с прошлой отправки (запуск #11)")
+        self.assertIn("Что изменилось с прошлой отправки (запуск #11)", text)
+        self.assertIn("🔑 <b>KernelSU-Next</b> aaaaaaa →", text)
+        self.assertIn("▫️ kernel: fix one", text)
+        self.assertIn("🩹 <b>Патчи:</b> ➕ p1 · ➖ p0", text)
+        self.assertIn("📱 Менеджер <b>KernelSU Next</b> v3.4.2-391-gbf1d3f0d (33746) → <b>v3.4.2-402-g4db69eac (33757)</b>",
+                      text)
+        self.assertIn("Без изменений — ядро: SUSFS; модуль NoMount; модуль VPN Hide", text)
+        self.assertLessEqual(len(text), 3500)
+
+        same = rc.render_owner(cur, cur, "с прошлой отправки")
+        self.assertIn("🐧 Ядро: компоненты, патчи и функции те же — пересборка.", same)
+        modules_only = {"families": {}, "managers": {}, "modules": {"NoMount": "v2"}}
+        self.assertIn("Версии те же", rc.render_owner(modules_only, modules_only, "с прошлой отправки"))
+
+        kept = rc.merge_snapshots({"families": {"android15-6.6": {"x": 1}}, "modules": {"NoMount": "v1"}}, cur)
+        self.assertEqual(sorted(kept["families"]), ["android15-6.6", "android16-6.12"],
+                         "families not built this time stay as last delivered")
+        self.assertEqual(kept["modules"]["NoMount"], "v2.3.1-786-6849f00")
+
+    def test_other_root_flavours_are_their_own_family(self):
+        self.assertEqual(rc.family_key("android16-6.12", "KernelSU-Next"), "android16-6.12")
+        self.assertEqual(rc.family_key("android16-6.12", "KernelSU"), "android16-6.12/KernelSU")
+        self.assertEqual(rc._label("android16-6.12/KernelSU"), "6.12 KernelSU")
 
 
 if __name__ == "__main__":
