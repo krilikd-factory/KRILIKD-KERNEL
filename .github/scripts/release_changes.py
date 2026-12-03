@@ -175,6 +175,7 @@ def previous_release(current_runs: set[int]) -> tuple[str, dict] | None:
             snap = snapshot_from_runs(ids)
         if set(snap.get("runs", [])) == current_runs or not snap.get("families"):
             continue
+        snap["asset_names"] = [a["name"] for a in rel.get("assets", [])]
         return tag, snap
     return None
 
@@ -473,12 +474,29 @@ MODULE_NAMES = (("NoMount", re.compile(r"^NoMount-Metamodule-(?P<ver>.+)$")),
                 ("VPN Hide", re.compile(r"^VPNHide-Builtin-Module-(?P<ver>.+)$")))
 
 
+def named_versions(names) -> tuple[dict[str, str], dict[str, str]]:
+    """Manager and module versions from artifact or release asset names (.apk/.zip kept or not)."""
+    managers: dict[str, str] = {}
+    modules: dict[str, str] = {}
+    for name in names:
+        m = APK_NAME.match(name)
+        if m and not m["spoofed"]:
+            managers[m["name"].replace("_", " ")] = f"{m['ver']} ({m['code']})"
+            continue
+        stem = name[:-4] if name.endswith(".zip") else name
+        for label, rx in MODULE_NAMES:
+            m = rx.match(stem)
+            if m:
+                modules[label] = m["ver"]
+    return managers, modules
+
+
 def snapshot_from_dir(art: Path, run_number: str = "") -> dict:
     """Snapshot of one run from its downloaded artifacts (one folder per artifact)."""
     families: dict[str, dict] = {}
-    managers: dict[str, str] = {}
-    modules: dict[str, str] = {}
-    for folder in sorted(p for p in art.iterdir() if p.is_dir()):
+    folders = sorted(p for p in art.iterdir() if p.is_dir())
+    managers, modules = named_versions(p.name for p in folders)
+    for folder in folders:
         name = folder.name
         if name.endswith("-Pins"):
             try:
@@ -494,15 +512,6 @@ def snapshot_from_dir(art: Path, run_number: str = "") -> dict:
                     "family": m[1], "patch_level": m[2], "root_flavor": m[3],
                     "pins": {k: v for k, v in pins.items() if isinstance(v, (str, int))},
                     "patches": _applied(info) if info.is_dir() else {}})
-            continue
-        m = APK_NAME.match(name)
-        if m and not m["spoofed"]:
-            managers[m["name"].replace("_", " ")] = f"{m['ver']} ({m['code']})"
-            continue
-        for label, rx in MODULE_NAMES:
-            m = rx.match(name)
-            if m:
-                modules[label] = m["ver"]
     return {"schema": 1, "run_number": str(run_number), "families": families,
             "managers": managers, "modules": modules}
 
@@ -583,7 +592,8 @@ def owner_main(a) -> int:
             found = None
         if found:
             tag, base = found
-            prev = {"families": base.get("families") or {}}
+            managers, modules = named_versions(base.get("asset_names") or [])
+            prev = {"families": base.get("families") or {}, "managers": managers, "modules": modules}
             since = f"с прошлого релиза ({tag})"
     text = render_owner(prev, cur, since) if since else ""
     Path(a.owner_out).write_text(text)

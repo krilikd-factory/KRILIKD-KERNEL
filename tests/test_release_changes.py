@@ -142,6 +142,32 @@ class ReleaseChangesTests(unittest.TestCase):
                          "families not built this time stay as last delivered")
         self.assertEqual(kept["modules"]["NoMount"], "v2.3.1-786-6849f00")
 
+    def test_owner_fallback_to_the_release_compares_manager_and_modules_from_its_assets(self):
+        managers, modules = rc.named_versions([
+            "KernelSU_Next_v3.4.2-401-gc0f28980_33756-release.apk", "NoMount-Metamodule-v2.3.1-786-6849f00.zip",
+            "VPNHide-Builtin-Module-v1.3.1-de336b6.zip", "SHA256SUMS.txt",
+            "6.12.69-android16-2026-03-KernelSU-Next-KRILIKD-AnyKernel3.zip"])
+        self.assertEqual(managers, {"KernelSU Next": "v3.4.2-401-gc0f28980 (33756)"})
+        self.assertEqual(modules, {"NoMount": "v2.3.1-786-6849f00", "VPN Hide": "v1.3.1-de336b6"})
+        fam = {"android16-6.12": entry("android16-6.12", "2026-03", {"root_commit": A}, {})}
+        release = {"families": fam, "runs": [1], "asset_names": [
+            "KernelSU_Next_v3.4.2-401-gc0f28980_33756-release.apk", "NoMount-Metamodule-v2.3.1-786-6849f00.zip"]}
+        cur = {"schema": 1, "run_number": "216", "families": json.loads(json.dumps(fam)),
+               "managers": {"KernelSU Next": "v3.4.2-402-g4db69eac (33757)"},
+               "modules": {"NoMount": "v2.3.1-786-6849f00"}}
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(rc, "snapshot_from_dir", return_value=cur), \
+                patch.object(rc, "previous_release", return_value=("krilikd-2026.12.02", release)):
+            out = Path(tmp) / "changes.html"
+            args = type("A", (), {"owner_art": tmp, "run_number": "216", "owner_prev": "", "owner_out": str(out),
+                                  "owner_snapshot": ""})()
+            rc.owner_main(args)
+            text = out.read_text()
+        self.assertIn("с прошлого релиза (krilikd-2026.12.02)", text)
+        self.assertIn("📱 Менеджер <b>KernelSU Next</b> v3.4.2-401-gc0f28980 (33756) → "
+                      "<b>v3.4.2-402-g4db69eac (33757)</b>", text)
+        self.assertIn("модуль NoMount", text)
+
     def test_other_root_flavours_are_their_own_family(self):
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU-Next"), "android16-6.12")
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU"), "android16-6.12/KernelSU")
