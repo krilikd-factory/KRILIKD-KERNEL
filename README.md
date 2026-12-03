@@ -19,7 +19,7 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 ![VPN Hide built in](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
 
 [![Latest release](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Release&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/krilikd-factory/KRILIKD-kernel/total?style=for-the-badge&logo=github&label=Downloads)](https://github.com/krilikd-factory/KRILIKD-kernel/releases)
+[![Last update](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-kernel/main?style=for-the-badge&logo=github&label=Updated)](https://github.com/krilikd-factory/KRILIKD-kernel/commits/main)
 [![GitHub stars](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Stars)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
 
 [![Download](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)

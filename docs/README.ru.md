@@ -19,7 +19,7 @@ KernelSU · SUSFS · современные планировщики · инте
 ![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
 
 [![Последний релиз](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
-[![Загрузки](https://img.shields.io/github/downloads/krilikd-factory/KRILIKD-kernel/total?style=for-the-badge&logo=github&label=Загрузки)](https://github.com/krilikd-factory/KRILIKD-kernel/releases)
+[![Последнее обновление](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-kernel/main?style=for-the-badge&logo=github&label=Обновлено)](https://github.com/krilikd-factory/KRILIKD-kernel/commits/main)
 [![Звёзды GitHub](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%97%D0%B2%D1%91%D0%B7%D0%B4%D1%8B)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
 
 [![Скачать](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
