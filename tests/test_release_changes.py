@@ -1,0 +1,95 @@
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / ".github/scripts"
+sys.path.insert(0, str(SCRIPTS))
+spec = importlib.util.spec_from_file_location("release_changes", SCRIPTS / "release_changes.py")
+rc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rc)
+
+A, B, C = "a" * 40, "b" * 40, "c" * 40
+
+
+def entry(family, level, pins, patches):
+    return {"family": family, "patch_level": level, "root_flavor": "KernelSU-Next", "run_id": 1,
+            "pins": pins, "patches": patches}
+
+
+class ReleaseChangesTests(unittest.TestCase):
+    def snapshots(self):
+        base_pins = {"root_commit": A, "susfs_commit": A, "nomount_commit": A,
+                     "kernel_version_string": "6.12.69-android16-6-KRILIKD", "root_version_code": "33756",
+                     "feature_set": "SUSFS+NM+BORE"}
+        old = {"families": {
+            "android16-6.12": entry("android16-6.12", "2026-03", dict(base_pins), {"p1": "x", "p2": "y", "gone": "z"}),
+            "android15-6.6": entry("android15-6.6", "2026-01", dict(base_pins), {"p1": "x"}),
+        }}
+        new612 = dict(base_pins, root_commit=B, susfs_commit=C, root_version_code="33757",
+                      kernel_version_string="6.12.75-android16-6-KRILIKD", feature_set="SUSFS+NM+BORE+ADIOS")
+        new66 = dict(base_pins, root_commit=B, root_version_code="33757")
+        cur = {"runs": [3, 2], "families": {
+            "android16-6.12": entry("android16-6.12", "2026-05", new612, {"p1": "x", "p2": "y2", "new_one": "w"}),
+            "android15-6.6": entry("android15-6.6", "2026-01", new66, {"p1": "x"}),
+        }}
+        return old, cur
+
+    def test_diff_groups_same_move_and_lists_everything_that_changed(self):
+        old, cur = self.snapshots()
+        log = ["bbbbbbb 2026-12-03 kernel: fix one", "ccccccc 2026-12-02 kernel: fix two"]
+        with patch.object(rc.update_check, "commits_between", return_value=(log, "")) as hist:
+            d = rc.diff(old, cur)
+        root = next(g for g in d["components"] if g["name"] == "KernelSU-Next")
+        self.assertEqual(root["families"], ["6.12", "6.6"], "one row for the same move on both kernels")
+        self.assertEqual([s for _, s in root["commits"]], ["kernel: fix one", "kernel: fix two"])
+        susfs = next(g for g in d["components"] if g["name"] == "SUSFS")
+        self.assertEqual((susfs["families"], susfs["ref"]), (["6.12"], "refs/heads/gki-android16-6.12"))
+        self.assertEqual(hist.call_count, 2, "history read once per distinct move")
+        kinds = {s["kind"] for s in d["scalars"]}
+        self.assertEqual(kinds, {"kernel", "patch_level", "root_version_code", "features"})
+        self.assertEqual(d["patches"], {"added": {"new_one": ["6.12"]}, "updated": {"p2": ["6.12"]},
+                                        "removed": {"gone": ["6.12"]}})
+        self.assertEqual(d["unchanged"], ["NoMount"])
+
+        en = rc.render_md(d, "krilikd-2026.12.02", "en", 2)
+        self.assertIn("What changed since [krilikd-2026.12.02]", en)
+        self.assertIn("Kernel **6.12.69 → 6.12.75** (6.12)", en)
+        self.assertIn("| 🔑 | **KernelSU-Next**", en)
+        self.assertIn("2 commits", en)
+        self.assertIn("➕ added: `new_one` (6.12)", en)
+        ru = rc.render_md(d, "krilikd-2026.12.02", "ru", 2)
+        self.assertIn("Что изменилось с", ru)
+        self.assertIn("2 коммита", ru)
+        tg = rc.render_tg(d, "krilikd-2026.12.02", 2)
+        self.assertIn("<blockquote expandable>▫️ kernel: fix one", tg)
+        self.assertIn("🩹 <b>Патчи:</b> ➕ new_one · 🔄 p2 · ➖ gone", tg)
+        self.assertNotIn("**", tg)
+
+    def test_telegram_block_stays_within_budget(self):
+        old, cur = self.snapshots()
+        log = [f"{i:07x} 2026-12-03 " + "x" * 130 for i in range(40)]
+        with patch.object(rc.update_check, "commits_between", return_value=(log, "")):
+            d = rc.diff(old, cur)
+        self.assertLessEqual(len(rc.render_tg(d, "t", 2, budget=900)), 900)
+
+    def test_same_sources_say_so(self):
+        old, _ = self.snapshots()
+        d = rc.diff(old, old)
+        self.assertIn("same sources were rebuilt", rc.render_md(d, "t", "en", 2))
+        self.assertIn("пересборка", rc.render_tg(d, "t", 2))
+
+    def test_notes_get_both_languages_at_their_headings_or_markers(self):
+        notes = "intro\n\n## 🇬🇧 English\n\nEN text\n\n## 🇷🇺 Русский\n\nRU text\n"
+        out = rc.insert_into_notes(notes, "EN-BLOCK", "RU-BLOCK")
+        self.assertLess(out.index("## 🇬🇧 English"), out.index("EN-BLOCK"))
+        self.assertLess(out.index("EN-BLOCK"), out.index("EN text"))
+        self.assertLess(out.index("## 🇷🇺 Русский"), out.index("RU-BLOCK"))
+        marked = rc.insert_into_notes("x <!-- krilikd:changes:en --> y <!-- krilikd:changes:ru -->", "E", "R")
+        self.assertEqual(marked, "x E y R")
+        self.assertTrue(rc.insert_into_notes("plain", "E", "R").endswith("E\n\nR\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

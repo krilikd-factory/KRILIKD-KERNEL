@@ -124,6 +124,7 @@ class GroupBuildTests(unittest.TestCase):
                     if args[0] == "curl" and args[-1].endswith("/sendMessage"):
                         text = next(item[5:] for item in args if item.startswith("text="))
                         self.assertIn("ниже: ядра, менеджер, модули", text)
+                        self.assertIn("🆕 changes-block\n\n⚠️", text, "changes sit above the warning")
                         self.assertFalse(any(a.startswith("--form") and "document" in a for a in args))
                         return json.dumps({"ok": True, "result": {}})
                     if args[0] == "curl":
@@ -140,8 +141,12 @@ class GroupBuildTests(unittest.TestCase):
                 def fake_subprocess(args, **kwargs):
                     if args[0] == "zip":
                         Path(args[2]).write_bytes(b"zip")
+                import sys, types
+                stub = types.ModuleType("release_changes")
+                stub.tg_block = lambda ids: (self.assertEqual(ids, ["3", "2", "1"]), "🆕 changes-block")[1]
                 with patch.object(subject, "run", side_effect=fake_run), \
-                     patch.object(subject.subprocess, "run", side_effect=fake_subprocess):
+                     patch.object(subject.subprocess, "run", side_effect=fake_subprocess), \
+                     patch.dict(sys.modules, {"release_changes": stub}):
                     subject.publish_group()
                 downloads = [args for args in calls if args[:3] == ("gh", "run", "download")]
                 self.assertEqual(downloads[0][3], "3", "OnePlus 15/15R must publish first")

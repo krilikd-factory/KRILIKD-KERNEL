@@ -328,6 +328,17 @@ def publish_group():
                       else "🧪 собрано в CI, загрузку проверьте у себя")
             devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}")
         gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")
+        # What changed since the previous GitHub release (same data as the release notes).
+        # Never blocks the post: without it the description is sent as before.
+        changes = ""
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import release_changes
+            ids = [str(e["run_id"]) for e in references if e["root_flavor"] == "KernelSU-Next"] \
+                or [str(e["run_id"]) for e in references]
+            changes = release_changes.tg_block(list(dict.fromkeys(ids)))
+        except Exception as exc:  # noqa: BLE001 - the post goes out without the block
+            print("Changes since the previous release unavailable: " + type(exc).__name__, flush=True)
         text = ("⚡ <b>KRILIKD · ядра " + html.escape(", ".join(root for root in root_order if root in roots)) + "</b>\n"
                 "<i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i>\n\n"
                 + "\n".join(devices) + "\n\n"
@@ -335,6 +346,7 @@ def publish_group():
                     part for flag, part in ((0 in kinds, "ядра"), (1 in kinds, "менеджер"), (2 in kinds, "модули")) if flag) + "\n"
                 f"{feature_text}\n"
                 + ("🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку\n" if gate else "")
+                + (changes + "\n\n" if changes else "")
                 + "⚠️ Перед прошивкой сохраните boot/init_boot и держите способ восстановления.\n"
                 "🔗 Сборки: " + " · ".join(links))
 

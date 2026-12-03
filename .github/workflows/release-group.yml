@@ -2,7 +2,8 @@ name: Release · group build
 
 # Publishes one GitHub release from the per-device Build Kernels runs of one ASB group build
 # (the same files the group post carried): every AnyKernel3 kernel, one KernelSU-Next manager,
-# the NoMount and VPN Hide modules, and SHA256SUMS. Notes come from a file in the repository.
+# the NoMount and VPN Hide modules, build-pins.json and SHA256SUMS. Notes come from a file in the
+# repository, plus a generated "What changed since <previous release>" section (EN and RU).
 on:
   workflow_dispatch:
     inputs:
@@ -77,6 +78,30 @@ jobs:
           done
           (cd out && sha256sum * > SHA256SUMS.txt)
           ls -l out
+      # "What changed since <previous release>": component pins with upstream commit subjects,
+      # kernel version / patch level / version code, features and applied patches, inserted
+      # into the English and Russian parts of the notes (the group post shows the same).
+      # build-pins.json is attached so the next release compares against these exact builds.
+      # A failure here publishes the notes as written, with a warning.
+      - name: What changed since the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_IDS: ${{ inputs.run_ids }}
+          NOTES: ${{ inputs.notes_path }}
+        run: |
+          set -uo pipefail
+          ids="$(tr -d ' ' <<< "$RUN_IDS")"
+          final="$RUNNER_TEMP/release-notes.md"
+          if python3 .github/scripts/release_changes.py --runs "$ids" --notes "$NOTES" \
+              --notes-out "$final" --snapshot out/build-pins.json --md "$RUNNER_TEMP/changes.md"; then
+            (cd out && rm -f SHA256SUMS.txt && sha256sum * > "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS.txt)
+            cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Could not compare with the previous release; publishing the notes as written."
+            cp "$NOTES" "$final"
+            rm -f out/build-pins.json
+          fi
+          echo "NOTES_FINAL=$final" >> "$GITHUB_ENV"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,7 +114,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::release $TAG already exists"; exit 1
           fi
-          flags=(--title "$TITLE" --notes-file "$NOTES" --target "$GITHUB_SHA" --latest)
+          flags=(--title "$TITLE" --notes-file "${NOTES_FINAL:-$NOTES}" --target "$GITHUB_SHA" --latest)
           [ "$PRE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" out/*
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
