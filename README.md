@@ -7,6 +7,13 @@
 
 <img src="docs/assets/cover.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%">
 
+<p align="center">
+  <sub><b>ONE SYSTEM · JUMP BETWEEN THE PROJECTS</b></sub><br>
+  <a href="https://github.com/krilikd-factory/KRILIKD-kernel"><img src="https://img.shields.io/badge/%E2%9A%A1_KRILIKD_Kernel-%F0%9F%93%8D_you_are_here-1d4ed8?style=for-the-badge&labelColor=1d4ed8" alt="KRILIKD Kernel — you are here"></a>
+  <a href="https://github.com/krilikd-factory/KriZygisk"><img src="https://img.shields.io/badge/%F0%9F%A7%AC_KriZygisk-Zygisk-30363d?style=for-the-badge&labelColor=059669" alt="KriZygisk — Zygisk"></a>
+  <a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="https://img.shields.io/badge/%F0%9F%9A%80_AutoSystemBoost-tuning_module-30363d?style=for-the-badge&labelColor=0f766e" alt="AutoSystemBoost — tuning module"></a>
+</p>
+
 # ⚡ KRILIKD Kernel
 
 **Custom GKI kernels for OnePlus devices**<br>

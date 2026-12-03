@@ -7,6 +7,13 @@
 
 <img src="assets/cover.svg" alt="KRILIKD Kernel — одна система с KriZygisk и AutoSystemBoost" width="100%">
 
+<p align="center">
+  <sub><b>ОДНА СИСТЕМА · ПЕРЕХОД МЕЖДУ ПРОЕКТАМИ</b></sub><br>
+  <a href="https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/README.ru.md"><img src="https://img.shields.io/badge/%E2%9A%A1_KRILIKD_Kernel-%F0%9F%93%8D_%D0%B2%D1%8B_%D0%B7%D0%B4%D0%B5%D1%81%D1%8C-1d4ed8?style=for-the-badge&labelColor=1d4ed8" alt="KRILIKD Kernel — вы здесь"></a>
+  <a href="https://github.com/krilikd-factory/KriZygisk/blob/master/docs/README.ru.md"><img src="https://img.shields.io/badge/%F0%9F%A7%AC_KriZygisk-Zygisk-30363d?style=for-the-badge&labelColor=059669" alt="KriZygisk — Zygisk"></a>
+  <a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="https://img.shields.io/badge/%F0%9F%9A%80_AutoSystemBoost-%D0%BC%D0%BE%D0%B4%D1%83%D0%BB%D1%8C_%D0%BE%D0%BF%D1%82%D0%B8%D0%BC%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D0%B8-30363d?style=for-the-badge&labelColor=0f766e" alt="AutoSystemBoost — модуль оптимизации"></a>
+</p>
+
 # ⚡ KRILIKD Kernel
 
 **Кастомное GKI-ядро для устройств OnePlus**<br>
