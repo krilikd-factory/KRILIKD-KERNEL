@@ -14,9 +14,9 @@ KernelSU · SUSFS · современные планировщики · инте
 
 ![GKI 6.1, 6.6, 6.12](https://img.shields.io/badge/GKI-6.1_%C2%B7_6.6_%C2%B7_6.12-16a34a?style=for-the-badge)
 ![Root: KernelSU Next](https://img.shields.io/badge/Root-KernelSU_Next-0f766e?style=for-the-badge)
-![SUSFS встроен](https://img.shields.io/badge/SUSFS-Built--in-0ea5e9?style=for-the-badge)
-![Планировщик: BORE + ADIOS](https://img.shields.io/badge/Scheduler-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
-![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
+![SUSFS встроен](https://img.shields.io/badge/SUSFS-Встроен-0ea5e9?style=for-the-badge)
+![Планировщик: BORE + ADIOS](https://img.shields.io/badge/Планировщик-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
+![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Встроен-f59e0b?style=for-the-badge)
 
 [![Последний релиз](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
 [![Последнее обновление](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-kernel/main?style=for-the-badge&logo=github&label=Обновлено)](https://github.com/krilikd-factory/KRILIKD-kernel/commits/main)
