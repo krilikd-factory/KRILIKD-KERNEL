@@ -17,12 +17,9 @@ KernelSU · SUSFS · современные планировщики · инте
 ![SUSFS встроен](https://img.shields.io/badge/SUSFS-Built--in-0ea5e9?style=for-the-badge)
 ![Планировщик: BORE + ADIOS](https://img.shields.io/badge/Scheduler-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
-![Защиты KMI и стокового config](https://img.shields.io/badge/Boot_guards-KMI_%2B_config-7c3aed?style=for-the-badge)
 
-[![Android GKI](https://img.shields.io/badge/Android-GKI%202.0-3DDC84?logo=android&logoColor=white&style=for-the-badge)](#-совместимость)
-[![Builds](https://img.shields.io/badge/GitHub-Actions-2088FF?logo=githubactions&logoColor=white&style=for-the-badge)](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](../LICENSE)
 [![Последний релиз](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
+[![Загрузки](https://img.shields.io/github/downloads/krilikd-factory/KRILIKD-kernel/total?style=for-the-badge&logo=github&label=Загрузки)](https://github.com/krilikd-factory/KRILIKD-kernel/releases)
 [![Звёзды GitHub](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%97%D0%B2%D1%91%D0%B7%D0%B4%D1%8B)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
 
 [![Скачать](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)

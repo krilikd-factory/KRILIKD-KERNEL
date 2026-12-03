@@ -17,12 +17,9 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 ![SUSFS built in](https://img.shields.io/badge/SUSFS-Built--in-0ea5e9?style=for-the-badge)
 ![Scheduler: BORE + ADIOS](https://img.shields.io/badge/Scheduler-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide built in](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
-![KMI and stock config guards](https://img.shields.io/badge/Boot_guards-KMI_%2B_config-7c3aed?style=for-the-badge)
 
-[![Android GKI](https://img.shields.io/badge/Android-GKI%202.0-3DDC84?logo=android&logoColor=white&style=for-the-badge)](#-compatibility)
-[![Builds](https://img.shields.io/badge/GitHub-Actions-2088FF?logo=githubactions&logoColor=white&style=for-the-badge)](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Release&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/krilikd-factory/KRILIKD-kernel/total?style=for-the-badge&logo=github&label=Downloads)](https://github.com/krilikd-factory/KRILIKD-kernel/releases)
 [![GitHub stars](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Stars)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
 
 [![Download](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
