@@ -8,9 +8,11 @@ stock kernel A is the cheaper one; with the hook's live/backup parser A became t
 and detectors read that sign as "SELinux hide present" (Duck Detector: App Zygote attr/current
 timing, positive A-B).
 
-The patch gives B the same parse work (the hook's own parser on the bytes after the newline,
-result discarded, no state written), so B costs the parse plus prepare_creds() again, as on a
-stock kernel. A, every successful write and every error code stay exactly as they were.
+The patch gives B the lookups A's parse makes (user, role and type searched in the backup policy
+on the bytes after the newline, every token even after a miss, results discarded, no state
+written), so B costs the parse plus prepare_creds() again, as on a stock kernel. The first version
+ran the hook's parser, which stops at the first miss: Duck Detector's B ("\n:r:<type>:s0") has an
+empty user, so B gained almost nothing and A stayed ~50 ns dearer (field, 03.12). A, every successful write and every error code stay exactly as they were.
 
 Applied only where the reviewed anchors match exactly; otherwise the file is left untouched and
 the result says why. Idempotent.
@@ -23,27 +25,39 @@ MARK = "krilikd_setprocattr_parity"
 HEAD_RE = re.compile(r"^(?:static )?int __nocfi my_setprocattr\(const char \*name, void \*value, size_t size\)\n\{\n",
                      re.M)
 HELPER = '''/* KRILIKD timing parity (see .github/scripts/ksu_selinux_hide_parity.py in KRILIKD-kernel):
- * a newline-prefixed write skips the parse; give it the parse work an unknown type costs, so the
- * cheaper and dearer paths keep their stock order. Read-only: the result is discarded. */
-static int backup_string_to_context_struct(struct policydb *pol, struct policydb *live_pol, struct sidtab *sidtabp,
-                                           char *scontext, struct context *ctx, u32 policy_generation, u32 def_sid);
+ * a newline-prefixed write skips the parse; give it the lookups an unknown type costs (user, role
+ * and type searched in the backup policy, as the live parse does), so it stays the dearer path, as
+ * on a stock kernel. Every token is looked up even after a miss: a detector's B payload starts with
+ * an empty user (Duck Detector "\\n:r:<type>:s0"), and stopping there cost B almost nothing.
+ * Read-only: nothing is written and the results are discarded. */
 static noinline void krilikd_setprocattr_parity(const char *scontext, size_t len)
 {
     struct selinux_policy *policy;
-    struct context context;
-    char *s2;
+    struct symtab *tabs[3];
+    char *s2, *p, *tok;
+    void *hit;
+    int i;
 
     if (!len || len > PAGE_SIZE || !backup_sepolicy)
         return;
     s2 = kmemdup_nul(scontext, len, GFP_KERNEL);
     if (!s2)
         return;
+    tabs[0] = &backup_sepolicy->policydb.p_users;
+    tabs[1] = &backup_sepolicy->policydb.p_roles;
+    tabs[2] = &backup_sepolicy->policydb.p_types;
     rcu_read_lock();
     policy = rcu_dereference(selinux_state.policy);
-    if (policy && !backup_string_to_context_struct(&backup_sepolicy->policydb, &policy->policydb,
-                                                   backup_sepolicy->sidtab, s2, &context,
-                                                   policy->latest_granting, SECSID_NULL))
-        context_destroy(&context);
+    tok = p = s2;
+    for (i = 0; policy && i < 3; i++) {
+        while (*p && *p != ':')
+            p++;
+        if (*p)
+            *p++ = 0;
+        hit = symtab_search(tabs[i], tok);
+        OPTIMIZER_HIDE_VAR(hit);
+        tok = p;
+    }
     rcu_read_unlock();
     kfree(s2);
 }
@@ -80,7 +94,7 @@ def patch_text(text: str) -> tuple[str, str]:
     blocks = BLOCK_RE.findall(text)
     if len(blocks) != 1:
         return text, "anchor_missing:parse_block"
-    if "static int backup_string_to_context_struct(" not in text or "latest_granting" not in text:
+    if "symtab_search(&pol->p_types" not in text or "backup_sepolicy->policydb" not in text:
         return text, "anchor_missing:backup_parser"
     text = HEAD_RE.sub(lambda m: HELPER + m.group(0), text, count=1)
     text = BLOCK_RE.sub(lambda m: m.group(1) + ADD, text, count=1)

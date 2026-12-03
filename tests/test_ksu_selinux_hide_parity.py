@@ -8,6 +8,7 @@ UPSTREAM = (
     "static int backup_string_to_context_struct(struct policydb *pol, struct policydb *live_pol, struct sidtab *sidtabp,\n"
     "    char *scontext, struct context *ctx, u32 policy_generation, u32 def_sid);\n"
     "static void f(void) { (void)policy->latest_granting; }\n"
+    "static void g(void) { symtab_search(&pol->p_types, s); (void)&backup_sepolicy->policydb; }\n"
     "typedef int (*setprocattr_fn)(const char *name, void *value, size_t size);\n"
     "static int __nocfi my_setprocattr(const char *name, void *value, size_t size)\n{\n"
     "    if (size && str[0] && str[0] != '\\n') {\n"
@@ -39,6 +40,25 @@ class Parity(unittest.TestCase):
         self.assertLess(out.index("static noinline void krilikd_setprocattr_parity"), out.index("my_setprocattr(const char"))
         again, st2 = parity.patch_text(out)
         self.assertEqual((again, st2), (out, "already_patched"))
+
+    def test_b_gets_all_three_lookups(self):
+        # Field 03.12 (Duck Detector 60afd96): B is "\\n:r:<type>:s0". The first helper ran the
+        # parser, which stops at the empty user, so B gained almost nothing and A stayed dearer.
+        out, _ = parity.patch_text(UPSTREAM)
+        helper = out[out.index("static noinline void krilikd_setprocattr_parity"):out.index("my_setprocattr(const char")]
+        for tab in ("p_users", "p_roles", "p_types"):
+            self.assertIn("&backup_sepolicy->policydb." + tab, helper)
+        self.assertIn("for (i = 0; policy && i < 3; i++)", helper)
+        self.assertIn("OPTIMIZER_HIDE_VAR(hit);", helper)
+        loop = helper[helper.index("for (i = 0;"):helper.index("rcu_read_unlock();")]
+        self.assertNotIn("return", loop)
+        self.assertNotIn("break", loop)
+        self.assertNotIn("backup_string_to_context_struct", helper)
+
+    def test_missing_backup_policy_symbols_leave_it_alone(self):
+        changed = UPSTREAM.replace("symtab_search(&pol->p_types, s);", "")
+        out, st = parity.patch_text(changed)
+        self.assertEqual((out, st), (changed, "anchor_missing:backup_parser"))
 
     def test_pinned_upstream_shape(self):
         out, st = parity.patch_text(PINNED)
