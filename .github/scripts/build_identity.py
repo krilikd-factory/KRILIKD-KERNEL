@@ -57,18 +57,32 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--output", required=True)
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    ap.add_argument("--set-file", help="KEY=VALUE lines written before the build; --set wins")
+    ap.add_argument("--expect", default="", help="stack_id compiled into /sys/kernel/krilikd/caps")
     args = ap.parse_args(argv)
     values = {}
-    for item in args.set:
+    items = []
+    if args.set_file:
+        with open(args.set_file, encoding="utf-8") as f:
+            items = [line.rstrip("\n") for line in f if line.strip()]
+    for item in items + args.set:
         k, sep, v = item.partition("=")
         if not sep:
             ap.error(f"--set needs KEY=VALUE: {item}")
         values[k] = v.strip()
     ident = build(values)
+    if args.expect:
+        # The kernel caps file carries the id predicted before compilation; a mismatch means
+        # the device reports another id than BuildInfo, so both are recorded side by side.
+        ident["device_stack_id"] = args.expect
     with open(args.output, "w", encoding="utf-8") as f:
         json.dump(ident, f, indent=2, sort_keys=False)
         f.write("\n")
     print(f"stack_id={ident['stack_id']} lto={ident['lto']} autofdo={ident['autofdo']}")
+    if args.expect and args.expect != ident["stack_id"]:
+        print(f"::error title=caps stack_id::/sys/kernel/krilikd/caps reports {args.expect}, "
+              f"BuildInfo {ident['stack_id']}: the predicted LTO or AutoFDO differs from the build")
+        return 2
     return 0
 
 

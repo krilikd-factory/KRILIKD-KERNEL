@@ -672,6 +672,39 @@ jobs:
       - name: Remove Protected Exports
         uses: ./.github/actions/remove-protected-exports
 
+      # Contract C1: /sys/kernel/krilikd/caps tells ASB and KriZygisk which KRILIKD components
+      # this image carries (tokens from the final .config) and its stack_id. Every stack input is
+      # known here except LTO, which is predicted from the build command and checked after it.
+      # Before Clean Kernel Flags, whose commit keeps the version string free of -dirty.
+      - name: Integrate KRILIKD capability file
+        shell: bash
+        run: |
+          set -euo pipefail
+          inv=""; [ -f patch-inventory.json ] && inv="$(sha256sum patch-inventory.json | cut -d' ' -f1)"
+          ids="${{ github.workspace }}/build-identity-inputs.txt"
+          printf '%s\n' "root_commit=${ROOT_COMMIT:-}" "susfs_commit=${SUSFS_COMMIT:-}" \
+            "kernel_source_commit=${KERNEL_SOURCE_COMMIT:-}" "nomount_commit=${{ inputs.nomount_commit }}" \
+            "bbg_commit=${BBG_COMMIT_FULL:-}" "droidspaces_commit=${{ inputs.droidspaces_commit }}" \
+            "kernel_patches_commit=${{ inputs.kernel_patches_commit }}" "vpnhide_commit=${VPNHIDE_COMMIT:-}" \
+            "usb_arsenal_commit=${USB_ARSENAL_COMMIT:-}" "rekernel_commit=${REKERNEL_COMMIT:-}" \
+            "feature_set=${{ inputs.feature_set }}" "kernel_source=${KERNEL_SOURCE:-aosp}" \
+            "patch_channel=${PATCH_CHANNEL:-stable}" "patch_inventory_sha256=$inv" \
+            "autofdo=${KERNEL_AUTOFDO:-off}" > "$ids"
+          lto="$(python3 -I .github/scripts/krilikd_caps_apply.py --tree kernel/common --print-lto)"
+          python3 -I .github/scripts/build_identity.py --output "${{ github.workspace }}/build-identity-predicted.json" \
+            --set-file "$ids" --set "lto=$lto"
+          sid="$(jq -r .stack_id build-identity-predicted.json)"
+          # A missing caps file is not an error for its readers, so a refused integration
+          # warns and the kernel builds without it.
+          if ! python3 -I .github/scripts/krilikd_caps_apply.py --tree kernel/common \
+            --source .github/kernel-src/krilikd_caps/krilikd_caps.c --stack-id "$sid" \
+            --output "${{ github.workspace }}/krilikd-caps-provenance.json"; then
+            echo "::warning title=KRILIKD caps::not integrated, see krilikd-caps-provenance.json"
+            exit 0
+          fi
+          echo "KRILIKD_CAPS_STACK_ID=$sid" >> "$GITHUB_ENV"
+          echo "KRILIKD caps: /sys/kernel/krilikd/caps, contract 1, stack_id $sid (LTO predicted $lto)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Clean Kernel Flags
         uses: ./.github/actions/clean-kernel-flags
 
@@ -798,17 +831,18 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          inv=""; [ -f patch-inventory.json ] && inv="$(sha256sum patch-inventory.json | cut -d' ' -f1)"
-          afdo="${KERNEL_AUTOFDO:-off}"
+          ids="${{ github.workspace }}/build-identity-inputs.txt"
+          if [ ! -s "$ids" ]; then echo "::warning::build identity inputs missing (the build stopped before the caps step)"; exit 0; fi
+          if [ -n "${KRILIKD_CAPS_STACK_ID:-}" ]; then
+            for img in kernel/bazel-bin/common/kernel_aarch64/Image /home/runner/out/dist/Image; do
+              [ -f "$img" ] || continue
+              if grep -aqF "$KRILIKD_CAPS_STACK_ID" "$img"; then echo "KRILIKD caps: stack_id found in $(basename "$img")"
+              else echo "::warning title=KRILIKD caps::stack_id $KRILIKD_CAPS_STACK_ID not found in the built Image"; fi
+              break
+            done
+          fi
           python3 -I .github/scripts/build_identity.py --output "${{ github.workspace }}/build-identity.json" \
-            --set "root_commit=${ROOT_COMMIT:-}" --set "susfs_commit=${SUSFS_COMMIT:-}" \
-            --set "kernel_source_commit=${KERNEL_SOURCE_COMMIT:-}" --set "nomount_commit=${{ inputs.nomount_commit }}" \
-            --set "bbg_commit=${BBG_COMMIT_FULL:-}" --set "droidspaces_commit=${{ inputs.droidspaces_commit }}" \
-            --set "kernel_patches_commit=${{ inputs.kernel_patches_commit }}" --set "vpnhide_commit=${VPNHIDE_COMMIT:-}" \
-            --set "usb_arsenal_commit=${USB_ARSENAL_COMMIT:-}" --set "rekernel_commit=${REKERNEL_COMMIT:-}" \
-            --set "feature_set=${{ inputs.feature_set }}" --set "kernel_source=${KERNEL_SOURCE:-aosp}" \
-            --set "patch_channel=${PATCH_CHANNEL:-stable}" --set "patch_inventory_sha256=$inv" \
-            --set "lto=${KERNEL_LTO:-}" --set "autofdo=$afdo" \
+            --set-file "$ids" --set "lto=${KERNEL_LTO:-}" --expect "${KRILIKD_CAPS_STACK_ID:-}" \
             --set "from_run=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             || echo "::warning::build identity not written"
 
@@ -830,6 +864,7 @@ jobs:
             ${{ github.workspace }}/asb-wakeup-blocker-provenance.json
             ${{ github.workspace }}/asb-wakeup-blocker-preflight.log
             ${{ github.workspace }}/krilikd-exec-gate-provenance.json
+            ${{ github.workspace }}/krilikd-caps-provenance.json
             ${{ github.workspace }}/build-delta.json
             ${{ github.workspace }}/patch-inventory.json
             ${{ github.workspace }}/performance-patch-audit.json
