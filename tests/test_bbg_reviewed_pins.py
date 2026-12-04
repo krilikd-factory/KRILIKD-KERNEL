@@ -30,11 +30,11 @@ def candidate_fragment():
     return text[start:end]
 
 
-def resolve(kver, channel="stable", mode="latest", kg_bbg="", release="", actor="", frag=None):
+def resolve(kver, channel="stable", mode="latest", kg_bbg="", release="", actor="", frag=None, branch=""):
     with tempfile.TemporaryDirectory() as tmp:
         script = 'KG_BBG="$KG_IN"\n' + (frag or fragment)() + '\nprintf "\\nRESULT=%s" "$KG_BBG"'
         env = dict(os.environ, COMMIT_MODE=mode, IN_PATCH_CHANNEL=channel, IN_KVER=kver,
-                   KG_IN=kg_bbg, IN_RELEASE_TYPE=release, IN_BUILD_ACTOR=actor,
+                   KG_IN=kg_bbg, IN_RELEASE_TYPE=release, IN_BUILD_ACTOR=actor, IN_ONEPLUS_BRANCH=branch,
                    GITHUB_OUTPUT=str(Path(tmp) / "out"))
         return subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, check=True,
                               capture_output=True, text=True).stdout.rsplit("RESULT=", 1)[1]
@@ -102,6 +102,9 @@ class BbgCandidatePinsTest(unittest.TestCase):
         self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", mode="known-good"), a)
         self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", mode="verified"), a)
         self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", channel="candidate"), a)
+        # ASB group builds: bot-dispatched CI/latest/stable, told apart by their request branch.
+        self.assertEqual(self.cand(release="CI", actor="github-actions[bot]",
+                                   branch="ASB-group-47427315272-1-6.12.x-android16-KernelSU-Next"), a)
         self.assertEqual(resolve("6.6.x-android15", kg_bbg=a, release="CI", actor="github-actions[bot]",
                                  frag=candidate_fragment), a)                 # no entry for the family
 
@@ -109,6 +112,10 @@ class BbgCandidatePinsTest(unittest.TestCase):
         main = (ROOT / ".github/workflows/main.yml").read_text()
         self.assertIn("IN_RELEASE_TYPE: ${{ inputs.release_type }}", main)
         self.assertIn("IN_BUILD_ACTOR: ${{ github.triggering_actor }}", main)
+        self.assertIn("IN_ONEPLUS_BRANCH: ${{ inputs.oneplus_branch }}", main)
+        group = (ROOT / ".github/scripts/asb_group_build.py").read_text()
+        self.assertIn('request = "ASB-group-"', group)
+        self.assertIn('"oneplus_branch": request', group)
         text = RESOLVER.read_text()
         self.assertLess(text.index("bbg-reviewed-pins.json"), text.index("bbg-candidate-pins.json"))
 

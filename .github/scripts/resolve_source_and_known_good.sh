@@ -205,9 +205,12 @@ fi
 # The update-check candidate (dispatched by github-actions[bot]: release_type=CI, latest,
 # stable) takes a BBG revision reviewed for a boot check (.github/bbg-candidate-pins.json) over
 # the attested one. Without it the candidate built for a BBG update kept the old BBG, so the
-# update could never be boot-checked and promoted. The owner's own builds (group builds
-# included), releases, known-good and verified builds never read this file.
+# update could never be boot-checked and promoted. The owner's own builds, releases,
+# known-good and verified builds never read this file. ASB group builds are dispatched by
+# the bot too (release_type=CI) but always carry oneplus_branch=ASB-group-<run>: the
+# 04.12.2026 group build took the candidate BBG through this gap, so they are excluded here.
 if [ "${IN_BUILD_ACTOR:-}" = "github-actions[bot]" ] && [ "${IN_RELEASE_TYPE:-}" = CI ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-stable}" = stable ] && \
+   [[ "${IN_ONEPLUS_BRANCH:-}" != ASB-group-* ]] && \
    [[ "${IN_KVER:-}" =~ ^([0-9]+\.[0-9]+)\.x-(android[0-9]+)$ ]] && [ -f .github/bbg-candidate-pins.json ]; then
   BBG_CFAM="${BASH_REMATCH[2]}-${BASH_REMATCH[1]}"
   BBG_CAND="$(jq -r --arg k "$BBG_CFAM" '.[$k].bbg_commit // empty' .github/bbg-candidate-pins.json)"
