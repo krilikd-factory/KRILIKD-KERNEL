@@ -268,6 +268,8 @@ jobs:
           IN_ONEPLUS_BRANCH: ${{ inputs.oneplus_branch }}
           IN_ROOT: ${{ inputs.root_flavor }}
           IN_PATCH_CHANNEL: ${{ inputs.patch_channel || 'stable' }}
+          IN_RELEASE_TYPE: ${{ inputs.release_type }}
+          IN_BUILD_ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
 

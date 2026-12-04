@@ -790,6 +790,28 @@ jobs:
           os_patch_level: ${{ inputs.os_patch_level }}
           page_size: ${{ inputs.page_size }}
 
+      # stack_id: one id for the exact component stack, LTO and AutoFDO of this image, so field
+      # logs can be grouped per ASB x kernel x KriZygisk combination (the version string is the
+      # same across rebuilds). Also copied into the component pins below.
+      - name: Write build identity
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          inv=""; [ -f patch-inventory.json ] && inv="$(sha256sum patch-inventory.json | cut -d' ' -f1)"
+          afdo="${KERNEL_AUTOFDO:-off}"
+          python3 -I .github/scripts/build_identity.py --output "${{ github.workspace }}/build-identity.json" \
+            --set "root_commit=${ROOT_COMMIT:-}" --set "susfs_commit=${SUSFS_COMMIT:-}" \
+            --set "kernel_source_commit=${KERNEL_SOURCE_COMMIT:-}" --set "nomount_commit=${{ inputs.nomount_commit }}" \
+            --set "bbg_commit=${BBG_COMMIT_FULL:-}" --set "droidspaces_commit=${{ inputs.droidspaces_commit }}" \
+            --set "kernel_patches_commit=${{ inputs.kernel_patches_commit }}" --set "vpnhide_commit=${VPNHIDE_COMMIT:-}" \
+            --set "usb_arsenal_commit=${USB_ARSENAL_COMMIT:-}" --set "rekernel_commit=${REKERNEL_COMMIT:-}" \
+            --set "feature_set=${{ inputs.feature_set }}" --set "kernel_source=${KERNEL_SOURCE:-aosp}" \
+            --set "patch_channel=${PATCH_CHANNEL:-stable}" --set "patch_inventory_sha256=$inv" \
+            --set "lto=${KERNEL_LTO:-}" --set "autofdo=$afdo" \
+            --set "from_run=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            || echo "::warning::build identity not written"
+
       - name: Upload Build Summary + Metadata
         # Stable-patch preflight can fail before compilation. Preserve its JSON/log
         # and the failure summary instead of skipping BuildInfo on job failure.
@@ -814,6 +836,7 @@ jobs:
             ${{ github.workspace }}/kmi-crc-report.txt
             ${{ github.workspace }}/stock-config-report.txt
             ${{ github.workspace }}/op15-config-report.txt
+            ${{ github.workspace }}/build-identity.json
           if-no-files-found: warn
           compression-level: 9
 
@@ -873,6 +896,8 @@ jobs:
             --arg oem_repo "${OEM_REPO:-}" \
             --arg oem_branch "${OEM_BRANCH:-}" \
             --arg from_run "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --arg stack_id "$(jq -r '.stack_id // empty' build-identity.json 2>/dev/null)" \
+            --arg autofdo "$(jq -r '.autofdo // empty' build-identity.json 2>/dev/null)" \
             '{($key): {file: $file, root_commit: $root_commit, root_version: $root_version,
               root_version_code: $root_version_code, kernel_version_string: $kernel_version_string,
               susfs_commit: $susfs_commit, kernel_source_commit: $kernel_source_commit,
@@ -890,7 +915,8 @@ jobs:
               candidate_patches_applied: $candidate_patches_applied,
               source_provenance_sha256: $source_provenance_sha256,
               capabilities_sha256: $capabilities_sha256,
-              feature_set: $feature_set, lto: $lto, mode: "top", from_run: $from_run}}' \
+              feature_set: $feature_set, lto: $lto, autofdo: $autofdo, stack_id: $stack_id,
+              mode: "top", from_run: $from_run}}' \
             > "${{ github.workspace }}/known-good-candidate.json"
           cat "${{ github.workspace }}/known-good-candidate.json"
           python3 -I .github/scripts/device_evidence.py template \

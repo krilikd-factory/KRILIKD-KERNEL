@@ -202,4 +202,18 @@ if [ -z "$KG_BBG" ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-sta
     echo "::notice::Stable BBG uses the reviewed pin for $BBG_FAMILY ($KG_BBG, from $(jq -r --arg k "$BBG_FAMILY" '.[$k].from' .github/bbg-reviewed-pins.json)); compile-checked on this family, not boot-attested."
   fi
 fi
+# The update-check candidate (dispatched by github-actions[bot]: release_type=CI, latest,
+# stable) takes a BBG revision reviewed for a boot check (.github/bbg-candidate-pins.json) over
+# the attested one. Without it the candidate built for a BBG update kept the old BBG, so the
+# update could never be boot-checked and promoted. The owner's own builds (group builds
+# included), releases, known-good and verified builds never read this file.
+if [ "${IN_BUILD_ACTOR:-}" = "github-actions[bot]" ] && [ "${IN_RELEASE_TYPE:-}" = CI ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-stable}" = stable ] && \
+   [[ "${IN_KVER:-}" =~ ^([0-9]+\.[0-9]+)\.x-(android[0-9]+)$ ]] && [ -f .github/bbg-candidate-pins.json ]; then
+  BBG_CFAM="${BASH_REMATCH[2]}-${BASH_REMATCH[1]}"
+  BBG_CAND="$(jq -r --arg k "$BBG_CFAM" '.[$k].bbg_commit // empty' .github/bbg-candidate-pins.json)"
+  if [[ "$BBG_CAND" =~ ^[0-9a-f]{40}$ ]] && [ "$BBG_CAND" != "$KG_BBG" ]; then
+    echo "::notice::BBG candidate for $BBG_CFAM: $BBG_CAND (reviewed $(jq -r --arg k "$BBG_CFAM" '.[$k].reviewed' .github/bbg-candidate-pins.json)) instead of ${KG_BBG:-none}; needs a boot check before promotion."
+    KG_BBG="$BBG_CAND"
+  fi
+fi
 echo "pin_bbg_commit=${KG_BBG}" >> "$GITHUB_OUTPUT"

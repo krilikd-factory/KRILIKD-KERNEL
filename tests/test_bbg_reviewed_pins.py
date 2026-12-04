@@ -20,11 +20,22 @@ def fragment():
     return text[start:end]
 
 
-def resolve(kver, channel="stable", mode="latest", kg_bbg=""):
+CANDIDATES = ROOT / ".github/bbg-candidate-pins.json"
+
+
+def candidate_fragment():
+    text = RESOLVER.read_text()
+    start = text.index("# The update-check candidate (dispatched by github-actions[bot]")
+    end = text.index('echo "pin_bbg_commit=${KG_BBG}"', start)
+    return text[start:end]
+
+
+def resolve(kver, channel="stable", mode="latest", kg_bbg="", release="", actor="", frag=None):
     with tempfile.TemporaryDirectory() as tmp:
-        script = 'KG_BBG="$KG_IN"\n' + fragment() + '\nprintf "\\nRESULT=%s" "$KG_BBG"'
+        script = 'KG_BBG="$KG_IN"\n' + (frag or fragment)() + '\nprintf "\\nRESULT=%s" "$KG_BBG"'
         env = dict(os.environ, COMMIT_MODE=mode, IN_PATCH_CHANNEL=channel, IN_KVER=kver,
-                   KG_IN=kg_bbg, GITHUB_OUTPUT=str(Path(tmp) / "out"))
+                   KG_IN=kg_bbg, IN_RELEASE_TYPE=release, IN_BUILD_ACTOR=actor,
+                   GITHUB_OUTPUT=str(Path(tmp) / "out"))
         return subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, check=True,
                               capture_output=True, text=True).stdout.rsplit("RESULT=", 1)[1]
 
@@ -59,6 +70,47 @@ class BbgReviewedPinsTest(unittest.TestCase):
         text = RESOLVER.read_text()
         self.assertLess(text.index("BBG_REVIEWED="), text.index("bbg-reviewed-pins.json"))
         self.assertLess(text.index("bbg-reviewed-pins.json"), text.index('echo "pin_bbg_commit=${KG_BBG}"'))
+
+
+class BbgCandidatePinsTest(unittest.TestCase):
+    """The update-check candidate carries a reviewed newer BBG; nothing else does."""
+    ATTESTED = "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082"
+
+    def cand(self, **kw):
+        kw.setdefault("kg_bbg", self.ATTESTED)
+        return resolve("6.12.x-android16", frag=candidate_fragment, **kw)
+
+    def test_entries_are_reviewed_full_shas_newer_than_attested(self):
+        pins = json.loads(CANDIDATES.read_text())
+        kg = json.loads(KNOWN_GOOD.read_text())
+        for family, pin in {k: v for k, v in pins.items() if not k.startswith("_")}.items():
+            self.assertRegex(family, r"^android\d+-\d+\.\d+$")
+            self.assertRegex(pin["bbg_commit"], r"^[0-9a-f]{40}$")
+            self.assertRegex(pin["reviewed"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertTrue(pin["review"])
+            self.assertNotEqual(pin["bbg_commit"], pin["replaces"])
+
+    def test_update_check_candidate_takes_it(self):
+        want = json.loads(CANDIDATES.read_text())["android16-6.12"]["bbg_commit"]
+        self.assertEqual(self.cand(release="CI", actor="github-actions[bot]"), want)
+
+    def test_everything_else_keeps_the_attested_bbg(self):
+        a = self.ATTESTED
+        self.assertEqual(self.cand(release="CI", actor="owner"), a)            # the owner's own builds
+        self.assertEqual(self.cand(release="Release", actor="github-actions[bot]"), a)
+        self.assertEqual(self.cand(release="Pre-Release", actor="github-actions[bot]"), a)
+        self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", mode="known-good"), a)
+        self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", mode="verified"), a)
+        self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", channel="candidate"), a)
+        self.assertEqual(resolve("6.6.x-android15", kg_bbg=a, release="CI", actor="github-actions[bot]",
+                                 frag=candidate_fragment), a)                 # no entry for the family
+
+    def test_main_passes_actor_and_release_type(self):
+        main = (ROOT / ".github/workflows/main.yml").read_text()
+        self.assertIn("IN_RELEASE_TYPE: ${{ inputs.release_type }}", main)
+        self.assertIn("IN_BUILD_ACTOR: ${{ github.triggering_actor }}", main)
+        text = RESOLVER.read_text()
+        self.assertLess(text.index("bbg-reviewed-pins.json"), text.index("bbg-candidate-pins.json"))
 
 
 if __name__ == "__main__":

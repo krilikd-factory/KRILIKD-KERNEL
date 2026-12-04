@@ -181,6 +181,11 @@ runs:
           AFDO_MSG="$(python3 -I "${{ github.workspace }}/.github/scripts/gki_enable_autofdo.py")"
           echo "$AFDO_MSG"
         fi
+        # For build-identity.json (stack_id): whether this image carries the GKI profile.
+        case "$AFDO_MSG" in
+          *"now built with"*|*"already uses a profile"*) echo "KERNEL_AUTOFDO=gki-profile" >> "$GITHUB_ENV" ;;
+          *) echo "KERNEL_AUTOFDO=none" >> "$GITHUB_ENV" ;;
+        esac
 
         echo "[+] Performance: applied ${#APPLIED[@]}: ${APPLIED[*]:-none}"
         echo "[!] Performance: skipped ${#SKIPPED[@]}: ${SKIPPED[*]:-none}"
