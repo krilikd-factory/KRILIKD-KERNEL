@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Integrate the KRILIKD capability file (/sys/kernel/krilikd/caps, contract C1).
+"""Integrate the KRILIKD capability file (/sys/kernel/krilikd/caps, contract C1)
+and the sleep-energy counter (/sys/kernel/krilikd/energy, token ENERGY).
 
 The C source lives in this repository (.github/kernel-src/krilikd_caps/) and is
 copied byte for byte into drivers/misc/. Two lines are appended to
@@ -30,11 +31,16 @@ TARGET = "drivers/misc/" + SOURCE_NAME
 MAKEFILE = "drivers/misc/Makefile"
 OBJECT_LINE = "obj-y\t+= krilikd_caps.o"
 STACK_ID_RE = re.compile(r"k-[0-9a-f]{12}")
-TOKENS = ("BORE", "ADIOS", "AWL", "RK", "EXECGATE", "SUSFS", "NOMOUNT")
+TOKENS = ("BORE", "ADIOS", "AWL", "RK", "EXECGATE", "SUSFS", "NOMOUNT", "ENERGY")
+INTERFACES = ("/sys/kernel/krilikd/caps", "/sys/kernel/krilikd/energy")
 API_ANCHORS = (
     ("include/linux/sysfs.h", "sysfs_emit_at("),
     ("include/linux/kobject.h", "extern struct kobject *kernel_kobj;"),
     ("include/linux/kobject.h", "kobject_create_and_add("),
+    ("include/linux/suspend.h", "register_pm_notifier("),
+    ("include/linux/power_supply.h", "power_supply_get_by_name("),
+    ("include/linux/power_supply.h", "power_supply_get_property("),
+    ("include/linux/power_supply.h", "POWER_SUPPLY_PROP_CHARGE_COUNTER"),
 )
 
 
@@ -62,6 +68,8 @@ def check_source(payload: bytes) -> None:
         raise ValueError("caps source must not export symbols or take parameters (KMI)")
     if "late_initcall(kc_init);" not in text or "__ATTR_RO(caps)" not in text:
         raise ValueError("caps source lacks its read-only attribute or initcall")
+    if "__ATTR_RO(energy)" not in text or "register_pm_notifier(&ke_pm_nb)" not in text:
+        raise ValueError("caps source lacks the read-only energy attribute or its PM notifier")
     found = tuple(re.findall(r'\{ "([A-Z]+)", IS_ENABLED\(CONFIG_[A-Z0-9_]+\) \}', text))
     if found != TOKENS:
         raise ValueError(f"caps tokens {found} differ from the contract {TOKENS}")
@@ -118,6 +126,7 @@ def apply(args: argparse.Namespace) -> dict:
         if target.read_bytes() != payload:
             raise ValueError("integrated source differs from the repository copy")
         report["files"] = [TARGET, MAKEFILE]
+        report["interfaces"] = list(INTERFACES)
         report["exports_added"] = 0
         return report
     except (OSError, UnicodeDecodeError, ValueError) as exc:
@@ -149,7 +158,7 @@ def main(argv=None) -> int:
     except ValueError as exc:
         print(f"KRILIKD caps preflight error: {exc}", file=sys.stderr)
         return 1
-    print(f"KRILIKD caps: {report['status']}, contract 1, stack_id {report['stack_id']}, "
+    print(f"KRILIKD caps+energy: {report['status']}, contract 1, stack_id {report['stack_id']}, "
           f"{SOURCE_NAME} SHA-256 {report['source_sha256']}, no exported symbols")
     return 0
 

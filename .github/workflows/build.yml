@@ -673,7 +673,8 @@ jobs:
         uses: ./.github/actions/remove-protected-exports
 
       # Contract C1: /sys/kernel/krilikd/caps tells ASB and KriZygisk which KRILIKD components
-      # this image carries (tokens from the final .config) and its stack_id. Every stack input is
+      # this image carries (tokens from the final .config) and its stack_id; the same built-in
+      # driver adds /sys/kernel/krilikd/energy (token ENERGY, sleep/awake drain for ASB). Every stack input is
       # known here except LTO, which is predicted from the build command and checked after it.
       # Before Clean Kernel Flags, whose commit keeps the version string free of -dirty.
       - name: Integrate KRILIKD capability file
@@ -703,7 +704,7 @@ jobs:
             exit 0
           fi
           echo "KRILIKD_CAPS_STACK_ID=$sid" >> "$GITHUB_ENV"
-          echo "KRILIKD caps: /sys/kernel/krilikd/caps, contract 1, stack_id $sid (LTO predicted $lto)" >> "$GITHUB_STEP_SUMMARY"
+          echo "KRILIKD caps: /sys/kernel/krilikd/caps + energy, contract 1, stack_id $sid (LTO predicted $lto)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean Kernel Flags
         uses: ./.github/actions/clean-kernel-flags

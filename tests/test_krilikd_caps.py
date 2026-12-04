@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Contract C1: /sys/kernel/krilikd/caps - apply script, C source shape, stack_id handover."""
+"""Contract C1: /sys/kernel/krilikd/caps and /sys/kernel/krilikd/energy - apply script, C source
+shape, stack_id handover."""
 from __future__ import annotations
 
 import importlib.util
@@ -18,6 +19,14 @@ SOURCE = ROOT / ".github/kernel-src/krilikd_caps/krilikd_caps.c"
 WORKFLOW = ROOT / ".github/workflows/build.yml"
 DOC = ROOT / "docs/krilikd-caps.md"
 SID = "k-0123456789ab"
+ENERGY_KEYS = ("contract", "source", "suspends", "sleep_ms", "awake_ms", "sleep_uah", "awake_uah",
+               "sleep_valid", "awake_valid", "skipped_charging", "no_reading", "now_uah", "boot_ms",
+               "sleep_valid_ms", "awake_valid_ms", "awake_since_ms", "awake_since_uah")
+
+
+def function_body(text: str, name: str) -> str:
+    start = re.search(rf"^static [^\n]*\b{name}\(", text, flags=re.M).start()
+    return text[start:text.index("\n}\n", start)]
 
 
 def load(name):
@@ -36,6 +45,10 @@ def fake_tree(root: Path, build_sh=False) -> Path:
         "include/linux/kobject.h": ("extern struct kobject *kernel_kobj;\n"
                                     "struct kobject * __must_check kobject_create_and_add(const char *name,\n"
                                     "\t\t\t\t\t\tstruct kobject *parent);\n"),
+        "include/linux/suspend.h": "extern int register_pm_notifier(struct notifier_block *nb);\n",
+        "include/linux/power_supply.h": ("\tPOWER_SUPPLY_PROP_CHARGE_COUNTER,\n"
+                                         "extern struct power_supply *power_supply_get_by_name(const char *name);\n"
+                                         "extern int power_supply_get_property(struct power_supply *psy,\n"),
     }
     for relative, text in files.items():
         path = tree / relative
@@ -62,7 +75,9 @@ class CapsApplyTest(unittest.TestCase):
             mk = (tree / "drivers/misc/Makefile").read_text()
             self.assertIn("obj-y\t+= krilikd_caps.o\n", mk)
             self.assertIn(f"CFLAGS_krilikd_caps.o\t:= -DKRILIKD_STACK_ID='\"{SID}\"'\n", mk)
-            self.assertEqual(json.loads(out.read_text())["status"], "applied")
+            prov = json.loads(out.read_text())
+            self.assertEqual(prov["status"], "applied")
+            self.assertEqual(prov["interfaces"], ["/sys/kernel/krilikd/caps", "/sys/kernel/krilikd/energy"])
             r = run_apply(tree, out)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(json.loads(out.read_text())["status"], "already_applied")
@@ -95,6 +110,29 @@ class CapsApplyTest(unittest.TestCase):
             (tree / "include/linux/sysfs.h").write_text("int sysfs_emit(char *buf, const char *fmt, ...);\n")
             self.assertNotEqual(run_apply(tree, out).returncode, 0)
             self.assertFalse((tree / "drivers/misc/krilikd_caps.c").exists())
+
+    def test_refuses_tree_without_energy_apis_before_writing(self):
+        for header, anchor in (("include/linux/suspend.h", "register_pm_notifier("),
+                               ("include/linux/power_supply.h", "POWER_SUPPLY_PROP_CHARGE_COUNTER"),
+                               ("include/linux/power_supply.h", "power_supply_get_property(")):
+            with self.subTest(anchor=anchor), tempfile.TemporaryDirectory() as tmp:
+                tree, out = fake_tree(Path(tmp)), Path(tmp) / "prov.json"
+                path = tree / header
+                path.write_text(path.read_text().replace(anchor, "x_"))
+                r = run_apply(tree, out)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(anchor, r.stderr)
+                self.assertFalse((tree / "drivers/misc/krilikd_caps.c").exists())
+                self.assertNotIn("krilikd_caps", (tree / "drivers/misc/Makefile").read_text())
+
+    def test_rejects_source_without_energy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree, out = fake_tree(Path(tmp)), Path(tmp) / "prov.json"
+            bad = Path(tmp) / "bad.c"
+            bad.write_text(SOURCE.read_text().replace("__ATTR_RO(energy)", "__ATTR_RO(other)"))
+            self.assertNotEqual(run_apply(tree, out, source=bad).returncode, 0)
+            bad.write_text(SOURCE.read_text().replace('\t{ "ENERGY", IS_ENABLED(CONFIG_PM_SLEEP) },\n', ""))
+            self.assertNotEqual(run_apply(tree, out, source=bad).returncode, 0)
 
     def test_rejects_source_with_exports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,6 +168,74 @@ class CapsSourceTest(unittest.TestCase):
         self.assertRegex(text, r'#define KRILIKD_STACK_ID "unknown"')
         for decl in re.findall(r"^(?!static)(?:int|ssize_t|void|bool|const)\b.*$", text, flags=re.M):
             self.fail(f"non-static definition: {decl}")
+
+
+class EnergySourceTest(unittest.TestCase):
+    def test_energy_token_is_last_and_effectively_unconditional(self):
+        text = SOURCE.read_text()
+        tokens = re.findall(r'\{ "([A-Z]+)", IS_ENABLED\((CONFIG_[A-Z0-9_]+)\) \}', text)
+        self.assertEqual(tokens[-1], ("ENERGY", "CONFIG_PM_SLEEP"))
+        self.assertEqual(load("krilikd_caps_apply").TOKENS[-1], "ENERGY")
+        self.assertRegex(text, r"#define KRILIKD_CAPS_CONTRACT 1\n")
+        self.assertRegex(text, r"#define KRILIKD_ENERGY_CONTRACT 1\n")
+        # The energy file is created under the same condition as the token.
+        self.assertIn("if (!IS_ENABLED(CONFIG_PM_SLEEP))\n\t\treturn;", function_body(text, "ke_init"))
+
+    def test_read_only_attribute_and_pm_notifier(self):
+        text = SOURCE.read_text()
+        self.assertIn("__ATTR_RO(energy)", text)
+        self.assertIn("register_pm_notifier(&ke_pm_nb)", text)
+        self.assertIn("unregister_pm_notifier(&ke_pm_nb)", text)
+        notify = function_body(text, "ke_pm_notify")
+        for event in ("PM_SUSPEND_PREPARE", "PM_POST_SUSPEND"):
+            self.assertIn(event, notify)
+        self.assertNotIn("HIBERNATION", text)
+        self.assertIn("ktime_get_boottime()", notify)
+        init = text[text.index("static int __init kc_init"):]
+        self.assertLess(init.index("&kc_caps_attr.attr"), init.index("ke_init(dir);"))
+
+    def test_power_supply_read_once_put_always_and_never_under_lock(self):
+        text = SOURCE.read_text()
+        read = function_body(text, "ke_read_uah")
+        self.assertIn('power_supply_get_by_name("battery")', read)
+        self.assertIn("POWER_SUPPLY_PROP_CHARGE_COUNTER", read)
+        self.assertIn("#if IS_BUILTIN(CONFIG_POWER_SUPPLY)", read)
+        get = read.index("power_supply_get_property(")
+        self.assertEqual(read.count("power_supply_put(psy);"), 1)
+        self.assertLess(get, read.index("power_supply_put(psy);"))
+        self.assertLess(read.index("power_supply_put(psy);"), read.index("if (ret)"))
+        self.assertEqual(len(re.findall(r"power_supply_\w+\(", text.replace(read, ""))), 0)
+        self.assertNotRegex(text, r"\bspin_lock|\bGFP_ATOMIC|in_atomic\(")
+        for name in ("ke_pm_notify", "energy_show"):
+            body = function_body(text, name)
+            self.assertLess(body.index("ke_read_uah("), body.index("mutex_lock(&ke_lock)"), name)
+            for locked in re.findall(r"mutex_lock\(&ke_lock\);(.*?)mutex_unlock\(&ke_lock\);", body, flags=re.S):
+                self.assertNotIn("ke_read_uah", locked, name)
+                self.assertNotIn("power_supply", locked, name)
+
+    def test_segment_rules(self):
+        close = function_body(SOURCE.read_text(), "ke_close")
+        # Time always counts; charge only with both readings and no rise.
+        self.assertLess(close.index("seg->ns += len;"), close.index("ke.no_reading++"))
+        self.assertLess(close.index("ke.no_reading++"), close.index("ke.skipped_charging++"))
+        self.assertIn("if (uah > ke.open_uah) {", close)
+        self.assertLess(close.index("ke.skipped_charging++"), close.index("seg->uah +="))
+        self.assertIn("seg->valid_ns += len;", close)
+
+    def test_energy_keys_in_documented_order(self):
+        text = SOURCE.read_text()
+        keys = tuple(re.findall(r"(?:\\n|\")([a-z_]+)=%", function_body(text, "energy_show")))
+        self.assertEqual(keys, ENERGY_KEYS)
+        doc = DOC.read_text()
+        section = doc[doc.index("## Sleep-energy counter"):doc.index("## How the build fills it")]
+        example = section[section.index("```\n") + 4:]
+        example = example[:example.index("```")]
+        self.assertEqual(tuple(line.split("=", 1)[0] for line in example.splitlines()), ENERGY_KEYS)
+        for key in ENERGY_KEYS:
+            self.assertIn(f"`{key}`", section, key)
+        self.assertIn("/sys/kernel/krilikd/energy", doc)
+        self.assertIn("missing file is not an error", section)
+        self.assertIn("not a measurement validated on a device", section)
 
 
 class StackIdHandoverTest(unittest.TestCase):
