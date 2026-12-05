@@ -233,6 +233,15 @@ class SourceSafetyTest(unittest.TestCase):
         self.assertEqual(work.count("kxg_put(rec);"), 2)
         self.assertIn("refcount_set(&rec->refs, 2);", self.code)
 
+    def test_version_command_never_changes_state(self):
+        self.assertIn("#define KXG_PROTO\t\t1", self.code)
+        version = self.function("kxg_cmd_version")
+        self.assertIn("kstrtouint(arg, 10, &v)", version)
+        self.assertIn("-EPROTONOSUPPORT", version)
+        for state in ("kxg_armed", "kxg_nwatch", "kxg_lock", "kxg_safemode"):
+            self.assertNotIn(state, version)
+        self.assertIn('!strncmp(cmd, "version ", 8)', self.function("kxg_command"))
+
     def test_protocol_and_no_extra_interfaces(self):
         for token in ('"arm"', '"disarm"', '"clear"', '"status"', '"watch "', '"release "',
                       '"exec %d %u\\n"', '"safemode\\n"',

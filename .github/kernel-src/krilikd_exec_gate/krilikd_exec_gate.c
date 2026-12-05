@@ -27,7 +27,7 @@
  * Protocol (one command per write, one line per read) - see
  * docs/krilikd-exec-gate.md in the KRILIKD build project:
  *   write: "watch <abs path>\n", "clear\n", "arm\n", "disarm\n",
- *          "release <pid>\n", "status\n"
+ *          "release <pid>\n", "status\n", "version <n>\n"
  *   read:  "exec <pid> <index>\n", "safemode\n",
  *          "status armed=<0|1> safemode=<0|1> gated=<n> timeouts=<n> watched=<n>\n"
  */
@@ -69,6 +69,7 @@
 #define KXG_MAX_EVENTS		16
 #define KXG_CMD_MAX		256
 #define KXG_LINE_MAX		128
+#define KXG_PROTO		1	/* "version <n>" accepts 1..KXG_PROTO */
 
 /*
  * One record per gated exec.  Two references while gated: one owned by the
@@ -413,6 +414,20 @@ static int kxg_cmd_release(const char *arg)
 	return ret;
 }
 
+/*
+ * "version <n>": the monitor states the protocol it speaks.  0 when this gate
+ * speaks it too, EPROTONOSUPPORT when not.  A gate from before this command
+ * answers EINVAL, which a monitor reads as protocol 1 without the command.
+ */
+static int kxg_cmd_version(const char *arg)
+{
+	unsigned int v;
+
+	if (kstrtouint(arg, 10, &v))
+		return -EINVAL;
+	return (v >= 1 && v <= KXG_PROTO) ? 0 : -EPROTONOSUPPORT;
+}
+
 /* Caller holds kxg_mutex. */
 static int kxg_command(const char *cmd)
 {
@@ -443,6 +458,8 @@ static int kxg_command(const char *cmd)
 		ret = kxg_cmd_watch(cmd + 6);
 	} else if (!strncmp(cmd, "release ", 8)) {
 		ret = kxg_cmd_release(cmd + 8);
+	} else if (!strncmp(cmd, "version ", 8)) {
+		ret = kxg_cmd_version(cmd + 8);
 	} else {
 		ret = -EINVAL;
 	}

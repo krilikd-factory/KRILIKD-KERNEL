@@ -94,6 +94,11 @@ successful `write()` returns the full byte count. One line per `read()`.
 | `disarm` | Stop gating new execs. Held tasks stay held until released or timed out. | - |
 | `release <pid>` | Let the held task `<pid>` (global PID) continue. | `EINVAL` not a positive integer; `ESRCH` no task with that PID is held (already released, timed out or killed) |
 | `status` | The next `read()` returns a status line before any event. | - |
+| `version <n>` | The monitor states the protocol version it speaks (this gate: `1`). Nothing changes. | `EINVAL` not a number; `EPROTONOSUPPORT` this gate does not speak `<n>` |
+
+A gate built before `version` existed answers it with `EINVAL`; it speaks
+protocol 1 (everything above except `version`). A monitor that gets
+`EPROTONOSUPPORT` should not use the gate and fall back to its old way.
 
 Anything else, an embedded NUL or a write of 256 bytes or more returns
 `EINVAL`.
