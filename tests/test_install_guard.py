@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""N3 install guard and N4 release attestation.
+
+The guard is rendered by the AnyKernel3 rebrand and executed here under a POSIX sh with the
+recovery helpers stubbed, so every stop/warn/force path runs as it would in the installer."""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import types
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ACTION = ".github/actions/setup-build-environment/action.yml"
+
+
+def load_rebrand():
+    text = (ROOT / ACTION).read_text(encoding="utf-8")
+    source = textwrap.dedent(
+        text.split("# KRILIKD_REBRAND_BEGIN", 1)[1].split("# KRILIKD_REBRAND_END", 1)[0]).strip() + "\n"
+    module = types.ModuleType("rebrand_guard")
+    exec(compile(source, str(ROOT / ACTION), "exec"), module.__dict__)
+    return module
+
+
+rebrand = load_rebrand()
+
+STUBS = r'''
+ui_print() { for krk_line in "$@"; do echo "$krk_line"; done; }
+abort() { echo "ABORT $1"; exit 1; }
+getprop() { case "$1" in ro.product.model) echo "$T_MODEL" ;; esac; }
+'''
+
+
+class InstallGuardTest(unittest.TestCase):
+    def run_guard(self, *, release="android16-6.12.69", source="oneplus", models=("CPH2745",),
+                  kernel="6.12.69-android16-5-g1", vermagic=None, model="CPH2745",
+                  zipname="KRILIKD.zip", force_file=False):
+        guard = rebrand.install_guard(release, source, list(models))
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            dlkm = base / "vendor_dlkm/lib/modules"
+            vendor = base / "vendor/lib/modules"
+            dlkm.mkdir(parents=True)
+            vendor.mkdir(parents=True)
+            if vermagic:
+                (dlkm / "a.ko").write_bytes(
+                    b"\x7fELF\0\0license=GPL\0vermagic=" + vermagic.encode() + b" SMP preempt mod_unload aarch64\0")
+            if force_file:
+                (base / "krilikd-force").write_text("")
+            body = (guard.replace("/vendor_dlkm/lib/modules", str(dlkm))
+                    .replace("/vendor/lib/modules", str(vendor))
+                    .replace("/sdcard/krilikd-force", str(base / "krilikd-force")))
+            self.assertNotIn("/vendor_dlkm", body.replace(str(dlkm), ""))
+            script = STUBS + f'kernel_version="{kernel}"\nZIPFILE="/sdcard/Download/{zipname}"\n' + body + "\necho FLASHED\n"
+            run = subprocess.run(["sh", "-c", script], text=True, capture_output=True,
+                                 env={"PATH": os.environ["PATH"], "T_MODEL": model}, check=False)
+        self.assertEqual(run.stderr, "")
+        return run
+
+    def assertStopped(self, run, needle):
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("[STOP]", run.stdout)
+        self.assertIn(needle, run.stdout)
+        self.assertIn("ABORT   -> Nothing was flashed", run.stdout)
+        self.assertNotIn("FLASHED", run.stdout)
+
+    def test_matching_phone_installs_silently(self):
+        run = self.run_guard(vermagic="6.12.69-android16-5")
+        self.assertEqual(run.returncode, 0)
+        self.assertEqual(run.stdout.strip(), "FLASHED")
+
+    def test_other_family_always_stops(self):
+        self.assertStopped(self.run_guard(kernel="6.6.89-android15-8"), "This build is Linux 6.12")
+        self.assertStopped(self.run_guard(kernel="6.6.89-android15-8", source="aosp", models=()),
+                           "the phone runs 6.6.89")
+
+    def test_newer_firmware_stops_device_builds_and_warns_generic(self):
+        strict = self.run_guard(vermagic="6.12.92-android16-5")
+        self.assertStopped(strict, "The firmware is built for 6.12.92, this kernel is 6.12.69.")
+        generic = self.run_guard(vermagic="6.12.92-android16-5", source="aosp", models=())
+        self.assertEqual(generic.returncode, 0)
+        self.assertIn("[WARN] The firmware is built for 6.12.92", generic.stdout)
+        self.assertIn("FLASHED", generic.stdout)
+
+    def test_older_or_unknown_firmware_passes(self):
+        for vm in ("6.12.58-android16-5", None, "6.6.92-android15-8"):
+            run = self.run_guard(vermagic=vm)
+            self.assertEqual(run.returncode, 0, (vm, run.stdout))
+            self.assertNotIn("[STOP]", run.stdout)
+
+    def test_model_check(self):
+        self.assertStopped(self.run_guard(model="PJZ110"), "This build is for CPH2745, the phone is PJZ110")
+        self.assertEqual(self.run_guard(model="").returncode, 0)  # empty getprop: no evidence, no stop
+        two = self.run_guard(models=("CPH2745", "CPH2747"), model="CPH2747")
+        self.assertEqual(two.returncode, 0)
+        self.assertEqual(self.run_guard(models=(), model="PJZ110").returncode, 0)
+
+    def test_force_turns_every_stop_into_install(self):
+        for kwargs in ({"zipname": "KRILIKD-force.zip"}, {"zipname": "KRILIKD_FORCE.zip"}, {"force_file": True}):
+            run = self.run_guard(kernel="6.6.89", vermagic="6.12.92-x", model="PJZ110", **kwargs)
+            self.assertEqual(run.returncode, 0, (kwargs, run.stdout))
+            self.assertEqual(run.stdout.count("[STOP]"), 3)  # family, firmware, model
+            self.assertIn("forced: installing anyway", run.stdout)
+            self.assertIn("FLASHED", run.stdout)
+
+    def test_release_without_version_is_refused_at_build_time(self):
+        with self.assertRaisesRegex(ValueError, "no x.y kernel version"):
+            rebrand.install_guard("android16", "aosp", [])
+
+    def test_release_without_sublevel_keeps_family_check_only(self):
+        run = self.run_guard(release="android16-6.12.X", vermagic="6.12.92-android16-5")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertNotIn("[STOP]", run.stdout)
+        self.assertStopped(self.run_guard(release="android16-6.12.X", kernel="6.6.89"),
+                           "This build is Linux 6.12")
+
+    def test_models_are_sanitised_into_the_script(self):
+        guard = rebrand.install_guard("android16-6.12.69", "oneplus", ['CPH"2745', "$(reboot)", ""])
+        self.assertIn('krk_models="CPH2745 reboot"', guard)
+
+    @unittest.skipUnless(shutil.which("busybox"), "busybox not installed")
+    def test_guard_parses_under_busybox_ash(self):
+        guard = rebrand.install_guard("android16-6.12.69", "oneplus", ["CPH2745"])
+        run = subprocess.run(["busybox", "ash", "-n", "-c", STUBS + guard], text=True,
+                             capture_output=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+
+class ReleaseAttestationTest(unittest.TestCase):
+    def test_every_release_path_attests_its_files(self):
+        for name, subject in (("release-group.yml", "out/*"),
+                              ("release-from-run.yml", "release-assets/**/*.zip")):
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("  id-token: write\n", text, name)
+            self.assertIn("  attestations: write\n", text, name)
+            self.assertIn("uses: actions/attest-build-provenance@v2", text, name)
+            self.assertIn(subject, text, name)
+            self.assertIn("gh attestation verify", text, name)
+
+    def test_group_release_attests_before_publishing(self):
+        text = (ROOT / ".github/workflows/release-group.yml").read_text(encoding="utf-8")
+        self.assertLess(text.index("attest-build-provenance"), text.index("name: Create the release"))
+
+
+if __name__ == "__main__":
+    unittest.main()

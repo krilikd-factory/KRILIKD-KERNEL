@@ -1262,6 +1262,7 @@ class PresentationContractTest(unittest.TestCase):
         sample = '''kernel.string=Wild Kernels by TheWildJames aka Morgan Weedman
 . tools/ak3-core.sh
 ui_print " " "  -> Wild Kernels Supported: $ksu_supported"
+$ksu_supported || abort "  -> Non-GKI device, abort."
 split_boot
 ui_print "WildKernels Telegram Channel:"
 ui_print "https://t.me/WildKernelsTG"
@@ -1292,6 +1293,7 @@ ui_print "Thank you for using Wild Kernels! - TheWildJames"
             "kernel.string=Wild Kernels by TheWildJames\n"
             ". tools/ak3-core.sh\n"
             'ui_print " " "  -> Wild Kernels Supported: $ksu_supported"\n'
+            '$ksu_supported || abort "  -> Non-GKI device, abort."\n'
             'ui_print "WildKernels Telegram Channel:"\n'
             'ui_print "Thank you for using Wild Kernels! - TheWildJames"\n')
         core = ('  [ "$magisk_patched" -eq 1 ] && magiskboot cpio ramdisk-new.cpio x;\n'
@@ -1321,6 +1323,7 @@ ui_print "Thank you for using Wild Kernels! - TheWildJames"
         sample = '''kernel.string=Wild Kernels by TheWildJames
 . tools/ak3-core.sh
 ui_print " " "  -> Wild Kernels Supported: $ksu_supported"
+$ksu_supported || abort "  -> Non-GKI device, abort."
 split_boot
 ui_print "WildKernels Telegram Channel:"
 ui_print "Thank you for using Wild Kernels! - TheWildJames"

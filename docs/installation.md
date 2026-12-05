@@ -35,6 +35,32 @@ Pre-GKI and GKI 1.0 devices are outside the supported build matrix.
 > [!IMPORTANT]
 > Match by the full kernel version (e.g., `6.1.x-androidXX`) — your device's Android version and the `androidXX` in the kernel version are not necessarily the same. For example, as of writing, a Google Pixel 8 is on `6.1.157-android14` while the system Android is 17.
 
+### Install guard
+
+The AnyKernel3 ZIP checks the phone before anything is written:
+
+| Check | Device build (OnePlus) | Generic GKI build |
+|-------|------------------------|-------------------|
+| Kernel family (6.12, 6.6, ...) differs from the running kernel | stop | stop |
+| Firmware vendor modules are built for a newer sublevel than this kernel (their `vermagic`) | stop | warning |
+| Phone model is not the one the build is for | stop | — |
+
+On a stop the installer prints `[STOP]` with the reason and ends with "Nothing was flashed".
+If you know better (for example a model the list does not have yet), rename the ZIP so its
+name contains the word `force`, or create an empty file `/sdcard/krilikd-force`: every stop
+then becomes a warning and the install continues.
+
+### Verify a downloaded release
+
+Every file a release publishes carries a GitHub build-provenance attestation that ties it to
+the workflow run, commit and repository that built it. With the GitHub CLI:
+
+```sh
+gh attestation verify KRILIKD-*.zip --repo krilikd-factory/KRILIKD-kernel
+```
+
+A file that was changed after the build, or built elsewhere, fails this check.
+
 ## After flashing
 
 See [Post-Install — Verify & Finish Setup](post-install.md) for manager install, SUSFS module, and verification steps.

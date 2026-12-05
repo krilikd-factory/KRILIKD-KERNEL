@@ -15,8 +15,12 @@ on:
           - Release
         default: Pre-Release
 
+# id-token and attestations: build provenance of the released kernel ZIPs, APKs and boot
+# images (see release-group.yml); checked with gh attestation verify <file> --repo ...
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -49,3 +53,11 @@ jobs:
         with:
           source_run_id: ${{ inputs.source_run_id }}
           release_type: ${{ inputs.release_type }}
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-assets/**/*.zip
+            release-assets/**/*.apk
+            release-assets/**/*-boot*.img

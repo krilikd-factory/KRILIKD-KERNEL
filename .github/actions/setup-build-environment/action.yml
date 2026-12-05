@@ -83,7 +83,8 @@ runs:
           --release "${{ inputs.version }}.${{ inputs.sublevel }}" \
           --feature-set "${{ inputs.feature_set }}" \
           --source "${KERNEL_SOURCE:-aosp}" \
-          --page-size "${{ inputs.page_size }}" <<'PY'
+          --page-size "${{ inputs.page_size }}" \
+          --device-json "${{ github.workspace }}/.github/device.json" <<'PY'
         # KRILIKD_REBRAND_BEGIN
         #!/usr/bin/env python3
         """Replace upstream AnyKernel3 promotional output with KRILIKD build information.
@@ -120,11 +121,70 @@ runs:
             return re.sub(r"[^A-Za-z0-9._+/ -]", "", value).strip() or "-"
 
 
-        def rebrand(root: Path, release: str, feature_set: str, source: str, page_size: str) -> None:
+        GKI_ABORT = '$ksu_supported || abort "  -> Non-GKI device, abort."'
+
+
+        def install_guard(release: str, source: str, models: list[str]) -> str:
+            """N3: refuse a kernel the phone cannot boot, before anything is written.
+
+            Always: the Linux family (6.12 / 6.6 / ...) must match the running kernel's.
+            Firmware: the vendor modules' vermagic names the kernel the firmware was built for;
+            a newer sublevel than this build can need KMI symbols this build lacks (the 6.12.92
+            boot-logo hang). A stop on device builds (source=oneplus), a warning on generic GKI.
+            Device builds also check the model. A ZIP whose name contains "force", or a file
+            /sdcard/krilikd-force, turns every stop into a warning.
+            """
+            m = re.search(r"(\d+)\.(\d+)(?:\.(\d+)|\.[A-Za-z]+)?$", release)
+            if not m:
+                raise ValueError(f"release has no x.y kernel version: {release}")
+            family, sub = f"{m.group(1)}.{m.group(2)}", m.group(3)
+            built = f"{family}.{sub}" if sub else family
+            strict = "1" if source == "oneplus" else "0"
+            mods = " ".join(re.sub(r"[^A-Za-z0-9_-]", "", x) for x in models if re.sub(r"[^A-Za-z0-9_-]", "", x))
+            return "\n".join([
+                "# KRILIKD install guard (N3): family, firmware kernel, model. Nothing is flashed on a stop.",
+                "krk_force=0",
+                'case "${ZIPFILE##*/}" in *[Ff][Oo][Rr][Cc][Ee]*) krk_force=1 ;; esac',
+                "[ -e /sdcard/krilikd-force ] && krk_force=1",
+                f"krk_strict={strict}",
+                "krk_stop() {",
+                '  ui_print "  [STOP] $1" "         $2"',
+                '  [ "$krk_force" = 1 ] && { ui_print "         forced: installing anyway"; return 0; }',
+                '  abort "  -> Nothing was flashed. To install anyway, rename the ZIP to contain the word force."',
+                "}",
+                'krk_fam=$(echo "$kernel_version" | cut -d. -f1-2)',
+                f'[ "$krk_fam" = "{family}" ] || krk_stop "This build is Linux {family}, the phone runs $kernel_version." "A kernel of another family does not boot with this firmware."',
+                'krk_vm=""',
+                "for krk_k in /vendor_dlkm/lib/modules/*.ko /vendor/lib/modules/*.ko; do",
+                '  [ -f "$krk_k" ] || continue',
+                """  krk_vm=$(tr -c '[:print:]' '\\n' < "$krk_k" 2>/dev/null | sed -n 's/^vermagic=\\([0-9]*\\.[0-9]*\\.[0-9]*\\).*/\\1/p' | head -n 1)""",
+                '  [ -n "$krk_vm" ] && break',
+                "done",
+                # No numeric sublevel in the release (an "X" build): the firmware compare is skipped.
+                f'if [ -n "$krk_vm" ] && [ "${{krk_vm%.*}}" = "{family}" ] && [ "${{krk_vm##*.}}" -gt {sub or 999999} ] 2>/dev/null; then',
+                '  if [ "$krk_strict" = 1 ]; then',
+                f'    krk_stop "The firmware is built for $krk_vm, this kernel is {built}." "Its vendor modules can need symbols {built} lacks: the phone may hang at the logo."',
+                "  else",
+                f'    ui_print "  [WARN] The firmware is built for $krk_vm, this kernel is {built}."',
+                "  fi",
+                "fi",
+                f'krk_models="{mods}"',
+                'if [ -n "$krk_models" ]; then',
+                '  krk_seen="$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null) $(getprop ro.product.odm.model 2>/dev/null)"',
+                "  krk_ok=0",
+                '  for krk_w in $krk_seen; do case " $krk_models " in *" $krk_w "*) krk_ok=1 ;; esac; done',
+                '  case "$krk_seen" in *[A-Za-z0-9]*) ;; *) krk_ok=1 ;; esac',
+                '  [ "$krk_ok" = 1 ] || krk_stop "This build is for $krk_models, the phone is $krk_seen." "Device kernels carry another phone\'s configuration."',
+                "fi",
+            ])
+
+
+        def rebrand(root: Path, release: str, feature_set: str, source: str, page_size: str,
+                    models: list[str] | None = None) -> None:
             script_path = root / "anykernel.sh"
             banner_path = root / "banner"
             text = script_path.read_text(encoding="utf-8")
-            for marker in (PROMO_BEGIN, PROMO_END, "kernel.string=", ". tools/ak3-core.sh"):
+            for marker in (PROMO_BEGIN, PROMO_END, "kernel.string=", ". tools/ak3-core.sh", GKI_ABORT):
                 if marker not in text:
                     raise ValueError(f"AnyKernel3 layout changed; required marker is absent: {marker}")
 
@@ -139,6 +199,10 @@ runs:
             )
             if count != 1:
                 raise ValueError("AnyKernel3 GKI compatibility message was not found")
+
+            if text.count(GKI_ABORT) != 1:
+                raise ValueError("AnyKernel3 must contain exactly one GKI abort line")
+            text = text.replace(GKI_ABORT, GKI_ABORT + "\n\n" + install_guard(release, source, models or []), 1)
 
             start = text.index(PROMO_BEGIN)
             end = text.index(PROMO_END, start) + len(PROMO_END)
@@ -185,8 +249,15 @@ runs:
             ap.add_argument("--feature-set", required=True)
             ap.add_argument("--source", default="aosp")
             ap.add_argument("--page-size", default="4k")
+            ap.add_argument("--device-json", default="")
             args = ap.parse_args()
-            rebrand(Path(args.root), args.release, args.feature_set, args.source, args.page_size)
+            models: list[str] = []
+            if args.source == "oneplus" and args.device_json and Path(args.device_json).is_file():
+                import json
+                dev = json.loads(Path(args.device_json).read_text(encoding="utf-8"))
+                models = [str(dev.get("model", ""))] + [str(x) for x in dev.get("models_also", [])]
+                models = [x for x in models if x]
+            rebrand(Path(args.root), args.release, args.feature_set, args.source, args.page_size, models)
             print(f"AnyKernel3 presentation: KRILIKD, {args.release}, {args.page_size}")
             return 0
 
