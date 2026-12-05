@@ -22,6 +22,11 @@ from vmlinux.symvers only counts as an error when vmlinux defines it but no
 longer exports it; a symbol vmlinux does not contain at all is reported as
 "module-provided" and ignored. Without --sysmap missing exports only warn.
 
+With --device-symbols (KRILIKD plan N7) the CRCs are also compared with the list ASB's
+asbdiag reads from the phone's own vendor modules (.github/device-vendor-symbols.txt): the
+truth for that firmware, where abi.stg only describes the tree. A list read on another kernel
+family is reported and skipped.
+
 Exit 0 = every checked vmlinux symbol matches; exit 1 = CRC drift or a
 vmlinux symbol that lost its export.
 """
@@ -86,6 +91,57 @@ def parse_symbol_list(path):
     return syms
 
 
+def parse_device_symbols(path):
+    """KRILIKD plan N7: the list asbdiag reads from the phone's own vendor modules.
+
+    Returns (family, {symbol: set(crc)}); family is "android16-6.12" from the "# kernel=" line
+    (the kernel the list was read on), "" when absent. Lines are "0x<crc><TAB><symbol>"."""
+    family, wanted = "", {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if s.startswith("# kernel="):
+                m = re.match(r"(\d+\.\d+)\.\d+-(android\d+)", s[len("# kernel="):])
+                if m:
+                    family = f"{m.group(2)}-{m.group(1)}"
+                continue
+            if not s or s.startswith("#"):
+                continue
+            parts = s.split()
+            if len(parts) >= 2 and re.fullmatch(r"0x[0-9a-fA-F]{1,16}", parts[0]):
+                wanted.setdefault(parts[1], set()).add(int(parts[0], 16))
+    return family, wanted
+
+
+def check_device_symbols(path, family, built, in_vmlinux):
+    """Compare the CRCs the firmware's vendor modules import with the built vmlinux.symvers.
+
+    Returns (lines, failed). A list read on another kernel family is skipped, not failed."""
+    listed_family, wanted = parse_device_symbols(path)
+    name = os.path.basename(path)
+    if not wanted:
+        return [f"Device symbols ({name}): empty list, not checked"], False
+    if family and listed_family and listed_family != family:
+        return [f"Device symbols ({name}): read on {listed_family}, this build is {family}; not checked"], False
+    mismatched, missing, from_modules = [], [], 0
+    for sym in sorted(wanted):
+        if sym in built:
+            if built[sym] not in wanted[sym] or len(wanted[sym]) > 1:
+                mismatched.append((sym, sorted(wanted[sym]), built[sym]))
+        elif in_vmlinux is not None and sym in in_vmlinux:
+            missing.append(sym)
+        else:
+            from_modules += 1
+    lines = [f"Device symbols ({name}, phone's own vendor modules): {len(wanted)} imports, "
+             f"{len(mismatched)} CRC mismatches, {len(missing)} missing vmlinux exports, "
+             f"{from_modules} provided by modules or unknown without System.map (not checked)"]
+    for sym, want, got in mismatched[:200]:
+        lines.append(f"  DEV  {sym}: phone " + "/".join(f"0x{w:08x}" for w in want) + f" != built 0x{got:08x}")
+    for sym in missing[:100]:
+        lines.append(f"  DEV-MISS {sym}: the phone's modules import it; vmlinux defines it but no longer exports it")
+    return lines, bool(mismatched or missing)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stg", required=True)
@@ -95,6 +151,11 @@ def main():
     ap.add_argument("--sysmap", default="",
                     help="vmlinux System.map; tells vmlinux symbols from module ones")
     ap.add_argument("--report", default="")
+    ap.add_argument("--device-symbols", default="",
+                    help="KRILIKD N7: 0x<crc> <symbol> list read from the phone's vendor modules")
+    ap.add_argument("--family", default="", help="this build's family, e.g. android16-6.12")
+    ap.add_argument("--device-symbols-advisory", action="store_true",
+                    help="report device-list problems without failing (generic GKI builds)")
     args = ap.parse_args()
 
     stg = parse_stg(args.stg)
@@ -142,12 +203,19 @@ def main():
         lines.append(f"  MISS {sym}: {where}")
     if len(missing) > 100:
         lines.append(f"  ... and {len(missing) - 100} more missing")
+    device_failed = False
+    if args.device_symbols:
+        dev_lines, device_failed = check_device_symbols(args.device_symbols, args.family, built, in_vmlinux)
+        if device_failed and args.device_symbols_advisory:
+            dev_lines.append("  (advisory on a generic build: the list is one phone's firmware)")
+            device_failed = False
+        lines.extend(dev_lines)
     out = "\n".join(lines)
     print(out)
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
             fh.write(out + "\n")
-    if mismatched:
+    if mismatched or device_failed:
         return 1
     if missing and in_vmlinux is not None:
         return 1

@@ -315,9 +315,16 @@ runs:
         fi
         echo "abi: $STG"; echo "symvers: $SYMVERS"; echo "System.map: ${SYSMAP:-none}"; printf 'list: %s\n' "${LISTS[@]}"
         rc=0
+        # KRILIKD plan N7: the CRCs the phone's own vendor modules import (asbdiag list), when
+        # one has been committed for this device; read on another family it is skipped. A drift
+        # fails device builds (KERNEL_SOURCE=oneplus) and is reported on generic GKI builds.
+        DEVSYM="${{ github.workspace }}/.github/device-vendor-symbols.txt"
+        [ -f "$DEVSYM" ] && echo "device symbols: $DEVSYM ($(grep -m1 '^# firmware=' "$DEVSYM" || echo 'firmware not recorded'))" || DEVSYM=""
         python3 -I "${{ github.workspace }}/.github/scripts/kmi_crc_guard.py" \
           --stg "$STG" --symvers "$SYMVERS" --lists "${LISTS[@]}" \
           ${SYSMAP:+--sysmap "$SYSMAP"} \
+          ${DEVSYM:+--device-symbols "$DEVSYM" --family "${{ inputs.version }}"} \
+          $([ -n "$DEVSYM" ] && [ "${KERNEL_SOURCE:-aosp}" != oneplus ] && echo --device-symbols-advisory) \
           --report "${{ github.workspace }}/kmi-crc-report.txt" || rc=$?
         if [ "$rc" -eq 0 ]; then
           echo "KMI CRCs match stock: vendor modules will load."

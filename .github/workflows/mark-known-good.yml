@@ -2,7 +2,9 @@ name: Mark build as known-good
 
 # Run this AFTER you personally booted a stable build. The simple mode needs
 # only the Build Kernels run URL and records boot_attested_only. Optionally paste
-# a completed device checklist for the broader attested_passed scope.
+# the evidence_json line of an asbdiag report taken on that kernel (ASB fills in
+# the ten device checks itself and the line is matched to the build by its
+# stack_id: auto_passed), or a completed manual checklist (attested_passed).
 # Candidate builds and build-only success are deliberately not enough.
 # It copies that run's component pins (the *-Pins artifact every successful
 # build leg uploads: KernelSU-Next, SUSFS, kernel/common, NoMount, BBG,
@@ -28,7 +30,7 @@ on:
         type: string
         default: ""
       device_validation:
-        description: "Optional full checklist JSON; leave empty for boot-only confirmation"
+        description: "Optional: the evidence_json line from ASB's asbdiag (all ten checks, matched by stack_id) or a full checklist JSON; empty = boot-only confirmation"
         required: false
         type: string
         default: ""

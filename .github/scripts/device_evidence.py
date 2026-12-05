@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Create and validate privacy-bounded manual device-validation attestations.
+"""Create and validate privacy-bounded device-validation attestations.
+
+Schema 1 is the manual checklist. Schema 2 is the same ten checks filled in on the phone by
+ASB's asbdiag (KRILIKD plan N1), bound to the build by stack_id instead of the run id.
 
 A passed checklist is an explicit user attestation, not automated proof. A
 URL-only promotion instead records the dispatcher's narrower manual boot
@@ -94,6 +97,66 @@ def validate_one(report: dict, pins_path: Path) -> dict:
     }
 
 
+STACK_ID = re.compile(r"k-[0-9a-f]{12}")
+DETAIL = re.compile(r"[A-Za-z0-9 ._,:/()-]{0,120}")
+
+
+def validate_auto(report: dict, pins_path: Path) -> dict:
+    """N1: the ten checks filled in on the phone by ASB (asbdiag, schema 2).
+
+    The phone does not know the Actions run, so the report is bound to the build by the
+    stack_id its kernel publishes in /sys/kernel/krilikd/caps, which the build recorded in its
+    pins. Same privacy and completeness rules as the manual checklist."""
+    _, pins = pins_entry(pins_path)
+    if not isinstance(report, dict) or report.get("schema") != 2 or report.get("source") != "asb_auto":
+        raise ValueError("automatic report must be an object with schema=2 and source=asb_auto")
+    if any(FORBIDDEN_KEYS.search(str(key)) for key in _walk_keys(report)):
+        raise ValueError("validation report contains a forbidden identifier field")
+    stack = pins.get("stack_id", "")
+    if not isinstance(stack, str) or not STACK_ID.fullmatch(stack):
+        raise ValueError(f"{pins['file']} has no stack_id in its pins; it cannot be matched to an automatic report")
+    if report.get("stack_id") != stack:
+        raise ValueError(f"automatic report is for stack {report.get('stack_id')!r}, {pins['file']} is {stack}")
+    if report.get("device") != "CPH2745":
+        raise ValueError("validation report targets a different device")
+    release = report.get("kernel_release", "")
+    if not isinstance(release, str) or not re.fullmatch(r"[A-Za-z0-9._+-]{1,80}", release):
+        raise ValueError("kernel_release must contain the tested uname -r value")
+    checks = report.get("checks")
+    if not isinstance(checks, dict):
+        raise ValueError("checks must be an object")
+    if set(checks) - set(CHECKS):
+        raise ValueError("unknown device check keys")
+    incomplete = [name for name in CHECKS if checks.get(name) != "passed"]
+    if incomplete:
+        raise ValueError("device checks not passed: " + ", ".join(incomplete))
+    details = report.get("details", {})
+    if not isinstance(details, dict) or set(details) - set(CHECKS) or not all(
+            isinstance(v, str) and DETAIL.fullmatch(v) for v in details.values()):
+        raise ValueError("details must map check names to short plain text")
+    tested_at = report.get("tested_at", "")
+    if not isinstance(tested_at, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", tested_at):
+        raise ValueError("tested_at must be an explicit UTC timestamp")
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
+    return {
+        "status": "auto_passed",
+        "sha256": hashlib.sha256(canonical).hexdigest(),
+        "tested_at": tested_at,
+        "kernel_release": release,
+        "stack_id": stack,
+        "scope": "ten device checks run on the phone by ASB (asbdiag), matched to this build by stack_id; "
+                 "automated evidence, not an independent audit of every feature",
+    }
+
+
+def report_matches(report, entry: dict) -> bool:
+    if not isinstance(report, dict):
+        return False
+    if report.get("schema") == 2:
+        return bool(entry.get("stack_id")) and report.get("stack_id") == entry.get("stack_id")
+    return report.get("build") == entry["file"]
+
+
 def boot_attestation(pins_path: Path, confirmed_at: str) -> dict:
     """Record only the manual boot confirmation implied by a URL-only dispatch."""
     _, pins = pins_entry(pins_path)
@@ -148,14 +211,19 @@ def main() -> int:
         else:
             if len(a.data) > 262144:
                 raise ValueError("validation JSON is too large")
-            decoded = json.loads(a.data)
+            data = a.data.strip()
+            if data.startswith("evidence_json:"):  # the asbdiag line pasted whole
+                data = data[len("evidence_json:"):].strip()
+            decoded = json.loads(data)
             reports = decoded if isinstance(decoded, list) else [decoded]
             for pin in a.pins:
                 _, entry = pins_entry(Path(pin))
-                matches = [r for r in reports if isinstance(r, dict) and r.get("build") == entry["file"]]
+                matches = [r for r in reports if report_matches(r, entry)]
                 if len(matches) != 1:
-                    raise ValueError(f"need exactly one validation report for {entry['file']}")
-                result[entry["file"]] = validate_one(matches[0], Path(pin))
+                    raise ValueError(f"need exactly one validation report for {entry['file']}"
+                                     + (f" (stack_id {entry.get('stack_id') or 'not recorded'})"))
+                check = validate_auto if matches[0].get("schema") == 2 else validate_one
+                result[entry["file"]] = check(matches[0], Path(pin))
     Path(a.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0
 

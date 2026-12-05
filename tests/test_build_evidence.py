@@ -1138,6 +1138,71 @@ class DeviceEvidenceTest(unittest.TestCase):
         self.assertEqual(data["kernel-test"]["kernel_release"], "6.12.69-test")
 
 
+    def auto_report(self, **over):
+        report = {
+            "schema": 2, "source": "asb_auto", "stack_id": "k-0123456789ab",
+            "kernel_release": "6.12.69-android16-5-gabc", "device": "CPH2745",
+            "checks": {name: "passed" for name in evidence.CHECKS},
+            "details": {"camera": "5 camera devices", "storage": "/data mounted rw, write and read back"},
+            "tested_at": "2026-12-05T12:00:00Z", "uptime_s": 1234,
+        }
+        report.update(over)
+        return report
+
+    def stacked_pins(self, stack="k-0123456789ab"):
+        pins = Path(self.tmp.name) / f"pins-{stack or 'none'}.json"
+        entry = {"file": "kernel-test", "from_run": "https://example.invalid/actions/runs/123"}
+        if stack:
+            entry["stack_id"] = stack
+        pins.write_text(json.dumps({"key": entry}))
+        return pins
+
+    def test_asb_auto_report_is_bound_by_stack_id(self):
+        metadata = evidence.validate_auto(self.auto_report(), self.stacked_pins())
+        self.assertEqual(metadata["status"], "auto_passed")
+        self.assertEqual(metadata["stack_id"], "k-0123456789ab")
+        self.assertIn("matched to this build by stack_id", metadata["scope"])
+        with self.assertRaisesRegex(ValueError, "is for stack"):
+            evidence.validate_auto(self.auto_report(stack_id="k-ffffffffffff"), self.stacked_pins())
+        with self.assertRaisesRegex(ValueError, "has no stack_id"):
+            evidence.validate_auto(self.auto_report(), self.stacked_pins(stack=""))
+
+    def test_asb_auto_report_needs_all_ten_and_no_identifiers(self):
+        checks = {name: "passed" for name in evidence.CHECKS}
+        checks["cellular"] = "not_run"
+        with self.assertRaisesRegex(ValueError, "not passed: cellular"):
+            evidence.validate_auto(self.auto_report(checks=checks), self.stacked_pins())
+        with self.assertRaisesRegex(ValueError, "forbidden"):
+            evidence.validate_auto(self.auto_report(details={"wifi": "ok"}, wifi_mac_address="x"), self.stacked_pins())
+        with self.assertRaisesRegex(ValueError, "short plain text"):
+            evidence.validate_auto(self.auto_report(details={"wifi": "ssid=\"Home\""}), self.stacked_pins())
+        with self.assertRaisesRegex(ValueError, "different device"):
+            evidence.validate_auto(self.auto_report(device="PJZ110"), self.stacked_pins())
+        with self.assertRaisesRegex(ValueError, "schema=2"):
+            evidence.validate_auto(self.auto_report(source="manual"), self.stacked_pins())
+
+    def test_cli_accepts_the_pasted_asbdiag_line(self):
+        output = Path(self.tmp.name) / "auto-metadata.json"
+        line = "evidence_json: " + json.dumps(self.auto_report(), separators=(",", ":"))
+        result = subprocess.run([
+            sys.executable, "-I", str(SCRIPTS / "device_evidence.py"), "validate",
+            "--pins", str(self.stacked_pins()), "--data", line, "--output", str(output),
+        ], text=True, capture_output=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(output.read_text())
+        self.assertEqual(data["kernel-test"]["status"], "auto_passed")
+        other = subprocess.run([
+            sys.executable, "-I", str(SCRIPTS / "device_evidence.py"), "validate",
+            "--pins", str(self.stacked_pins("k-ffffffffffff")), "--data", line, "--output", str(output),
+        ], text=True, capture_output=True, check=False)
+        self.assertNotEqual(other.returncode, 0)
+        self.assertIn("stack_id k-ffffffffffff", other.stderr)
+
+    def test_mark_known_good_names_the_asbdiag_line(self):
+        text = (ROOT / ".github/workflows/mark-known-good.yml").read_text(encoding="utf-8")
+        self.assertIn("evidence_json line from ASB's asbdiag", text)
+        self.assertIn("auto_passed", text)
+
 class SourceProvenanceTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1638,7 +1703,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn('.patch_channel == "stable"', text)
         self.assertIn("device_evidence.py validate", text)
         self.assertIn("DEVICE_VALIDATION:", text)
-        self.assertIn('description: "Optional full checklist JSON; leave empty for boot-only confirmation"', text)
+        self.assertIn("or a full checklist JSON; empty = boot-only confirmation\"", text)
         self.assertIn("--boot-confirmed", text)
         self.assertIn('--data "$DEVICE_VALIDATION"', text)
         self.assertIn("boot_attested_only", text)
