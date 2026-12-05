@@ -344,7 +344,8 @@ class PublishRunsTests(unittest.TestCase):
         self.assertIn('<table bordered>', caption)
         self.assertIn("<blockquote expandable>", caption + "<blockquote expandable>")  # changes fold when present
         rows = edits[0]["inline_keyboard"]
-        kernels = [r[0] for r in rows if r[0].get("style") == "success"]
+        kernels = [r[0] for r in rows if r[0]["text"].startswith("🔨")]
+        self.assertTrue(all(b.get("style") == "success" for r in rows for b in r), "KRILIKD green everywhere")
         self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
                                                          "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 / Ace 5 · 6.1.157"])
         self.assertEqual(kernels[0]["url"], "https://t.me/KRILIKD/200")
