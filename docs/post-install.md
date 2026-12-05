@@ -4,7 +4,7 @@ After flashing a KRILIKD kernel, do these checks in order.
 
 ## 1. Download matching manager — KernelSU / KernelSU-Next / BakaSU / FinaSU / Suki-SU Ultra / KowSU
 
-- [ ] Download the `manager-apk-*` from the same [Releases](https://github.com/krilikd-factory/KRILIKD-kernel/releases) page you got the kernel from.
+- [ ] Download the `manager-apk-*` from the same [Releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases) page you got the kernel from.
 - [ ] Install / update it over any existing manager.
 - [ ] Open the manager — it should show the kernel version you just flashed (e.g. `6.12.x-android16-…-KRILIKD`) and report "Working".
 
@@ -17,7 +17,7 @@ After flashing a KRILIKD kernel, do these checks in order.
 
 If you need to mount modules, install one:
 
-- [ ] [NoMount](https://github.com/maxsteeel/nomount) (Recommended) — `NoMount-Metamodule-*.zip` from [Releases](https://github.com/krilikd-factory/KRILIKD-kernel/releases)
+- [ ] [NoMount](https://github.com/maxsteeel/nomount) (Recommended) — `NoMount-Metamodule-*.zip` from [Releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)
 - [ ] [Mountify](https://github.com/backslashxx/mountify) — latest compatible module
 
 > [!NOTE]

@@ -6,7 +6,7 @@
 <div align="center">
 
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-kernel"><img src="docs/assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
+  <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — one system with KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
 </p>
 
 **Custom GKI kernels for OnePlus devices**<br>
@@ -18,11 +18,11 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 ![Scheduler: BORE + ADIOS](https://img.shields.io/badge/Scheduler-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide built in](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
 
-[![Latest release](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Release&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
-[![Last update](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-kernel/main?style=for-the-badge&logo=github&label=Updated)](https://github.com/krilikd-factory/KRILIKD-kernel/commits/main)
-[![GitHub stars](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=Stars)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-KERNEL?style=for-the-badge&logo=github&label=Release&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest)
+[![Last update](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-KERNEL/main?style=for-the-badge&logo=github&label=Updated)](https://github.com/krilikd-factory/KRILIKD-KERNEL/commits/main)
+[![GitHub stars](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-KERNEL?style=for-the-badge&logo=github&label=Stars)](https://github.com/krilikd-factory/KRILIKD-KERNEL/stargazers)
 
-[![Download](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
+[![Download](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest)
 [![Build your own](https://img.shields.io/badge/%F0%9F%8F%97%EF%B8%8F_Build_your_own-0f766e?style=for-the-badge&logo=githubactions&logoColor=white)](#-build-your-own)
 [![Documentation](https://img.shields.io/badge/%F0%9F%93%9A_Documentation-334155?style=for-the-badge&logo=github&logoColor=white)](docs/KRILIKD.md)
 [![Telegram](https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/KRILIKD/3042)
@@ -107,7 +107,7 @@ Sources, component revisions and selected features are recorded per run. New ups
 
 ## 📥 Download and install
 
-1. Choose the ZIP for your device and stock GKI branch in the [kernel topic of the KRILIKD FACTORY group](https://t.me/KRILIKD/3042) or among the artifacts of a matching [build run](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml). GitHub may require sign-in to download artifacts; artifacts have a retention period.
+1. Choose the ZIP for your device and stock GKI branch in the [kernel topic of the KRILIKD FACTORY group](https://t.me/KRILIKD/3042) or among the artifacts of a matching [build run](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml). GitHub may require sign-in to download artifacts; artifacts have a retention period.
 2. Check the build details and prepare backups and a recovery method suitable for your firmware and partition layout. Recovery depends on the device and installation method; no single set of partitions is assumed to work for every device.
 3. Install the **AnyKernel3 ZIP** using a method appropriate for your phone. If the build requires a separate metamodule or manager, use its matching files and follow their instructions.
 4. After rebooting, check the kernel version, root, connectivity, audio, camera and other functions you need. If a problem occurs, save a diagnostic report and, if available, `console-ramoops`.
@@ -118,7 +118,7 @@ Sources, component revisions and selected features are recorded per run. New ups
 
 ## 🏗️ Build your own
 
-Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml)** workflow prepares the four builds listed above and supports root selection and feature exclusions; Telegram publishing is controlled separately and requires configured secrets.
+Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** workflow prepares the four builds listed above and supports root selection and feature exclusions; Telegram publishing is controlled separately and requires configured secrets.
 
 Keep the **AnyKernel3**, **BuildInfo** and **Pins** artifacts for review. They contain source and component details, the final configuration and build checks. A candidate build is not automatically attested on a device. See the [build guide](docs/build-from-fork.md) for the full procedure.
 

@@ -6,7 +6,7 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/readme-banner.svg" alt="KRILIKD Kernel — одна система с KriZygisk и AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/README.ru.md"><img src="assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk/blob/master/docs/README.ru.md"><img src="assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
+  <img src="assets/readme-banner.svg" alt="KRILIKD Kernel — одна система с KriZygisk и AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL/blob/main/docs/README.ru.md"><img src="assets/readme-link-1.svg" alt="KRILIKD Kernel" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk/blob/master/docs/README.ru.md"><img src="assets/readme-link-2.svg" alt="KriZygisk" width="33.33%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="assets/readme-link-3.svg" alt="AutoSystemBoost" width="33.33%" align="top"></a>
 </p>
 
 **Кастомное GKI-ядро для устройств OnePlus**<br>
@@ -18,11 +18,11 @@ KernelSU · SUSFS · современные планировщики · инте
 ![Планировщик: BORE + ADIOS](https://img.shields.io/badge/Планировщик-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Встроен-f59e0b?style=for-the-badge)
 
-[![Последний релиз](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
-[![Последнее обновление](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-kernel/main?style=for-the-badge&logo=github&label=Обновлено)](https://github.com/krilikd-factory/KRILIKD-kernel/commits/main)
-[![Звёзды GitHub](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-kernel?style=for-the-badge&logo=github&label=%D0%97%D0%B2%D1%91%D0%B7%D0%B4%D1%8B)](https://github.com/krilikd-factory/KRILIKD-kernel/stargazers)
+[![Последний релиз](https://img.shields.io/github/v/release/krilikd-factory/KRILIKD-KERNEL?style=for-the-badge&logo=github&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7&color=16a34a)](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest)
+[![Последнее обновление](https://img.shields.io/github/last-commit/krilikd-factory/KRILIKD-KERNEL/main?style=for-the-badge&logo=github&label=Обновлено)](https://github.com/krilikd-factory/KRILIKD-KERNEL/commits/main)
+[![Звёзды GitHub](https://img.shields.io/github/stars/krilikd-factory/KRILIKD-KERNEL?style=for-the-badge&logo=github&label=%D0%97%D0%B2%D1%91%D0%B7%D0%B4%D1%8B)](https://github.com/krilikd-factory/KRILIKD-KERNEL/stargazers)
 
-[![Скачать](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-kernel/releases/latest)
+[![Скачать](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-16a34a?style=for-the-badge&logo=github&logoColor=white)](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest)
 [![Собрать своё](https://img.shields.io/badge/%F0%9F%8F%97%EF%B8%8F_%D0%A1%D0%BE%D0%B1%D1%80%D0%B0%D1%82%D1%8C_%D1%81%D0%B2%D0%BE%D1%91-0f766e?style=for-the-badge&logo=githubactions&logoColor=white)](#-собрать-своё)
 [![Документация](https://img.shields.io/badge/%F0%9F%93%9A_%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-334155?style=for-the-badge&logo=github&logoColor=white)](KRILIKD.md)
 [![Telegram](https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/KRILIKD/3042)
@@ -105,7 +105,7 @@ adb shell uname -r
 
 ## 📥 Скачать и установить
 
-1. Выберите ZIP для своей модели и стоковой ветки GKI в [разделе ядра группы KRILIKD FACTORY](https://t.me/KRILIKD/3042) или в артефактах подходящего [запуска сборки](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml). Для скачивания артефактов GitHub может потребовать вход; артефакты имеют срок хранения.
+1. Выберите ZIP для своей модели и стоковой ветки GKI в [разделе ядра группы KRILIKD FACTORY](https://t.me/KRILIKD/3042) или в артефактах подходящего [запуска сборки](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml). Для скачивания артефактов GitHub может потребовать вход; артефакты имеют срок хранения.
 2. Проверьте параметры сборки и подготовьте резервные копии и способ восстановления, подходящие вашей прошивке и схеме разделов. Способ отката зависит от устройства и способа установки — универсальный набор разделов не предполагается.
 3. Установите **AnyKernel3 ZIP** подходящим для устройства способом. Если сборка требует отдельного метамодуля или менеджера, используйте соответствующие ей файлы и следуйте их инструкциям.
 4. После перезагрузки проверьте версию ядра, root, связь, звук, камеру и остальные нужные функции. При проблеме сохраните журнал диагностики и, если доступен, `console-ramoops`.
@@ -116,7 +116,7 @@ adb shell uname -r
 
 ## 🏗️ Собрать своё
 
-Откройте **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/main.yml) → Run workflow** и выберите конкретные семейство, patch level, root-вариант и функции. Для начала не выбирайте `All`: это запускает множество сборок. Workflow **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml)** готовит четыре указанные выше сборки, поддерживает выбор root и отключение функций; публикация в Telegram управляется отдельным параметром и требует настройки секретов.
+Откройте **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** и выберите конкретные семейство, patch level, root-вариант и функции. Для начала не выбирайте `All`: это запускает множество сборок. Workflow **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** готовит четыре указанные выше сборки, поддерживает выбор root и отключение функций; публикация в Telegram управляется отдельным параметром и требует настройки секретов.
 
 Для анализа результата сохраняйте артефакты **AnyKernel3**, **BuildInfo** и **Pins**. В них находятся сведения об исходниках, выбранных компонентах, итоговой конфигурации и проверках сборки. Сборка кандидата не становится проверенной на устройстве автоматически. Подробный порядок — в [руководстве по сборке](build-from-fork.md).
 

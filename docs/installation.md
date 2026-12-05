@@ -14,7 +14,7 @@
 
 - [ ] GKI 2.0 device with an unlocked bootloader
 - [ ] Full backup (at minimal the `boot` partition or have a stock unmodified `boot.img`)
-- [ ] Correct AnyKernel3 ZIP for your kernel version from [kernel build runs](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml)
+- [ ] Correct AnyKernel3 ZIP for your kernel version from [kernel build runs](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)
 
 ### Supported versions
 
@@ -56,7 +56,7 @@ Every file a release publishes carries a GitHub build-provenance attestation tha
 the workflow run, commit and repository that built it. With the GitHub CLI:
 
 ```sh
-gh attestation verify KRILIKD-*.zip --repo krilikd-factory/KRILIKD-kernel
+gh attestation verify KRILIKD-*.zip --repo krilikd-factory/KRILIKD-KERNEL
 ```
 
 A file that was changed after the build, or built elsewhere, fails this check.

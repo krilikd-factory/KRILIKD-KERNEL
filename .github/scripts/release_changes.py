@@ -96,7 +96,7 @@ def gh(*args: str, binary: bool = False):
 
 
 def repo() -> str:
-    return os.environ.get("GITHUB_REPOSITORY", "krilikd-factory/KRILIKD-kernel")
+    return os.environ.get("GITHUB_REPOSITORY", "krilikd-factory/KRILIKD-KERNEL")
 
 
 # ---------------------------------------------------------------------------------------------

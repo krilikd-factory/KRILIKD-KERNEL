@@ -9,7 +9,7 @@ See [Installation](installation.md) for prerequisites, supported versions, and r
 ## Preparation
 
 1. Get your device's stock `boot.img`.
-2. Download the AnyKernel3 ZIP for your kernel version from [kernel build runs](https://github.com/krilikd-factory/KRILIKD-kernel/actions/workflows/asb-kernel-topic.yml).
+2. Download the AnyKernel3 ZIP for your kernel version from [kernel build runs](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml).
 3. Unpack the ZIP and get the `Image` file (the KernelSU kernel).
 
 ---
