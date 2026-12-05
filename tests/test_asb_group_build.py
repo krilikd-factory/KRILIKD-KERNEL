@@ -121,6 +121,8 @@ class GroupBuildTests(unittest.TestCase):
                         folder = Path(args[args.index("--dir") + 1])
                         (folder / "payload").write_bytes(b"data")
                         return ""
+                    if args[0] == "curl" and args[-1].endswith("/sendRichMessage"):
+                        raise RuntimeError("Telegram request failed: rich messages unavailable")
                     if args[0] == "curl" and args[-1].endswith("/sendMessage"):
                         text = next(item[5:] for item in args if item.startswith("text="))
                         self.assertIn("ниже: ядра, менеджер, модули", text)
@@ -151,9 +153,10 @@ class GroupBuildTests(unittest.TestCase):
                     subject.publish_group()
                 downloads = [args for args in calls if args[:3] == ("gh", "run", "download")]
                 self.assertEqual(downloads[0][3], "3", "OnePlus 15/15R must publish first")
-                self.assertEqual(sum(args[0] == "curl" for args in calls), 2)
-                self.assertTrue(next(a for a in calls if a[0] == "curl")[-1].endswith("/sendMessage"),
-                                "the description goes first")
+                self.assertEqual(sum(args[0] == "curl" for args in calls), 3)
+                curls = [a[-1] for a in calls if a[0] == "curl"]
+                self.assertTrue(curls[0].endswith("/sendRichMessage") and curls[1].endswith("/sendMessage"),
+                                "the description goes first; the plain text when the rich card is refused")
                 self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 7)
             finally:
                 os.chdir(old)
@@ -179,6 +182,11 @@ class GroupBuildTests(unittest.TestCase):
                         downloads.append((args[3], args[args.index("--name") + 1]))
                         (Path(args[args.index("--dir") + 1]) / "payload").write_bytes(b"data")
                         return ""
+                    if args[0] == "curl" and args[-1].endswith("/sendRichMessage"):
+                        captions.append(json.loads(next(x[13:] for x in args if x.startswith("rich_message=")))["html"])
+                        return json.dumps({"ok": True, "result": {"message_id": 100, "chat": {"username": "KRILIKD"}}})
+                    if args[0] == "curl" and args[-1].endswith(("/getMe", "/editMessageReplyMarkup")):
+                        return json.dumps({"ok": True, "result": {"username": "krilikd_bot"}})
                     if args[0] == "curl" and args[-1].endswith("/sendMessage"):
                         captions.append(next(x[5:] for x in args if x.startswith("text=")))
                         return json.dumps({"ok": True, "result": {}})
@@ -198,7 +206,7 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertEqual(names.count("KernelSU-Next.apk"), 1)
                 self.assertEqual(names.count("KernelSU.apk"), 1)
                 self.assertEqual(names.count("NoMount-example"), 1)
-                self.assertIn("KernelSU-Next, KernelSU", captions[0])
+                self.assertIn("KernelSU-Next · KernelSU · 4K", captions[0])
             finally:
                 os.chdir(old)
 
@@ -284,7 +292,7 @@ class PublishRunsTests(unittest.TestCase):
                "22": "6.6.118-android15-2026-01-KernelSU-Next-KRILIKD-AnyKernel3",
                "33": "6.1.157-android14-2025-12-KernelSU-Next-KRILIKD-AnyKernel3"}
 
-    def run_publish(self, runs="11,44,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None):
+    def run_publish(self, runs="11,44,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None, edits=None):
         import tempfile
         kernels = kernels or self.KERNELS
         env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
@@ -303,13 +311,21 @@ class PublishRunsTests(unittest.TestCase):
                 folder = Path(args[args.index("--dir") + 1]); folder.mkdir(parents=True, exist_ok=True)
                 (folder / ("summary.md" if args[args.index("--name") + 1].endswith("BuildInfo") else "payload")).write_text(buildinfo)
                 return ""
+            if args[0] == "curl" and args[-1].endswith("/sendRichMessage"):
+                captions.append(json.loads(next(x[13:] for x in args if x.startswith("rich_message=")))["html"])
+                return json.dumps({"ok": True, "result": {"message_id": 100, "chat": {"username": "KRILIKD"}}})
+            if args[0] == "curl" and args[-1].endswith(("/getMe", "/editMessageReplyMarkup")):
+                if edits is not None and args[-1].endswith("/editMessageReplyMarkup"):
+                    edits.append(json.loads(next(x[13:] for x in args if x.startswith("reply_markup="))))
+                return json.dumps({"ok": True, "result": {"username": "krilikd_bot"}})
             if args[0] == "curl" and args[-1].endswith("/sendMessage"):
                 captions.append(next(x[5:] for x in args if x.startswith("text=")))
                 return json.dumps({"ok": True, "result": {}})
             if args[0] == "curl":
                 media = json.loads(next(x[6:] for x in args if x.startswith("media=")))
                 assert not any("caption" in item for item in media)
-                return json.dumps({"ok": True, "result": [None] * len(media)})
+                return json.dumps({"ok": True, "result": [{"message_id": 200 + i, "chat": {"username": "KRILIKD"}}
+                                                          for i in range(len(media))]})
             raise AssertionError(args)
         def fake_subprocess(args, **kwargs):
             if args[0] == "zip": Path(args[2]).write_bytes(b"zip")
@@ -321,6 +337,21 @@ class PublishRunsTests(unittest.TestCase):
             finally:
                 os.chdir(old)
         return captions
+
+    def test_rich_card_gets_a_green_button_per_kernel_linking_its_file(self):
+        edits = []
+        caption = self.run_publish(edits=edits)[0]
+        self.assertIn('<table bordered>', caption)
+        self.assertIn("<blockquote expandable>", caption + "<blockquote expandable>")  # changes fold when present
+        rows = edits[0]["inline_keyboard"]
+        kernels = [r[0] for r in rows if r[0].get("style") == "success"]
+        self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
+                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 / Ace 5 · 6.1.157"])
+        self.assertEqual(kernels[0]["url"], "https://t.me/KRILIKD/200")
+        flat = [b for r in rows for b in r]
+        self.assertTrue(any(b["text"] == "🧩 KernelSU-Next" and b["url"].startswith("https://t.me/KRILIKD/") for b in flat))
+        self.assertEqual(rows[-1][0]["url"], "https://t.me/KRILIKD/3")
+        self.assertEqual(rows[-1][1]["url"], "https://t.me/krilikd_bot")
 
     def test_publishes_flashed_builds_with_honest_check_status(self):
         caption = self.run_publish()[0]

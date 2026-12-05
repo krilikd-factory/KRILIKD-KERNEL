@@ -246,6 +246,69 @@ def references_from_runs():
         (folder / "asb-build-reference.json").write_text(json.dumps(ref))
 
 
+BUGS_URL = "https://t.me/KRILIKD/3"
+DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
+                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 / Ace 5", "6.1.157")}
+FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
+                 "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
+                 "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
+                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "Re-Kernel": "Re-Kernel",
+                 "ASB wakeup blocker": "ASB wakeup blocker", "SDP900": "SDP 900 mA", "KRILIKD exec gate": "KRILIKD exec gate"}
+
+
+def message_link(message, chat):
+    """t.me link of a sent message: the public @name when the chat has one, else the c/ form."""
+    if not isinstance(message, dict) or not str(message.get("message_id", "")).isdecimal():
+        return ""
+    name = str((message.get("chat") or {}).get("username") or (chat[1:] if chat.startswith("@") else ""))
+    if name:
+        return f"https://t.me/{name}/{message['message_id']}"
+    cid = str((message.get("chat") or {}).get("id", ""))
+    return f"https://t.me/c/{cid[4:]}/{message['message_id']}" if cid.startswith("-100") else ""
+
+
+def rich_card(roots, references, enabled, feature_scope, gate, changes, device_lines, run_links):
+    """The kernels card as a Telegram rich message (Bot API sendRichMessage): a table, the
+    device list, the features and the changes folded into an expandable quote. Layout after
+    the Wild Kernels cards; table cells hold plain text only."""
+    e = html.escape
+    parts = ["<h3>⚡ KRILIKD Kernels</h3>",
+             "<p><i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i></p>",
+             '<table bordered><tr><th colspan="2" align="center">' + e(" · ".join(roots)) + " · 4K</th></tr>"
+             "<tr><td>Ветка</td><td>main</td></tr>"
+             f"<tr><td>Ядер</td><td>{len(references)} собрано</td></tr></table>",
+             "<p>Сборки: " + " · ".join(run_links) + "</p>",
+             "<p><b>Устройства</b></p><ul>" + "".join(f"<li>{line}</li>" for line in device_lines) + "</ul>"]
+    if enabled:
+        parts.append("<p><b>Функции</b> " + e(feature_scope) + "</p><ul>" +
+                     "".join(f"<li>{e(FEATURE_NAMES.get(x, x))}</li>" for x in enabled) + "</ul>")
+    if gate:
+        parts.append("<p>🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку</p>")
+    if changes:
+        parts.append("<blockquote expandable>" + changes.replace("<blockquote expandable>", "").replace("</blockquote>", "")
+                     .replace("\n", "<br>") + "</blockquote>")
+    parts.append("<p>⚠️ Перед прошивкой сохраните boot/init_boot и держите способ восстановления.</p>")
+    parts.append("<p>👇 Файлы — следом в теме и кнопками ниже.</p>")
+    return "".join(parts)
+
+
+def card_keyboard(buttons):
+    """buttons: [(kind, text, url)] -> inline keyboard: one wide green row per kernel, managers
+    and modules side by side, then Bugs and the bot (the AI assistant answers there)."""
+    kernels = [[{"text": t, "url": u, "style": "success"}] for k, t, u in buttons if k == 0 and u]
+    managers = [{"text": t, "url": u, "style": "primary"} for k, t, u in buttons if k == 1 and u]
+    modules = [{"text": t, "url": u} for k, t, u in buttons if k == 2 and u]
+    rows = kernels + [r for r in (managers[:3], managers[3:], modules) if r]
+    bot = ""
+    try:
+        name = telegram("getMe").get("username", "")
+        bot = "https://t.me/" + name if name else ""
+    except (RuntimeError, ValueError, AttributeError):
+        pass
+    rows.append([{"text": "🐞 Bugs", "url": BUGS_URL}] + ([{"text": "🦉 Спросить бота", "url": bot}] if bot else []))
+    return {"inline_keyboard": rows}
+
+
 def publish_group():
     """Send the kernels and one copy of the shared files as one album."""
     repo = os.environ["GITHUB_REPOSITORY"]
@@ -300,11 +363,19 @@ def publish_group():
                 if file.stat().st_size > 49_000_000:
                     raise RuntimeError("Artifact exceeds Telegram upload limit: " + name)
                 kind = 0 if name.endswith("-AnyKernel3") else 1 if name.endswith(".apk") else 2
-                attachments.append((kind, len(attachments), file))
+                if kind == 0:
+                    label, version = DEVICE_NAMES[entry["target"]]
+                    text = f"🔨 {label} · {version}" + (f" · {root}" if len(roots) > 1 else "")
+                elif kind == 1:
+                    text = "🧩 " + root
+                else:
+                    text = "📦 " + ("VPN Hide" if name.startswith("VPNHide") else name.split("-")[0])
+                attachments.append((kind, len(attachments), file, text))
         # Files go out after the description, grouped: kernels (device order), then the
         # manager(s), then the shared modules.
-        kinds = {kind for kind, _, _ in attachments}
-        attachments = [file for _, _, file in sorted(attachments)]
+        kinds = {kind for kind, _, _, _ in attachments}
+        labels_of = {str(file): (kind, text) for kind, _, file, text in attachments}
+        attachments = [file for _, _, file, _ in sorted(attachments)]
         sample = references[0].get("features")
         feature_text = "Настройки сборки — в действиях GitHub."
         if sample:
@@ -324,9 +395,10 @@ def publish_group():
             if power in ("all", "sdp-900ma"): enabled.append("SDP900")
             if exec_gate: enabled.append("KRILIKD exec gate")
             feature_text = "⚙️ Запрошено для 6.12: " + ", ".join(enabled) + ". Для других ядер состав может отличаться."
+        else:
+            enabled = []
         links, devices = [], []
-        names = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
-                 TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 / Ace 5", "6.1.157")}
+        names = DEVICE_NAMES
         for target in TARGET_ORDER:
             entry = next(e for e in references if e["target"] == target)
             label, version = names[target]
@@ -359,10 +431,22 @@ def publish_group():
 
         # The description is its own message; the files follow it as captionless albums,
         # so the post reads top-down instead of text wedged between documents.
-        telegram("sendMessage", "chat_id=" + os.environ["TG_CHAT"], "message_thread_id=" + topic,
-                 "parse_mode=HTML", "link_preview_options=" + json.dumps({"is_disabled": True}),
-                 "text=" + text)
-        print("Published the description", flush=True)
+        chat = os.environ["TG_CHAT"]
+        rich = rich_card([r for r in root_order if r in roots], references, enabled,
+                         "(запрошено для 6.12; для других ядер состав может отличаться)", gate, changes,
+                         devices, links)
+        try:
+            # Rich card first (table, folded changes); the plain HTML text stays the fallback.
+            card = telegram("sendRichMessage", "chat_id=" + chat, "message_thread_id=" + topic,
+                            "rich_message=" + json.dumps({"html": rich}, ensure_ascii=False))
+            print("Published the description (rich card)", flush=True)
+        except RuntimeError as exc:
+            print("Rich card not accepted (" + str(exc)[:160] + "); sending the plain description", flush=True)
+            card = telegram("sendMessage", "chat_id=" + chat, "message_thread_id=" + topic,
+                            "parse_mode=HTML", "link_preview_options=" + json.dumps({"is_disabled": True}),
+                            "text=" + text)
+            print("Published the description", flush=True)
+        buttons = []
         # Telegram limits the entire multipart request, not only each document. Split at
         # 40 MB to leave room for encoding; every file is still sent exactly once.
         groups, current, size = [], [], 0
@@ -394,6 +478,18 @@ def publish_group():
             if not result.get("ok") or (len(group) > 1 and (not isinstance(delivered, list) or len(delivered) != len(group))):
                 raise RuntimeError("Telegram did not confirm all files in group " + str(group_index + 1))
             print("Published group", group_index + 1, "of", len(groups), "with", len(group), "files", flush=True)
+            for path, message in zip(group, delivered if isinstance(delivered, list) else [delivered]):
+                kind, label = labels_of[str(path)]
+                buttons.append((kind, label, message_link(message, chat)))
+        # Buttons on the card that jump to each file. The files are already out; a refused
+        # edit leaves the card without buttons and never fails the post.
+        if isinstance(card, dict) and str(card.get("message_id", "")).isdecimal() and any(u for _, _, u in buttons):
+            try:
+                telegram("editMessageReplyMarkup", "chat_id=" + chat, "message_id=" + str(card["message_id"]),
+                         "reply_markup=" + json.dumps(card_keyboard(buttons), ensure_ascii=False))
+                print("Added file buttons to the card", flush=True)
+            except RuntimeError as exc:
+                print("Card buttons not added: " + str(exc)[:160], flush=True)
 
 
 
