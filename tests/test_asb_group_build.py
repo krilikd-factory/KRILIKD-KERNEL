@@ -92,7 +92,7 @@ class GroupBuildTests(unittest.TestCase):
         self.assertIn("kernel_build_version=6.1.x-android14", dispatch_args)
         self.assertEqual(sum(args[0] == "curl" for args in calls), 2)
 
-    def test_group_publishes_three_kernels_and_one_copy_of_common_files(self):
+    def test_group_publishes_four_kernels_and_one_copy_of_common_files(self):
         import tempfile
         with tempfile.TemporaryDirectory() as work:
             old = Path.cwd()
@@ -129,13 +129,14 @@ class GroupBuildTests(unittest.TestCase):
                         return json.dumps({"ok": True, "result": {}})
                     if args[0] == "curl":
                         media = json.loads(next(item[6:] for item in args if item.startswith("media=")))
-                        self.assertEqual(len(media), 6)
+                        self.assertEqual(len(media), 7)
                         self.assertFalse(any("caption" in item for item in media), "files carry no caption")
                         files = [a for a in args if a.startswith("file")]
                         self.assertTrue(files[0].endswith("3-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[1].endswith("2-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[2].endswith("1-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[3].endswith("/payload"), "manager after the kernels")
+                        self.assertTrue(files[1].endswith("4-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[2].endswith("2-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[3].endswith("1-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[4].endswith("/payload"), "manager after the kernels")
                         return json.dumps({"ok": True, "result": [None] * len(media)})
                     raise AssertionError(args)
                 def fake_subprocess(args, **kwargs):
@@ -143,7 +144,7 @@ class GroupBuildTests(unittest.TestCase):
                         Path(args[2]).write_bytes(b"zip")
                 import sys, types
                 stub = types.ModuleType("release_changes")
-                stub.tg_block = lambda ids: (self.assertEqual(ids, ["3", "2", "1"]), "🆕 changes-block")[1]
+                stub.tg_block = lambda ids: (self.assertEqual(ids, ["3", "4", "2", "1"]), "🆕 changes-block")[1]
                 with patch.object(subject, "run", side_effect=fake_run), \
                      patch.object(subject.subprocess, "run", side_effect=fake_subprocess), \
                      patch.dict(sys.modules, {"release_changes": stub}):
@@ -153,7 +154,7 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertEqual(sum(args[0] == "curl" for args in calls), 2)
                 self.assertTrue(next(a for a in calls if a[0] == "curl")[-1].endswith("/sendMessage"),
                                 "the description goes first")
-                self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 6)
+                self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 7)
             finally:
                 os.chdir(old)
 
@@ -193,7 +194,7 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertEqual(lookup[downloads[0][0]][0], subject.TARGET_ORDER[0])
                 self.assertEqual(lookup[downloads[0][0]][1], "KernelSU-Next")
                 names = [n for _, n in downloads]
-                self.assertEqual(sum(n.endswith("-AnyKernel3") for n in names), 6)
+                self.assertEqual(sum(n.endswith("-AnyKernel3") for n in names), 8)
                 self.assertEqual(names.count("KernelSU-Next.apk"), 1)
                 self.assertEqual(names.count("KernelSU.apk"), 1)
                 self.assertEqual(names.count("NoMount-example"), 1)
@@ -201,15 +202,42 @@ class GroupBuildTests(unittest.TestCase):
             finally:
                 os.chdir(old)
 
+    def test_two_612_targets_dispatch_distinct_request_ids(self):
+        titles = []
+        for target in ("OnePlus 15/15R · android16-6.12.69", "Ace 6T / 15R · android16-6.12.38"):
+            os.environ["ASB_TARGET"] = target; os.environ["ASB_DEFER_PUBLISH"] = "1"
+            seen = {}
+            def fake_subprocess(args, **kwargs):
+                seen["args"] = args
+            def fake_run(*args):
+                cmd = seen["args"]
+                title = next(x for x in cmd if x.startswith("oneplus_branch="))[len("oneplus_branch="):]
+                patch_level = next(x for x in cmd if x.startswith("os_patch_level="))
+                titles.append((title, patch_level))
+                return json.dumps([{"databaseId": 7, "displayTitle": title, "status": "completed", "conclusion": "success"}])
+            import tempfile
+            with tempfile.TemporaryDirectory() as work:
+                old = Path.cwd(); os.chdir(work)
+                try:
+                    with patch.object(subject.subprocess, "run", side_effect=fake_subprocess), \
+                         patch.object(subject, "run", side_effect=fake_run):
+                        subject.main()
+                finally:
+                    os.chdir(old)
+        os.environ.pop("ASB_DEFER_PUBLISH", None)
+        self.assertEqual(titles[0], ("ASB-group-42-1-6.12.x-android16-KernelSU-Next-2026-03", "os_patch_level=2026-03"))
+        self.assertEqual(titles[1], ("ASB-group-42-1-6.12.x-android16-KernelSU-Next-2025-09", "os_patch_level=2025-09"))
+
     def test_matrix_selects_every_root_and_device_in_priority_order(self):
         import contextlib, io
         with patch.dict(os.environ, {"ASB_ROOT_SELECTION": "All root managers"}), contextlib.redirect_stdout(io.StringIO()) as out:
             subject.matrix()
         rows = json.loads(out.getvalue().split("=", 1)[1])["include"]
-        self.assertEqual(len(rows), 18)
+        self.assertEqual(len(rows), 24)
         self.assertEqual(rows[0]["target"], subject.TARGET_ORDER[0])
         self.assertEqual({row["root_flavor"] for row in rows}, set(subject.ROOT_FLAVORS))
-        self.assertEqual(len({(row["target"], row["root_flavor"]) for row in rows}), 18)
+        self.assertEqual(len({(row["target"], row["root_flavor"]) for row in rows}), 24)
+        self.assertEqual(len({row["id"] for row in rows}), 4, "6.12.69 and 6.12.38 keep separate artifact IDs")
 
     def test_feature_overrides_and_device_scope(self):
         with patch.dict(os.environ, {"ASB_DISABLED_FEATURES": "nomount,ptrace,bpf", "ASB_PERF_MODE":"bore_adios", "ASB_POWER_FEATURES":"all"}):
@@ -252,10 +280,11 @@ if __name__ == "__main__":
 class PublishRunsTests(unittest.TestCase):
     """publish-runs: builds the owner already flashed are published as they are."""
     KERNELS = {"11": "6.12.69-android16-2026-03-KernelSU-Next-KRILIKD-AnyKernel3",
+               "44": "6.12.38-android16-2025-09-KernelSU-Next-KRILIKD-AnyKernel3",
                "22": "6.6.118-android15-2026-01-KernelSU-Next-KRILIKD-AnyKernel3",
                "33": "6.1.157-android14-2025-12-KernelSU-Next-KRILIKD-AnyKernel3"}
 
-    def run_publish(self, runs="11,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None):
+    def run_publish(self, runs="11,44,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None):
         import tempfile
         kernels = kernels or self.KERNELS
         env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
@@ -295,7 +324,10 @@ class PublishRunsTests(unittest.TestCase):
     def test_publishes_flashed_builds_with_honest_check_status(self):
         caption = self.run_publish()[0]
         self.assertIn("<b>OnePlus 15/15R</b> · 6.12.69 — ✅ загрузка проверена на устройстве", caption)
+        self.assertIn("<b>OnePlus 15R / Ace 6T</b> · 6.12.38 — 🧪 собрано в CI", caption)
         self.assertIn("<b>Ace 6</b> · 6.6.118 — 🧪 собрано в CI", caption)
+        self.assertLess(caption.index("6.12.69"), caption.index("6.12.38"))
+        self.assertLess(caption.index("6.12.38"), caption.index("6.6.118"))
         self.assertIn("<b>OnePlus 12 / Ace 5</b> · 6.1.157 — 🧪 собрано в CI", caption)
         self.assertIn("KRILIKD exec gate", caption)
         self.assertIn("actions/runs/11", caption)
@@ -306,10 +338,10 @@ class PublishRunsTests(unittest.TestCase):
 
     def test_refuses_wrong_family_order_or_run(self):
         with self.assertRaises(RuntimeError):
-            self.run_publish(runs="22,11,33")
+            self.run_publish(runs="44,11,22,33")
         with self.assertRaises(RuntimeError):
             self.run_publish(name="KRILIKD Update Check")
         with self.assertRaises(ValueError):
-            self.run_publish(runs="11,22")
+            self.run_publish(runs="11,22,33")
         with self.assertRaises(ValueError):
             self.run_publish(checked="99")

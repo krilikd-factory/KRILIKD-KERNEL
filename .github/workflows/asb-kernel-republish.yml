@@ -8,12 +8,12 @@ on:
         required: false
         default: ''
       build_runs:
-        description: 'Instead: three Build Kernels run IDs, 6.12,6.6,6.1 (the builds already flashed)'
+        description: 'Instead: four Build Kernels run IDs, 6.12.69,6.12.38,6.6,6.1 (the builds already flashed)'
         type: string
         required: false
         default: ''
       device_checked:
-        description: 'With build_runs: targets whose boot the owner confirmed on a device (612,66,61)'
+        description: 'With build_runs: targets whose boot the owner confirmed on a device (612,61238,66,61)'
         type: string
         required: false
         default: ''

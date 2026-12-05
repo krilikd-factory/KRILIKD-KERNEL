@@ -11,5 +11,12 @@
     "from": "android16-6.12-2026-03/KernelSU-Next",
     "from_status": "boot_attested_only",
     "on_this_family": "compile_checked_only"
+  },
+  "android16-6.12": {
+    "bbg_commit": "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082",
+    "from": "android16-6.12-2026-03/KernelSU-Next",
+    "from_status": "boot_attested_only",
+    "on_this_family": "compile_checked_only",
+    "note": "Other 6.12 sublevels/patch levels (e.g. 6.12.38 / 2025-09 for OnePlus 15R / Ace 6T); the 2026-03 known-good set still wins for its own key."
   }
 }

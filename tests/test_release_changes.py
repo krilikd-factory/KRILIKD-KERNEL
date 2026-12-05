@@ -174,5 +174,28 @@ class ReleaseChangesTests(unittest.TestCase):
         self.assertEqual(rc._label("android16-6.12/KernelSU"), "6.12 KernelSU")
 
 
+    def test_second_612_patch_level_is_its_own_entry(self):
+        pins = {"android16-6.12-2026-03/KernelSU-Next": {"root_commit": A},
+                "android16-6.12-2025-09/KernelSU-Next": {"root_commit": B}}
+        runs = {"11": "android16-6.12-2026-03/KernelSU-Next", "44": "android16-6.12-2025-09/KernelSU-Next"}
+        def fake_gh(*args, binary=False):
+            run_id = args[1].split("/")[-2]
+            return {"artifacts": [{"name": f"k{run_id}-Pins", "expired": False}]}
+        def fake_run(cmd, **kwargs):
+            run_id, folder = cmd[3], Path(cmd[cmd.index("--dir") + 1])
+            key = runs[run_id]
+            (folder / "known-good-candidate.json").write_text(json.dumps({key: pins[key]}))
+            class R: returncode = 0
+            return R()
+        with patch.object(rc, "gh", side_effect=fake_gh), patch.object(rc.subprocess, "run", side_effect=fake_run), \
+             patch.object(rc, "repo", return_value="o/r"):
+            snap = rc.snapshot_from_runs(["11", "44"])
+        self.assertEqual(snap["families"]["android16-6.12"]["patch_level"], "2026-03")
+        self.assertEqual(snap["families"]["android16-6.12@2025-09"]["pins"]["root_commit"], B)
+        self.assertEqual(rc._label("android16-6.12@2025-09"), "6.12 · 2025-09")
+        d = rc.diff({"families": {"android16-6.12": snap["families"]["android16-6.12"]}}, snap)
+        self.assertIn({"kind": "new_family", "families": ["6.12 · 2025-09"]}, d["scalars"])
+
+
 if __name__ == "__main__":
     unittest.main()

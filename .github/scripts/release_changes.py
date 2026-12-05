@@ -127,7 +127,8 @@ def family_key(family: str, flavor: str) -> str:
 
 def _label(fam: str) -> str:
     base, _, flavor = fam.partition("/")
-    return FAMILY_LABEL.get(base, base) + (f" {flavor}" if flavor else "")
+    base, _, level = base.partition("@")
+    return FAMILY_LABEL.get(base, base) + (f" · {level}" if level else "") + (f" {flavor}" if flavor else "")
 
 
 def snapshot_from_runs(run_ids: list[str]) -> dict:
@@ -153,7 +154,12 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
                                             "--dir", tmp], capture_output=True)
                         if r.returncode == 0:
                             entry["patches"] = _applied(Path(tmp))
-                families.setdefault(m[1], entry)
+                # A second build of one family on another patch level (6.12.69 / 2026-03 and
+                # 6.12.38 / 2025-09) is its own entry; the first keeps the plain family key.
+                key = m[1]
+                if key in families and families[key]["patch_level"] != m[2]:
+                    key = f"{m[1]}@{m[2]}"
+                families.setdefault(key, entry)
     return {"schema": 1, "runs": [int(r) for r in run_ids], "families": families}
 
 

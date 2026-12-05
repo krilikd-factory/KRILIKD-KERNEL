@@ -13,13 +13,16 @@ TARGETS = {
     "OnePlus 12 · android14-6.1.157": ("6.1.x-android14", "2025-12"),
     "Ace 6 · android15-6.6.118": ("6.6.x-android15", "2026-01"),
     "OnePlus 15/15R · android16-6.12.69": ("6.12.x-android16", "2026-03"),
+    "Ace 6T / 15R · android16-6.12.38": ("6.12.x-android16", "2025-09"),
 }
 
 
 ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Ultra", "KowSU", "FinaSU")
-TARGET_ORDER = ("OnePlus 15/15R · android16-6.12.69", "Ace 6 · android15-6.6.118",
-                "OnePlus 12 · android14-6.1.157")
-TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "66", "61")))
+TARGET_ORDER = ("OnePlus 15/15R · android16-6.12.69", "Ace 6T / 15R · android16-6.12.38",
+                "Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157")
+TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "61238", "66", "61")))
+# Kernel artifact name prefix per target (the sublevel the build reports).
+TARGET_PREFIX = dict(zip(TARGET_ORDER, ("6.12.69-", "6.12.38-", "6.6.118-", "6.1.157-")))
 
 FEATURE_INPUTS = {"susfs":"use_susfs", "nomount":"use_nomount", "bbg":"use_bbg", "net":"use_net", "ds":"use_ds", "ntsync":"use_ntsync", "bpf":"use_bpf", "vpnhide":"use_vpnhide", "usb":"use_usb_arsenal"}
 DISABLABLE = set(FEATURE_INPUTS) | {"ptrace", "unicode"}
@@ -39,7 +42,7 @@ def feature_settings(root, family):
         raise ValueError("Invalid performance or power feature selection")
     cfg["use_perf"] = perf if family == "6.12.x-android16" else ("false" if perf == "false" else "true")
     cfg["power_app_features"] = power if family == "6.12.x-android16" else "none"
-    # Opt-in KRILIKD exec gate (reviewed for all three group families). main.yml is
+    # Opt-in KRILIKD exec gate (reviewed for all group families). main.yml is
     # at the 25-input limit, so it travels as a suffix of compatibility_patches.
     gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() or "false"
     if gate not in ("true", "false"):
@@ -105,6 +108,8 @@ def main():
 
     repo = os.environ["GITHUB_REPOSITORY"]
     request = "ASB-group-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"] + "-" + family + "-" + root.replace(" ", "-")
+    if sum(1 for fam, _ in TARGETS.values() if fam == family) > 1:
+        request += "-" + patch  # two targets of one family (6.12.69 and 6.12.38) need distinct IDs
     args = {"oneplus_branch": request, "kernel_build_version": family, "os_patch_level": patch,
             "page_size": page, "root_flavor": root, "release_type": "CI",
             "commit_mode": "latest", "kernel_source": "aosp",
@@ -201,19 +206,19 @@ def publish(run_id, target, page):
 
 
 def references_from_runs():
-    """Build references for completed main.yml runs (6.12, 6.6, 6.1 order), so builds the owner
+    """Build references for completed main.yml runs (6.12.69, 6.12.38, 6.6, 6.1 order), so builds the owner
     already flashed are published as they are. Each run must be a successful Build Kernels run
     whose kernel artifact is the expected family; with the exec gate requested, its BuildInfo
     must list EXECGATE."""
     repo = os.environ["GITHUB_REPOSITORY"]
     ids = [x.strip() for x in os.environ.get("ASB_BUILD_RUNS", "").split(",") if x.strip()]
-    if len(ids) != 3 or not all(x.isdecimal() for x in ids):
-        raise ValueError("ASB_BUILD_RUNS needs three run IDs: 6.12, 6.6, 6.1")
+    if len(ids) != len(TARGET_ORDER) or not all(x.isdecimal() for x in ids):
+        raise ValueError("ASB_BUILD_RUNS needs four run IDs: 6.12.69, 6.12.38, 6.6, 6.1")
     checked = {x.strip() for x in os.environ.get("ASB_DEVICE_CHECKED", "").split(",") if x.strip()}
     if checked - set(TARGET_IDS.values()):
-        raise ValueError("ASB_DEVICE_CHECKED takes 612, 66 or 61")
+        raise ValueError("ASB_DEVICE_CHECKED takes 612, 61238, 66 or 61")
     gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() == "true"
-    prefixes = {TARGET_ORDER[0]: "6.12.69-", TARGET_ORDER[1]: "6.6.118-", TARGET_ORDER[2]: "6.1.157-"}
+    prefixes = TARGET_PREFIX
     out = Path("build-references")
     for target, run_id in zip(TARGET_ORDER, ids):
         info = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}"))
@@ -240,7 +245,7 @@ def references_from_runs():
 
 
 def publish_group():
-    """Send the three kernels and one copy of the shared files as one album."""
+    """Send the kernels and one copy of the shared files as one album."""
     repo = os.environ["GITHUB_REPOSITORY"]
     token, topic = os.environ.get("TG_TOKEN", ""), os.environ.get("TG_TOPIC", "")
     if not token or not topic.isdecimal() or int(topic) <= 0:
@@ -318,8 +323,8 @@ def publish_group():
             if exec_gate: enabled.append("KRILIKD exec gate")
             feature_text = "⚙️ Запрошено для 6.12: " + ", ".join(enabled) + ". Для других ядер состав может отличаться."
         links, devices = [], []
-        names = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("Ace 6", "6.6.118"),
-                 TARGET_ORDER[2]: ("OnePlus 12 / Ace 5", "6.1.157")}
+        names = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
+                 TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 / Ace 5", "6.1.157")}
         for target in TARGET_ORDER:
             entry = next(e for e in references if e["target"] == target)
             label, version = names[target]

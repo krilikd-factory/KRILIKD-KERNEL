@@ -9,7 +9,7 @@ on:
         default: true
         required: true
       root_flavor:
-        description: 'Root implementation (all builds 18 kernels)'
+        description: 'Root implementation (all builds 24 kernels)'
         type: choice
         options:
           - KernelSU-Next
@@ -40,7 +40,7 @@ on:
         default: all
         required: true
       krilikd_exec_gate:
-        description: 'KRILIKD exec gate for KriZygisk (opt-in, all three kernels; disarmed until the monitor arms it)'
+        description: 'KRILIKD exec gate for KriZygisk (opt-in, all group kernels; disarmed until the monitor arms it)'
         type: boolean
         default: false
         required: false
@@ -57,7 +57,7 @@ on:
         default: 4k
         required: true
       page_size_612:
-        description: "OnePlus 15/15R · kernel page size"
+        description: "6.12 builds (OnePlus 15/15R 6.12.69, 15R/Ace 6T 6.12.38) · kernel page size"
         type: choice
         options: [4k, 16k]
         default: 4k
@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
     timeout-minutes: 180
     steps:
