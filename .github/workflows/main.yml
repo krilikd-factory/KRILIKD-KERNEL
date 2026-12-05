@@ -2531,7 +2531,7 @@ jobs:
   # left in the run. Needs the bot token (KRILIKD_TG_TOKEN, or the existing
   # TELEGRAM_BOT_TOKEN) and the owner having pressed Start in a private chat
   # with that bot; the owner id comes from KRILIKD_TG_OWNER or, without it, is
-  # the creator of the AutoSystemBoost group. Never fails a build.
+  # the creator of the KRILIKD FACTORY group (@KRILIKD). Never fails a build.
   notify-owner:
     name: Notify the owner about the build
     if: ${{ !cancelled() && !inputs.test_release_notes }}
@@ -2564,7 +2564,7 @@ jobs:
       REF_NAME: ${{ github.ref_name }}
       TG_TOKEN: ${{ secrets.KRILIKD_TG_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
       TG_OWNER: ${{ secrets.KRILIKD_TG_OWNER }}
-      TG_GROUP: "@AutoSystemBoost"
+      TG_GROUP: "@KRILIKD"
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       RELEASE_TYPE: ${{ github.event_name == 'schedule' && 'Nightly' || inputs.release_type }}
       COMMIT_MODE: ${{ needs.resolve-sources.outputs.commit_mode }}

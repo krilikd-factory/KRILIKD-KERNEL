@@ -16,7 +16,7 @@ class GroupBuildTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "ASB_TARGET": "OnePlus 12 · android14-6.1.157", "ASB_PAGE_SIZE": "4k",
-            "TG_TOKEN": "test-token", "TG_TOPIC": "3042", "TG_CHAT": "@AutoSystemBoost",
+            "TG_TOKEN": "test-token", "TG_TOPIC": "3042", "TG_CHAT": "@KRILIKD",
             "GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1",
         })
         self.env.start()
@@ -259,7 +259,7 @@ class PublishRunsTests(unittest.TestCase):
         import tempfile
         kernels = kernels or self.KERNELS
         env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
-               "TG_TOKEN": "t", "TG_TOPIC": "3042", "TG_CHAT": "@AutoSystemBoost", "GITHUB_REPOSITORY": "owner/repo"}
+               "TG_TOKEN": "t", "TG_TOPIC": "3042", "TG_CHAT": "@KRILIKD", "GITHUB_REPOSITORY": "owner/repo"}
         captions = []
         def fake_run(*args):
             if args[:2] == ("gh", "api") and args[2].endswith("/artifacts?per_page=100"):

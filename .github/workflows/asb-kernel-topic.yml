@@ -113,7 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
-          TG_CHAT: "@AutoSystemBoost"
+          TG_CHAT: "@KRILIKD"
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
           ASB_TARGET: ${{ matrix.target }}
           ASB_PAGE_SIZE: "4k"
@@ -145,6 +145,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
-          TG_CHAT: "@AutoSystemBoost"
+          TG_CHAT: "@KRILIKD"
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
         run: python3 -I .github/scripts/asb_group_build.py publish-group

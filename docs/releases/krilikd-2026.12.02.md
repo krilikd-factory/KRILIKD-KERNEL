@@ -19,7 +19,7 @@
 
 ### ⚡ KRILIKD — the first GitHub release
 
-GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **KRILIKD exec gate**, made to work together with [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) and [KriZygisk](https://github.com/krilikd-factory/KriZygisk). These are the same files that were published in the [ASB Telegram group](https://t.me/AutoSystemBoost).
+GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **KRILIKD exec gate**, made to work together with [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) and [KriZygisk](https://github.com/krilikd-factory/KriZygisk). These are the same files that were published in the [ASB Telegram group](https://t.me/KRILIKD).
 
 ### 📱 Builds
 
@@ -69,7 +69,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 
 ### 🔗 Links
 
-[Build run 6.12](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908198164) · [Build run 6.6](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908199782) · [Build run 6.1](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908203050) · [Features](https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/features.md) · [Telegram](https://t.me/AutoSystemBoost)
+[Build run 6.12](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908198164) · [Build run 6.6](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908199782) · [Build run 6.1](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908203050) · [Features](https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/features.md) · [Telegram](https://t.me/KRILIKD)
 
 ---
 
@@ -77,7 +77,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 
 ### ⚡ KRILIKD — первый релиз на GitHub
 
-GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exec gate**, сделанные для совместной работы с [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) и [KriZygisk](https://github.com/krilikd-factory/KriZygisk). Это те же файлы, что опубликованы в [Telegram-группе ASB](https://t.me/AutoSystemBoost).
+GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exec gate**, сделанные для совместной работы с [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) и [KriZygisk](https://github.com/krilikd-factory/KriZygisk). Это те же файлы, что опубликованы в [Telegram-группе ASB](https://t.me/KRILIKD).
 
 ### 📱 Сборки
 
@@ -127,7 +127,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 
 ### 🔗 Ссылки
 
-[Сборка 6.12](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908198164) · [Сборка 6.6](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908199782) · [Сборка 6.1](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908203050) · [Функции](https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/features.md) · [Telegram](https://t.me/AutoSystemBoost)
+[Сборка 6.12](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908198164) · [Сборка 6.6](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908199782) · [Сборка 6.1](https://github.com/krilikd-factory/KRILIKD-kernel/actions/runs/46908203050) · [Функции](https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/docs/features.md) · [Telegram](https://t.me/KRILIKD)
 
 ---
 
