@@ -293,11 +293,12 @@ def rich_card(roots, references, enabled, feature_scope, gate, changes, device_l
 
 
 def card_keyboard(buttons):
-    """buttons: [(kind, text, url)] -> inline keyboard: one wide green row per kernel, managers
+    """buttons: [(kind, text, url)] -> inline keyboard: one wide row per kernel (plain buttons in the
+    chat's theme - Telegram's fixed green is not the KRILIKD tone), managers
     and modules side by side, then Bugs and the bot (the AI assistant answers there)."""
-    kernels = [[{"text": t, "url": u, "style": "success"}] for k, t, u in buttons if k == 0 and u]
-    managers = [{"text": t, "url": u, "style": "success"} for k, t, u in buttons if k == 1 and u]
-    modules = [{"text": t, "url": u, "style": "success"} for k, t, u in buttons if k == 2 and u]
+    kernels = [[{"text": t, "url": u}] for k, t, u in buttons if k == 0 and u]
+    managers = [{"text": t, "url": u} for k, t, u in buttons if k == 1 and u]
+    modules = [{"text": t, "url": u} for k, t, u in buttons if k == 2 and u]
     rows = kernels + [r for r in (managers[:3], managers[3:], modules) if r]
     bot = ""
     try:
@@ -305,7 +306,7 @@ def card_keyboard(buttons):
         bot = "https://t.me/" + name if name else ""
     except (RuntimeError, ValueError, AttributeError):
         pass
-    rows.append([{"text": "🐞 Bugs", "url": BUGS_URL, "style": "success"}] + ([{"text": "🦉 Спросить бота", "url": bot, "style": "success"}] if bot else []))
+    rows.append([{"text": "🐞 Bugs", "url": BUGS_URL}] + ([{"text": "🦉 Спросить бота", "url": bot}] if bot else []))
     return {"inline_keyboard": rows}
 
 

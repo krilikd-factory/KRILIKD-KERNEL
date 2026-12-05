@@ -338,14 +338,14 @@ class PublishRunsTests(unittest.TestCase):
                 os.chdir(old)
         return captions
 
-    def test_rich_card_gets_a_green_button_per_kernel_linking_its_file(self):
+    def test_rich_card_gets_a_button_per_kernel_linking_its_file(self):
         edits = []
         caption = self.run_publish(edits=edits)[0]
         self.assertIn('<table bordered>', caption)
         self.assertIn("<blockquote expandable>", caption + "<blockquote expandable>")  # changes fold when present
         rows = edits[0]["inline_keyboard"]
         kernels = [r[0] for r in rows if r[0]["text"].startswith("🔨")]
-        self.assertTrue(all(b.get("style") == "success" for r in rows for b in r), "KRILIKD green everywhere")
+        self.assertTrue(all("style" not in b for r in rows for b in r), "plain buttons in the chat theme")
         self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
                                                          "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 / Ace 5 · 6.1.157"])
         self.assertEqual(kernels[0]["url"], "https://t.me/KRILIKD/200")
