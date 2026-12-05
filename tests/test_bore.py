@@ -161,6 +161,27 @@ class BoreFixups(unittest.TestCase):
             self.assertEqual(first.returncode, 1)
             self.assertIn("bore-gki612", first.stderr)
 
+    def test_6_12_38_native_run_to_parity_form_gets_the_null_guard(self):
+        native = ("\tif (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr)) {\n"
+                  "#ifdef CONFIG_SCHED_BORE\n"
+                  "\t\tif (static_branch_likely(&sched_bore_key)) {\n"
+                  "\t\t\tif ((static_branch_likely(&sched_burst_protect_slice_cond_key) ||\n"
+                  "\t\t\t     static_branch_unlikely(&sched_burst_protect_slice_prefer_key)) &&\n"
+                  "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n"
+                  "\t\t\t\treturn curr;\n"
+                  "\t\t} else\n"
+                  "#endif /* CONFIG_SCHED_BORE */\n"
+                  "\t\t\treturn curr;\n"
+                  "\t}\n")
+        first, second, after, again = self.run_fixups(
+            FAIR.replace("\tif (curr && protect && protect_slice(curr))\n\t\treturn curr;\n", native))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(after, again, "a second run changed the file")
+        self.assertIn("!task_of(curr)->bore ||\n\t\t\t     !task_of(curr)->bore->futex_waiting", after)
+        self.assertEqual(after.count("sched_burst_protect_slice_cond_key"), 1)
+        self.assertNotIn("curr && protect && protect_slice", after)
+
     def test_already_correct_call_is_left_alone(self):
         fixed = FAIR.replace(
             "\t\t * fair_server time whether or not the task is running on\n#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore(p, delta_exec);\n#endif /* CONFIG_SCHED_BORE */\n",

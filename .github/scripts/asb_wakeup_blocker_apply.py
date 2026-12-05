@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SUPPORTED = {69, 92}
+SUPPORTED = {38, 69, 92}  # 6.12.38 (2025-09): wakeup.c and Makefile are the same blobs as the 6.12.69 patch preimage
 MAKEFILE_LINE = "obj-$(CONFIG_ASB_WAKEUP_BLOCKER)\t+= asb_wakeup_blocker.o"
 CALL = "asb_wakeup_source_blocked(ws->name)"
 

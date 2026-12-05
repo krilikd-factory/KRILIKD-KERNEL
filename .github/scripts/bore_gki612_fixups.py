@@ -103,6 +103,23 @@ def fix_protect(s):
            "#endif /* CONFIG_SCHED_BORE */\n"
            "\t\t\treturn curr;\n"
            "\t}\n")
+    if s.count(old) == 0:
+        # Sublevels before the protect argument (6.12.38, 2025-09): pick_eevdf still reads
+        # "if (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr))", the form BORE
+        # 7.0.0 was written for, so its own hunk applied. Only the NULL guard on the
+        # out-of-line bore_ctx is added, as in the ported form above.
+        native = ("\tif (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr)) {\n"
+                  "#ifdef CONFIG_SCHED_BORE\n"
+                  "\t\tif (static_branch_likely(&sched_bore_key)) {\n"
+                  "\t\t\tif ((static_branch_likely(&sched_burst_protect_slice_cond_key) ||\n"
+                  "\t\t\t     static_branch_unlikely(&sched_burst_protect_slice_prefer_key)) &&\n"
+                  "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n")
+        guarded = native.replace("#ifdef CONFIG_SCHED_BORE\n", "#ifdef CONFIG_SCHED_BORE /* " + MARK + ": protect */\n").replace(
+            "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n",
+            "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore ||\n"
+            "\t\t\t     !task_of(curr)->bore->futex_waiting))\n")
+        if s.count(native) == 1:
+            return s.replace(native, guarded), "protect: native RUN_TO_PARITY form, NULL guard added"
     return once(s, old, new, "pick_eevdf protect_slice"), "protect: ported"
 
 

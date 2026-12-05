@@ -323,7 +323,7 @@ class KernelFeatureIntegrationTest(unittest.TestCase):
 
     def test_wakeup_patch_applies_to_reviewed_source_anchors(self):
         patch_root = ROOT / ".github/patches/android16-6.12"
-        for sublevel in (69, 92):
+        for sublevel in (38, 69, 92):
             with self.subTest(sublevel=sublevel), tempfile.TemporaryDirectory() as d:
                 root = Path(d); tree = root / "kernel/common"
                 (tree / "drivers/base/power").mkdir(parents=True)
