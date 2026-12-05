@@ -262,6 +262,18 @@ runs:
         #  fi
         #fi
 
+        # SUSFS eb82180 (2026-12, "Refactor KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS") loops over
+        # ksu_susfs_prefixes with "p" in scripts/kallsyms.c but declares no "p", and the host
+        # tool fails ("use of undeclared identifier 'p'"). Declare it next to the list; a
+        # no-op once upstream declares it.
+        if grep -q 'for (p = ksu_susfs_prefixes' scripts/kallsyms.c 2>/dev/null \
+           && ! grep -qE 'const char \* ?const \*p;' scripts/kallsyms.c; then
+          sed -i 's/^\([[:space:]]*\)static const char \* const ksu_susfs_prefixes\[\] = {/\1const char * const *p;\n&/' scripts/kallsyms.c
+          grep -qE 'const char \* ?const \*p;' scripts/kallsyms.c \
+            || { echo "::error::scripts/kallsyms.c: could not declare p for the SUSFS symbol list"; exit 1; }
+          echo "Declared p for ksu_susfs_prefixes in scripts/kallsyms.c (SUSFS eb82180)"
+        fi
+
         # Fix getname_flags() arity for 6.12: SUSFS patch emits 3-arg
         # getname_flags(filename, lookup_flags, NULL) but 6.12 fs.h declares
         # only 2-arg getname_flags(const char *, int). Drop the trailing NULL.

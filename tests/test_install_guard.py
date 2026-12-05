@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import textwrap
 import types
+import re
 import unittest
 from pathlib import Path
 
@@ -145,6 +146,20 @@ class ReleaseAttestationTest(unittest.TestCase):
     def test_group_release_attests_before_publishing(self):
         text = (ROOT / ".github/workflows/release-group.yml").read_text(encoding="utf-8")
         self.assertLess(text.index("attest-build-provenance"), text.index("name: Create the release"))
+
+
+class ActionExpressionTest(unittest.TestCase):
+    """05.12: an f-string wrote ${{krk_vm%.*}} into action.yml and GitHub refused the whole
+    action as an invalid expression. Only real contexts may follow ${{ in the action sources."""
+
+    def test_no_shell_text_looks_like_an_expression(self):
+        allowed = re.compile(r"\$\{\{\s*(github|inputs|env|steps|matrix|secrets|runner|needs|vars|job|strategy|"
+                             r"hashFiles|fromJ[Ss][Oo][Nn]|toJ[Ss][Oo][Nn]|format|contains|startsWith|endsWith|always|"
+                             r"failure|success|cancelled|!|\(|\.\.\.)")
+        for path in sorted((ROOT / ".github").rglob("*.yml")):
+            for no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for m in re.finditer(r"\$\{\{", line):
+                    self.assertTrue(allowed.match(line, m.start()), f"{path.relative_to(ROOT)}:{no}: {line.strip()}")
 
 
 if __name__ == "__main__":

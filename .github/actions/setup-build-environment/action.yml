@@ -161,7 +161,7 @@ runs:
                 '  [ -n "$krk_vm" ] && break',
                 "done",
                 # No numeric sublevel in the release (an "X" build): the firmware compare is skipped.
-                f'if [ -n "$krk_vm" ] && [ "${{krk_vm%.*}}" = "{family}" ] && [ "${{krk_vm##*.}}" -gt {sub or 999999} ] 2>/dev/null; then',
+                'if [ -n "$krk_vm" ] && [ "$' + '{krk_vm%.*}" = "' + family + '" ] && [ "$' + '{krk_vm##*.}" -gt ' + str(sub or 999999) + ' ] 2>/dev/null; then',
                 '  if [ "$krk_strict" = 1 ]; then',
                 f'    krk_stop "The firmware is built for $krk_vm, this kernel is {built}." "Its vendor modules can need symbols {built} lacks: the phone may hang at the logo."',
                 "  else",
