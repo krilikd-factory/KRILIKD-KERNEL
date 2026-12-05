@@ -297,7 +297,8 @@ class PublishRunsTests(unittest.TestCase):
                          "KernelSU_Next.apk", "NoMount-x", "VPNHide-x"]
                 return json.dumps({"artifacts": [{"name": n, "expired": False} for n in names]})
             if args[:2] == ("gh", "api"):
-                return json.dumps({"name": name, "conclusion": "success"})
+                path = ".github/workflows/main.yml" if name in ("Build Kernels", "ASB-group-1-1-x") else ".github/workflows/update-check.yml"
+                return json.dumps({"name": name, "path": path, "conclusion": "success"})
             if args[:3] == ("gh", "run", "download"):
                 folder = Path(args[args.index("--dir") + 1]); folder.mkdir(parents=True, exist_ok=True)
                 (folder / ("summary.md" if args[args.index("--name") + 1].endswith("BuildInfo") else "payload")).write_text(buildinfo)
@@ -331,6 +332,10 @@ class PublishRunsTests(unittest.TestCase):
         self.assertIn("<b>OnePlus 12 / Ace 5</b> · 6.1.157 — 🧪 собрано в CI", caption)
         self.assertIn("KRILIKD exec gate", caption)
         self.assertIn("actions/runs/11", caption)
+
+    def test_accepts_runs_started_by_a_group_build(self):
+        caption = self.run_publish(name="ASB-group-1-1-x")[0]
+        self.assertIn("6.12.38", caption)
 
     def test_refuses_a_build_without_the_gate(self):
         with self.assertRaises(RuntimeError):

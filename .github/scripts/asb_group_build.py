@@ -222,7 +222,9 @@ def references_from_runs():
     out = Path("build-references")
     for target, run_id in zip(TARGET_ORDER, ids):
         info = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}"))
-        if info.get("name") != "Build Kernels" or info.get("conclusion") != "success":
+        # Group builds dispatch main.yml with a run-name (ASB-group-...), so the workflow file
+        # identifies a Build Kernels run, not the run's name.
+        if info.get("path") != ".github/workflows/main.yml" or info.get("conclusion") != "success":
             raise RuntimeError(f"Run {run_id} is not a successful Build Kernels run")
         names = [a["name"] for a in json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"] if not a["expired"]]
         kernels = [n for n in names if n.endswith("-AnyKernel3")]
