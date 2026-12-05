@@ -66,13 +66,14 @@ class BoreWiring(unittest.TestCase):
         self.assertLessEqual(len(names), 25, "GitHub allows 25 workflow_dispatch inputs")
         self.assertNotIn("use_bore", names)
         block = main[main.index("      use_perf:"):main.index("      power_app_features:")]
-        for token in ('- "true"', '- "false"', "- bore", 'default: "true"', "experimental"):
+        for token in ('- "true"', '- "false"', "- bore", 'default: bore_adios', "experimental"):
             self.assertIn(token, block)
         for token in ('true)  F_PERF=true;  F_BORE=false',
                       'false) F_PERF=false; F_BORE=false',
                       'bore)  F_PERF=true;  F_BORE=true',
                       '[ "$F_BORE" = "true" ] && FEATURES="${FEATURES}BORE+"',
-                      '!= "6.12.x-android16"'):
+                      '!= "6.12.x-android16"',
+                      'building with use_perf=true"\n              F_BORE=false; F_ADIOS=false'):
             self.assertIn(token, main)
         sched = main[main.index('if [ "${{ github.event_name }}" = "schedule" ]; then'):main.index("          else\n            F_SUSFS")]
         self.assertIn("F_BORE=true", sched, "scheduled new-commit builds request BORE")

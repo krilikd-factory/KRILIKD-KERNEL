@@ -121,7 +121,7 @@ on:
           - ptrace+exec-gate
           - unicode+exec-gate
           - none+exec-gate
-        default: both
+        default: both+exec-gate
       use_bpf:
         description: "BPF Stack (BTF + eBPF + FUSE-BPF)"
         type: boolean
@@ -155,7 +155,7 @@ on:
           - "false"
           - bore
           - bore_adios
-        default: "true"
+        default: bore_adios
       power_app_features:
         description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (android16-6.12; all = three, both = first two)"
         type: choice
@@ -678,9 +678,11 @@ jobs:
               bore_adios) F_PERF=true; F_BORE=true; F_ADIOS=true ;;
               *) echo "Unsupported use_perf selection" >&2; exit 2 ;;
             esac
+            # The dispatch default is bore_adios (the OP15 line), so another kernel version left on
+            # the default falls back to the reviewed perf patches instead of failing the run.
             if [ "$F_BORE" = "true" ] && [ "${{ inputs.kernel_build_version }}" != "6.12.x-android16" ]; then
-              echo "::error::use_perf=bore is wired for Kernel Version 6.12.x-android16 only (selected: ${{ inputs.kernel_build_version }})"
-              exit 2
+              echo "::warning::use_perf=${{ inputs.use_perf }} is wired for Kernel Version 6.12.x-android16 only (selected: ${{ inputs.kernel_build_version }}); building with use_perf=true"
+              F_BORE=false; F_ADIOS=false
             fi
             F_VPN="${{ inputs.use_vpnhide }}";    F_USB="${{ inputs.use_usb_arsenal }}"
             case "${{ inputs.power_app_features }}" in

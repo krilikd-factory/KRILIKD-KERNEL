@@ -1612,7 +1612,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("test_release_notes", inputs)
         for name in ("compatibility_patches", "power_app_features"):
             self.assertEqual(inputs[name]["type"], "choice")
-        self.assertEqual(inputs["compatibility_patches"]["default"], "both")
+        self.assertEqual(inputs["compatibility_patches"]["default"], "both+exec-gate")
         # The opt-in KRILIKD exec gate rides on this choice because no input slot is free.
         self.assertEqual(inputs["compatibility_patches"]["options"],
                          ["both", "ptrace", "unicode", "none", "both+exec-gate", "ptrace+exec-gate",

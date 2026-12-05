@@ -288,7 +288,7 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(len(inputs), 25)
         self.assertNotIn("krilikd_exec_gate", inputs)  # no free dispatch slot; carried by the choice below
         compat = inputs["compatibility_patches"]
-        self.assertEqual(compat["default"], "both")
+        self.assertEqual(compat["default"], "both+exec-gate")
         self.assertEqual([o for o in compat["options"] if "exec-gate" in o],
                          ["both+exec-gate", "ptrace+exec-gate", "unicode+exec-gate", "none+exec-gate"])
         main = (ROOT / ".github/workflows/main.yml").read_text()
