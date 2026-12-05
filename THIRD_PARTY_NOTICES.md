@@ -1,4 +1,6 @@
-# Third-Party Notices — GKI_KernelSU_SUSFS
+# Third-Party Notices — KRILIKD
+
+KRILIKD's build workflows and scripts were originally derived from [WildKernels/GKI_KernelSU_SUSFS](https://github.com/WildKernels/GKI_KernelSU_SUSFS) (GPL-3.0-or-later) and have since been modified; the original copyright and license notices are kept in [LICENSE](LICENSE).
 
 > [!NOTE]
 > This file lists third-party code fetched during CI and included in the build's output zip(s). None of it is vendored in this repo — each dependency is pulled fresh at build time and retains its own original license.

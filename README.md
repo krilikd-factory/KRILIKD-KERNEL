@@ -33,7 +33,7 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 
 </div>
 
-> **KRILIKD** is a build project based on Android GKI and the Wild Kernels ecosystem. It brings together root integrations, compatibility patches and device-tuning tools. The available features depend on the kernel family and build options.
+> **KRILIKD** is an independent kernel project for OnePlus, built on the Android Common Kernel (GKI). It brings together root integrations, compatibility patches and device-tuning tools, with the upstream work it uses credited in [Credits](#-credits). The available features depend on the kernel family and build options.
 
 > [!CAUTION]
 > An incompatible kernel can leave your device unable to boot. Before installation, check the **stock kernel family**, firmware compatibility and memory page size; back up the affected partitions and prepare a recovery method for your specific device. A successful build does not prove that a kernel will boot or work correctly on your phone.
