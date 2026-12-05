@@ -139,3 +139,13 @@ difference is an error annotation, and `build-identity.json` records both (`stac
 
 Build evidence is not boot evidence: the files are confirmed on a device by reading them after
 flashing.
+
+## Shared samples for readers (plan S4)
+
+`docs/fixtures/krilikd/` holds sample files a reader must handle: the current output, an older
+build's, an empty token list, unknown keys and tokens, and broken files. `index.json` lists each
+with the result a reader following the rules above must reach. `caps/current.txt` and
+`energy/current.txt` are checked against the driver's format strings by
+`tests/test_contract_fixtures.py`, so a change to the files' format fails this repository's
+tests until the samples change with it; ASB and KriZygisk run their parsers over the same files
+in their own CI.
