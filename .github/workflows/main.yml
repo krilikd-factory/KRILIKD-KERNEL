@@ -1301,6 +1301,11 @@ jobs:
     env:
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # T7: per-family cards go into a topic only in the KRILIKD FACTORY group, and there into
+      # the Kernel/Ядро topic (t.me/KRILIKD/3042). Any other chat gets no message_thread_id
+      # (topic 3 of the group is Bugs, the old Wild Kernels table must never reach it).
+      TG_GROUP: "@KRILIKD"
+      TG_KERNEL_TOPIC: "3042"
       # Release-only group: gets one combined "new release" card, ONLY on
       # real Release dispatches (user request 2026-10-15) - testing/CI/
       # nightly builds no longer post here. Chat id + forum topic id -
@@ -1488,6 +1493,15 @@ jobs:
             echo "No AnyKernel3 artifacts in this run - no kernels built; skipping Telegram announce."
             exit 0
           fi
+          # TELEGRAM_CHAT_ID may be a numeric id: ask Telegram for the chat's public username so
+          # the digest can tell whether it is the KRILIKD group (empty on any error: no topic).
+          TG_CHAT_USERNAME=""
+          case "$TG_CHAT" in
+            @*) TG_CHAT_USERNAME="$TG_CHAT" ;;
+            *) TG_CHAT_USERNAME=$(curl -s --max-time 20 --form-string "chat_id=${TG_CHAT}" \
+                 "https://api.telegram.org/bot${TG_TOKEN}/getChat" \
+                 | jq -r '.result.username // empty' 2>/dev/null || true) ;;
+          esac
           python3 .github/scripts/telegram_digest.py \
             --run-id "$RUN_ID" \
             --branch "${{ github.ref_name }}" \
@@ -1495,6 +1509,9 @@ jobs:
             --run-url "$RUN_URL" \
             --nightly-url "$NIGHTLY_URL" \
             --chat-id "$TG_CHAT" \
+            --chat-username "$TG_CHAT_USERNAME" \
+            --group "$TG_GROUP" \
+            --kernel-topic "$TG_KERNEL_TOPIC" \
             --test-chat "$TG_TEST_CHAT" \
             --test-topic "$TG_TEST_TOPIC" \
             --artifacts-file /tmp/artifacts.json \
@@ -1522,8 +1539,8 @@ jobs:
               # tables, styled button rows, expandable quotes.
               BODY=$(jq -nc --arg chat "$chat" --arg topic "$topic" --arg md "$rich_md" \
                 '{chat_id: ($chat|tonumber? // $chat),
-                  message_thread_id: ($topic|tonumber? // $topic),
-                  rich_message: {markdown: $md}}')
+                  rich_message: {markdown: $md}}
+                 + (if $topic == "" then {} else {message_thread_id: ($topic|tonumber? // $topic)} end)')
               RESP=$(curl -s --max-time 60 \
                 "${TG_API}/bot${TG_TOKEN}/sendRichMessage" \
                 -H 'Content-Type: application/json' -d "$BODY")
@@ -1536,10 +1553,12 @@ jobs:
               # Cloud fallback: plain HTML card + inline keyboard.
               MK=( )
               [ -n "$buttons" ] && MK=(--data-urlencode "reply_markup=${buttons}")
+              TH=( )
+              [ -n "$topic" ] && TH=(--data-urlencode "message_thread_id=${topic}")
               RESP=$(curl -sf --max-time 30 \
                 "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
                 --data-urlencode "chat_id=${chat}" \
-                --data-urlencode "message_thread_id=${topic}" \
+                "${TH[@]}" \
                 --data-urlencode "parse_mode=HTML" \
                 --data-urlencode "disable_web_page_preview=true" \
                 --data-urlencode "text=${html_msg}" \
@@ -1551,7 +1570,7 @@ jobs:
             # Remember the in-group t.me link for the combined testing card
             TME_USER=$(printf '%s' "$RESP" | jq -r '.result.chat.username // empty' 2>/dev/null)
             if [ -n "$MID" ] && [ -n "$TME_USER" ]; then
-              TME_URL="https://t.me/${TME_USER}/${topic}/${MID}"
+              TME_URL="https://t.me/${TME_USER}/${topic:+${topic}/}${MID}"
               FAMILY_LINKS="${FAMILY_LINKS}<li><a href=\"${TME_URL}\">${famname}</a></li>"
               # One button row per family card, for the combined card
               # (JSON for the cloud path, rich markup for the rich path).

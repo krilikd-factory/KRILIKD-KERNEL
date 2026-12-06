@@ -4,7 +4,7 @@
 Input : the run's jobs JSON (actions API, all pages merged) on stdin.
 Output: one line per kernel family, TAB-separated:
         <topic_id>\t<html>
-        The caller posts each line to that topic via sendMessage.
+        The caller posts each line to that topic via sendMessage (no topic when empty).
 
 CARD FORMAT (rich): when a local Bot API server (Bot API 10.x) is
 available the caller posts the rich-markdown variant via sendRichMessage
@@ -16,16 +16,12 @@ variant + inline keyboard JSON always ride along as the fallback.
   adapted from nullptr-t-oss/Dragonw1nd-Kernels (.github/telegram/).
   Every card carries a footer credit to them.
 
-Routing (topic IDs in the Wild Kernels Testing forum, editable in place):
-  build-android12-5-10 -> 3   (5.10.x-android12)
-  build-android13-5-10 -> 5   (5.10.x-android13)
-  build-android13-5-15 -> 7   (5.15.x-android13; shares the 5.15 topic)
-  build-android14-5-15 -> 7   (5.15.x-android14)
-  build-android14-6-1  -> 9   (6.1.x-android14)
-  build-android15-6-6  -> 13  (6.6.x-android15)
-  build-android16-6-12 -> 15  (6.12.x-android16, incl. the lts sublevel)
-  build-android17-6-18 -> 17  (6.18.x-android17, placeholder family)
-Unmapped families fall back to topic 3 so nothing is silently dropped.
+Routing (T7, 06.12.2026). This script came from the Wild Kernels workflow, whose forum had one
+topic per kernel family (3, 5, 7, ...). In the KRILIKD FACTORY group (t.me/KRILIKD) topic 3 is
+Bugs, so that table is gone: every card goes to the kernel topic (--kernel-topic) only when the
+target chat is the KRILIKD group (--group, compared with --chat-id and --chat-username, never
+with a hard-coded numeric id). Any other chat gets an empty topic, and the caller then sends
+no message_thread_id.
 
 Job names for callable-workflow runs look like:
   build-android15-6-6 (next, KernelSU-Next, 956ea0f5...) / build (...) / 6.6.82-android15-2025-04 (KernelSU-Next)
@@ -43,17 +39,6 @@ import os
 import re
 import sys
 
-TOPICS = {
-    "build-android12-5-10": "3",
-    "build-android13-5-10": "5",
-    "build-android13-5-15": "7",
-    "build-android14-5-15": "9",
-    "build-android14-6-1": "11",
-    "build-android15-6-6": "13",
-    "build-android16-6-12": "15",
-    "build-android17-6-18": "17",
-}
-
 # build job id -> SUSFS branch variant (release-notes naming), used to pick
 # the family's SUSFS pin from the SUSFS_* env vars.
 VARIANT_OF_FAM = {
@@ -65,7 +50,6 @@ VARIANT_OF_FAM = {
     "build-android15-6-6": "android15-6.6",
     "build-android16-6-12": "android16-6.12",
 }
-FALLBACK_TOPIC = "3"
 
 # Excluded helper jobs that share the build- prefix
 EXCLUDED = {"build-nomount-module"}
@@ -155,6 +139,20 @@ def load_json_any(stream) -> list:
     return items
 
 
+def topic_for(chat_id: str, chat_username: str, group: str, kernel_topic: str) -> str:
+    """Kernel topic id when the target chat is the KRILIKD group, else "" (no topic).
+
+    group is the group's public username ("@KRILIKD" or "KRILIKD"); chat_id may itself be that
+    username or a numeric id, in which case chat_username (resolved by the caller with
+    getChat) decides. Case-insensitive, like Telegram usernames.
+    """
+    want = group.strip().lstrip("@").lower()
+    if not want or not kernel_topic.strip():
+        return ""
+    have = {chat_id.strip().lstrip("@").lower(), chat_username.strip().lstrip("@").lower()}
+    return kernel_topic.strip() if want in have else ""
+
+
 def family_of(job_name: str) -> str:
     return job_name.split(" / ")[0].split(" (")[0].strip()
 
@@ -176,6 +174,14 @@ def main() -> int:
                     help="forum topic inside --test-chat for that card")
     ap.add_argument("--chat-id", required=True,
                     help="main announcements chat (per-family digests)")
+    ap.add_argument("--chat-username", default="",
+                    help="public username of --chat-id when it is numeric "
+                         "(from getChat); empty if unknown")
+    ap.add_argument("--group", default="",
+                    help="username of the KRILIKD group, e.g. @KRILIKD: the "
+                         "only chat whose cards go into a topic")
+    ap.add_argument("--kernel-topic", default="",
+                    help="kernel topic id inside --group; empty: no topic")
     args = ap.parse_args()
 
     artifacts = []
@@ -273,8 +279,8 @@ def main() -> int:
     test_note_html = ("" if is_release else
                       "⚠️ <b>TESTING RELEASE</b> ⚠️\n"
                       "<i>Back up your data before flashing!</i>")
+    topic = topic_for(args.chat_id, args.chat_username, args.group, args.kernel_topic)
     for fam, e in sorted(fams.items()):
-        topic = TOPICS.get(fam, FALLBACK_TOPIC)
         fname = FAMILY_NAMES.get(fam, fam)
         esc = html.escape
 
