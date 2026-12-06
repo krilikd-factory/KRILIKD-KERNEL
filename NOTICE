@@ -19,3 +19,10 @@ GPL-3.0-or-later, and have since been modified. The notice that came with them r
 
 Kernel source and other third-party components fetched at build time keep their own
 licenses (the kernel itself is GPL-2.0); see THIRD_PARTY_NOTICES.md.
+
+Names and logos. As an additional term under section 7(e) of the GPL-3.0 for the
+material added in this repository, the license grants no right to use the names
+AutoSystemBoost, ASB, KriZygisk, KRILIKD or KRILIKD FACTORY, or their logos and banners,
+for a modified version. A modified version must not be presented as an official build
+or use these names as its own name; it may say truthfully that it is based on this
+project. The code itself stays free under the GPL.
