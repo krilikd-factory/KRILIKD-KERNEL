@@ -52,6 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
           TG_CHAT: '@KRILIKD'
+          TG_BANNER: docs/assets/banner.png
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
         run: python3 -I .github/scripts/asb_group_build.py publish-group
       - name: Publish the given Build Kernels runs
@@ -60,6 +61,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
           TG_CHAT: '@KRILIKD'
+          TG_BANNER: docs/assets/banner.png
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
           ASB_BUILD_RUNS: ${{ inputs.build_runs }}
           ASB_DEVICE_CHECKED: ${{ inputs.device_checked }}

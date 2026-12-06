@@ -436,6 +436,23 @@ def publish_group():
         rich = rich_card([r for r in root_order if r in roots], references, enabled,
                          "(запрошено для 6.12; для других ядер состав может отличаться)", gate, changes,
                          devices, links)
+        # The KRILIKD banner opens the post (owner, 06.12.2026): a picture of our own instead of
+        # a link preview drawn by GitHub. A refused banner never stops the post.
+        banner = Path(os.environ.get("TG_BANNER", "") or "/nonexistent")
+        if banner.is_file():
+            head = ("⚡ <b>KRILIKD Kernel</b> · новая сборка\n"
+                    "<i>" + html.escape(", ".join(label for label, _ in (names[t] for t in TARGET_ORDER))) + "</i>\n"
+                    "Описание и файлы — ниже.")
+            try:
+                out = json.loads(run("curl", "--silent", "--show-error", "--max-time", "120",
+                                     "--form-string", "chat_id=" + chat, "--form-string", "message_thread_id=" + topic,
+                                     "--form-string", "parse_mode=HTML", "--form-string", "caption=" + head,
+                                     "--form", "photo=@" + str(banner),
+                                     "https://api.telegram.org/bot" + token + "/sendPhoto"))
+                print("Published the banner" if out.get("ok") else
+                      "Banner not accepted: " + str(out.get("description", ""))[:160], flush=True)
+            except (RuntimeError, ValueError) as exc:
+                print("Banner not sent: " + str(exc)[:160], flush=True)
         try:
             # Rich card first (table, folded changes); the plain HTML text stays the fallback.
             card = telegram("sendRichMessage", "chat_id=" + chat, "message_thread_id=" + topic,

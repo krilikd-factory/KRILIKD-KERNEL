@@ -280,6 +280,19 @@ class GroupBuildTests(unittest.TestCase):
                 subject.main()
             send.assert_not_called()
 
+class BannerTests(unittest.TestCase):
+    def test_banner_opens_the_post_and_never_blocks_it(self):
+        import inspect
+        src = inspect.getsource(subject.publish_group)
+        self.assertIn('os.environ.get("TG_BANNER"', src)
+        self.assertLess(src.index("/sendPhoto"), src.index("sendRichMessage"), "banner before the card")
+        body = src[src.index("if banner.is_file():"):src.index("sendRichMessage")]
+        self.assertIn("except (RuntimeError, ValueError)", body, "a refused banner must not stop the post")
+        for wf in ("asb-kernel-topic.yml", "asb-kernel-republish.yml"):
+            text = (Path(__file__).resolve().parents[1] / ".github/workflows" / wf).read_text()
+            self.assertIn("TG_BANNER: docs/assets/banner.png", text, wf)
+        self.assertTrue((Path(__file__).resolve().parents[1] / "docs/assets/banner.png").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
