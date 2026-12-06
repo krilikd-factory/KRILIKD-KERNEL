@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       title:
-        description: 'Release title'
+        description: 'Release title, e.g. KRILIKD Kernel KSUN 33759 (⚛️ is put in front; spaces at the ends are dropped)'
         required: true
         type: string
       notes_path:
@@ -123,6 +123,16 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::release $TAG already exists"; exit 1
           fi
+          # O5: one visible name scheme, the owner's "KRILIKD Kernel KSUN <version code>" with
+          # the project icon in front (KriZygisk releases start with 🧬). Only the title changes:
+          # the tag stays krilikd-YYYY.MM.DD. Spaces at the ends and doubled spaces are dropped,
+          # so no title ends in a stray space again.
+          TITLE="$(printf '%s' "$TITLE" | tr -s ' ' | sed 's/^ //; s/ $//')"
+          case "$TITLE" in
+            "KRILIKD Kernel"*) TITLE="⚛️ $TITLE" ;;
+          esac
+          [ -n "$TITLE" ] || { echo "::error::empty release title"; exit 1; }
+          echo "Release title: $TITLE"
           flags=(--title "$TITLE" --notes-file "${NOTES_FINAL:-$NOTES}" --target "$GITHUB_SHA" --latest)
           [ "$PRE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" out/*
