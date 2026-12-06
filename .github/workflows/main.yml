@@ -2695,8 +2695,12 @@ jobs:
             local method="$1" response
             shift
             response="$(curl -s --retry 3 --form-string chat_id="$owner" \
-              --form-string parse_mode=HTML "$@" "$api/$method")" || return 1
-            jq -e '.ok == true' >/dev/null 2>&1 <<< "$response"
+              --form-string parse_mode=HTML "$@" "$api/$method")" || { echo "::warning::Telegram $method: no answer"; return 1; }
+            jq -e '.ok == true' >/dev/null 2>&1 <<< "$response" && return 0
+            # Telegram's own reason (Unauthorized, Not Found, chat not found, bot can't initiate ...);
+            # it never carries the token
+            echo "::warning::Telegram $method: $(jq -r '"\(.error_code // "?") \(.description // "unreadable answer")"' <<< "$response" 2>/dev/null || echo 'unreadable answer')"
+            return 1
           }
 
           case "${RELEASE_TYPE:-CI}" in
