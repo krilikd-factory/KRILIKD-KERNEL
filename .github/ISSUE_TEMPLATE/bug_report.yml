@@ -7,6 +7,9 @@ body:
       value: |
         Please do not paste serial numbers, IMEI, account data or network identifiers.
         If the phone does not boot, flash your saved boot image first, then report.
+
+        **Do not paste or attach device logs here** (`dmesg`, `console-ramoops`, ASB `asbdiag`): issues are public and logs carry the device model, firmware build and app names.
+        Send them privately to [@KRILIKD_AI](https://t.me/KRILIKD_AI) (group members) or to the [Bugs topic](https://t.me/KRILIKD/3); the bot answers with a log number. Write that number below. What happens to the log: [log privacy](https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/LOG_PRIVACY.md).
   - type: input
     id: device
     attributes:
@@ -17,9 +20,17 @@ body:
   - type: input
     id: run
     attributes:
-      label: Build run URL
-      description: The Actions run that produced the kernel you flashed.
-      placeholder: "https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/runs/..."
+      label: Release tag or build run URL
+      description: The release you downloaded the kernel from, or the Actions run that produced it.
+      placeholder: "krilikd-2026.12.06 or https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/runs/..."
+    validations:
+      required: true
+  - type: input
+    id: log_number
+    attributes:
+      label: Log number from @KRILIKD_AI
+      description: The number the bot gave you for the logs you sent privately. For a failure inside GitHub Actions, where there is no device log, write "none".
+      placeholder: "The number from the bot's reply"
     validations:
       required: true
   - type: input
@@ -66,4 +77,4 @@ body:
     attributes:
       label: Evidence
       description: |
-        Attach what applies: the BuildInfo artifact or failing job log, `/data/adb/ksu/logs/dmesg.log`, `console-ramoops` after a failed boot, or an ASB `asbdiag` report.
+        Public build evidence only: a link to the BuildInfo artifact or the failing job log, and a few lines in your own words about what the device logs show. Device logs themselves (`/data/adb/ksu/logs/dmesg.log`, `console-ramoops`, ASB `asbdiag`) go to @KRILIKD_AI, not here.
