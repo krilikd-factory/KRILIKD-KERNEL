@@ -125,7 +125,7 @@ adb shell uname -r
 - [Возможности и компоненты](features.md) · [Интеграция с ASB](asb-integration.md)
 - [OnePlus 15 / TOP и история изменений](KRILIKD.md) · [Статус реализации](KRILIKD_IMPLEMENTATION_STATUS.md)
 - [Сборка в своём форке](build-from-fork.md) · [Установка](installation.md) · [Проверка после установки](post-install.md)
-- [Лицензия](../LICENSE) · [Уведомления и лицензии сторонних проектов](../THIRD_PARTY_NOTICES.md)
+- [Лицензия: GPL-3.0-or-later](../LICENSE) · [Уведомление об авторстве](../NOTICE) · [Уведомления и лицензии сторонних проектов](../THIRD_PARTY_NOTICES.md)
 
 ## ⭐ Поддержка проекта
 

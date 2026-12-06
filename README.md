@@ -127,7 +127,7 @@ Keep the **AnyKernel3**, **BuildInfo** and **Pins** artifacts for review. They c
 - [Features and components](docs/features.md) · [ASB integration](docs/asb-integration.md)
 - [OnePlus 15 / TOP and change history](docs/KRILIKD.md) · [Implementation status](docs/KRILIKD_IMPLEMENTATION_STATUS.md)
 - [Build in your own fork](docs/build-from-fork.md) · [Installation](docs/installation.md) · [Post-install checks](docs/post-install.md)
-- [License](LICENSE) · [Third-party notices and licenses](THIRD_PARTY_NOTICES.md)
+- [License: GPL-3.0-or-later](LICENSE) · [Notice](NOTICE) · [Third-party notices and licenses](THIRD_PARTY_NOTICES.md)
 
 ## ⭐ Support the project
 

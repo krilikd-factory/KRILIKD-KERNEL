@@ -1,0 +1,21 @@
+KRILIKD Kernel
+Copyright (C) 2025-2026 krilikd (https://github.com/krilikd) and KRILIKD contributors
+
+This repository's own files (workflows, scripts, docs, kernel_patches where original)
+are licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later);
+the full text is in LICENSE.
+
+The build workflows and scripts were originally derived from WildKernels
+GKI_KernelSU_SUSFS (https://github.com/WildKernels/GKI_KernelSU_SUSFS),
+GPL-3.0-or-later, and have since been modified. The notice that came with them reads:
+
+  WildKernels GKI_KernelSU_SUSFS — LICENSE
+
+  This repository's own files (workflows, scripts, docs, kernel_patches where original)
+  are licensed under GPL-3.0-or-later.
+
+  Kernel source and other third-party components fetched at build retain their own
+  licenses — see THIRD_PARTY_NOTICES.md.
+
+Kernel source and other third-party components fetched at build time keep their own
+licenses (the kernel itself is GPL-2.0); see THIRD_PARTY_NOTICES.md.
