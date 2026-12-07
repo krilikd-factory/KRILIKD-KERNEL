@@ -87,7 +87,7 @@ def build_report(a: argparse.Namespace) -> dict:
     if a.source == "oneplus":
         expected_repo = device.get("oneplus_kernel_repo", "")
         if a.oem_repo != expected_repo:
-            raise ValueError("OnePlus repository differs from .github/device.json")
+            raise ValueError("OnePlus repository differs from the target device record")
         if not fnmatch.fnmatchcase(a.oem_branch, device.get("oneplus_branch_match", "")):
             raise ValueError("OnePlus branch does not match the device branch pattern")
         if a.family != device.get("stock_kernel_family"):
@@ -148,6 +148,9 @@ def build_report(a: argparse.Namespace) -> dict:
         "oem": {
             "repo": a.oem_repo,
             "branch": a.oem_branch,
+            "device": device.get("oneplus_device") or "oneplus_15",
+            "model": device.get("model", ""),
+            "sublevel": actual_sublevel,
         } if a.source == "oneplus" else None,
         "scope": "source identity and selected build inputs; not boot or runtime validation",
     }

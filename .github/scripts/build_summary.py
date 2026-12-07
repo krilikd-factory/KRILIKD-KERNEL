@@ -180,7 +180,9 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
     lto = env.get("KERNEL_LTO") or "unknown"
     provenance, provenance_error = read_json(workspace / "source-provenance.json")
     kmi_report, kmi_error = read_json(workspace / "kmi-compatibility-report.json")
-    device, device_error = read_json(workspace / ".github/device.json")
+    # The build's target phone (target-device.json from the build job); .github/device.json
+    # when the job did not write one.
+    device, device_error = read_json(Path(env.get("KRILIKD_DEVICE_JSON") or workspace / ".github/device.json"))
     compact_inventory, _ = read_json(workspace / "patch-inventory.json")
     delta, delta_error = read_json(workspace / "build-delta.json")
     if isinstance(delta, dict) and delta.get("status") == "available":
@@ -354,7 +356,7 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
                 "",
             ]
             if isinstance(device, dict):
-                table(lines, ("Fail-closed OnePlus gate", "Required by .github/device.json", "Actual / result"), [
+                table(lines, ("Fail-closed OnePlus gate", f"Required for {device.get('name') or device.get('model') or 'the target phone'}", "Actual / result"), [
                     ("Repository", device.get("oneplus_kernel_repo"), f"{oem.get('repo', 'N/A')} — ✅ preflight passed"),
                     ("Branch pattern", device.get("oneplus_branch_match"), f"{oem.get('branch', 'N/A')} — ✅ preflight passed"),
                     ("Stock family", device.get("stock_kernel_family"), f"{provenance.get('family')} — ✅ preflight passed"),

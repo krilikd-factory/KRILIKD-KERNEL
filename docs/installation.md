@@ -50,6 +50,41 @@ If you know better (for example a model the list does not have yet), rename the 
 name contains the word `force`, or create an empty file `/sdcard/krilikd-force`: every stop
 then becomes a warning and the install continues.
 
+The model list of a device build comes from the phone it was built for:
+
+| Device build | Models the guard accepts |
+|--------------|--------------------------|
+| OnePlus 15 (6.12) | CPH2745 |
+| OnePlus 13R (6.1, OnePlus source) | CPH2691, CPH2645, CPH2647 |
+| OnePlus Ace 5 (6.1, 13R source) | PKG110 |
+
+The guard reads `ro.product.model` (and the vendor/odm model). Flash from the running system
+(for example a kernel flasher app or the root manager): some recoveries report a generic name
+such as `ossi` instead of the model and the guard then stops.
+
+### OnePlus 13R and Ace 5
+
+The generic `6.1.157` GKI build (AOSP source) does **not** boot on the OnePlus 13R or Ace 5: their
+stock kernel is built by OnePlus from its own tree (scheduler and KMI changes). Use the device
+build from OnePlus source (`kernel_source=oneplus`): its file name ends with the phone, for
+example `6.1.157-android14-2025-12-OnePlus13R` or `...-Ace5`, and BuildInfo shows `oem_device`.
+A 6.1.157 file without that tag is the generic GKI build. Its install guard stops on any other phone, and on firmware whose
+vendor modules are built for a newer 6.1 sublevel than the build.
+
+### With Magisk instead of KernelSU
+
+Use a **No Root** build (root flavor `No Root`). It carries no KernelSU, so Magisk is not fighting
+a second root, and SUSFS (a KernelSU-only feature) is left out of it.
+
+1. Flash the No Root AnyKernel3 ZIP like any other build (kernel flasher app, recovery, or the
+   `magiskboot` method). It replaces only the kernel in `boot`.
+2. Install or patch Magisk as usual. On phones with an `init_boot` partition (OnePlus 13R / Ace 5)
+   Magisk patches `init_boot`, which the kernel ZIP does not touch, so an existing Magisk stays
+   installed after a kernel update; on older phones Magisk patches `boot` and you patch again after
+   flashing a new kernel.
+
+Baseband Guard in these builds does not protect `boot`, so Magisk's direct install still works.
+
 ### Verify a downloaded release
 
 Every file a release publishes carries a GitHub build-provenance attestation that ties it to

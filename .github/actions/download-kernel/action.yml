@@ -233,8 +233,8 @@ runs:
         $ok || { echo "ERROR: could not fetch $OEM_COMMIT from $OEM_REPO" >&2; exit 1; }
         git -C common checkout -q --detach FETCH_HEAD
         OEM_SUB="$(sed -n 's/^SUBLEVEL = //p' common/Makefile | head -n1)"
-        echo "[+] kernel/common = OnePlus ${OEM_BRANCH:-?} @ ${OEM_COMMIT:0:12} (6.12.${OEM_SUB}; AOSP leg was 6.12.${AOSP_SUB})"
-        [ "$OEM_SUB" = "$AOSP_SUB" ] || echo "::warning::OnePlus tree is 6.12.${OEM_SUB}, matrix leg is 6.12.${AOSP_SUB}: only the artifact name differs"
+        echo "[+] kernel/common = OnePlus ${OEM_BRANCH:-?} @ ${OEM_COMMIT:0:12} (${{ inputs.kernel_version }}.${OEM_SUB}; AOSP leg was ${{ inputs.kernel_version }}.${AOSP_SUB})"
+        [ "$OEM_SUB" = "$AOSP_SUB" ] || echo "::warning::OnePlus tree is ${{ inputs.kernel_version }}.${OEM_SUB}, matrix leg is ${{ inputs.kernel_version }}.${AOSP_SUB}"
         for f in BUILD.bazel build.config.gki.aarch64 arch/arm64/configs/gki_defconfig; do
           [ -f "common/$f" ] || { echo "ERROR: OnePlus tree lacks $f; not a Kleaf GKI common tree" >&2; exit 1; }
         done

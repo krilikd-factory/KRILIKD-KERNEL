@@ -198,11 +198,74 @@ Resolver раскрывает choices в прежние feature flags; release-n
 
 ## Сборка из исходников OnePlus
 
-`kernel_source = oneplus` берёт `OnePlusOSS/android_kernel_common_oneplus_sm8850`, самую новую ветку `oneplus/sm8850_*_oneplus_15` (или `oneplus_branch`). Инструменты сборки берутся из AOSP‑манифеста той GKI‑версии, на которой основан код OnePlus; подменяется только `common/`. Все фичи и защиты работают так же.
+`kernel_source = oneplus` берёт исходники OnePlusOSS для выбранного семейства и телефона. Инструменты сборки берутся из AOSP‑манифеста той GKI‑версии, на которой основан код OnePlus; подменяется только `common/`. Все фичи и защиты работают так же.
 
-**Двойная защита:** resolver по-прежнему отклоняет source старше стокового ядра. Новый `source_provenance.py` затем проверяет уже фактически скачанное `kernel/common`: полный Git commit, чистое дерево до feature-патчей, версию/sublevel, семейство, точный OnePlus repository и branch pattern, patch level относительно `.github/device.json`. В `source-provenance.json` сохраняются SHA-256 Makefile, defconfig, BUILD.bazel и build.config.*. Это preflight source identity, а не доказательство загрузки.
+| Kernel Version | Репозиторий | Телефон по умолчанию | Телефоны (`oneplus_branch`) |
+|---|---|---|---|
+| `6.12.x-android16` | `OnePlusOSS/android_kernel_common_oneplus_sm8850` | OnePlus 15 (`.github/device.json`) | `oneplus_15` |
+| `6.1.x-android14` | `OnePlusOSS/android_kernel_common_oneplus_sm8650` | нет — телефон надо назвать | `oneplus_13r`, `ace_5`, `oneplus_12` |
 
-Сейчас при несовпадении опубликованного source и стокового 6.12.69/2026-03 сборка обязана отказаться. После OTA, сменившего стоковое ядро, обнови `device.json`.
+Телефон задаётся в `oneplus_branch` (у формы запуска уже 25 полей — лимит GitHub, новое поле добавить нельзя):
+
+- пусто — телефон семейства по умолчанию (для 6.12 это OnePlus 15, поведение прежнее; для 6.1 сборка отказывается: `oneplus_device_required`);
+- `oneplus_13r` / `ace_5` / `oneplus_12` — самая новая ветка этого телефона: сначала по версии Android в имени (`b_16` > `v_15` > `u_14`), затем по букве;
+- `<телефон>:<ветка>` — явная ветка. Допустима своя ветка телефона или ветка телефона с той же платой (`same_board_branch_match`, сейчас только Ace 5 → ветки 13R);
+- `oneplus/...` — явная ветка, телефон определяется по имени ветки (прежняя форма).
+
+Каталог телефонов — `.github/oneplus-devices.json`: шаблоны веток, коды моделей для install guard, стоковое ядро (sublevel и patch level), источник этих данных. OnePlus 15 по-прежнему описан только в `.github/device.json`. Выбор делает `.github/scripts/oneplus_device.py`; всё, что не сходится, — отказ с кодом причины, без подстановок.
+
+Состояние на 07.12.2026 (Makefile веток):
+
+| Телефон | Модели | Стоковое ядро | Ветка | Исходники | Итог |
+|---|---|---|---|---|---|
+| OnePlus 13R | CPH2691, CPH2645, CPH2647 | 6.1.157 (`6.1.157-android14-11-o-g…`, Android 17) | `oneplus/sm8650_b_16.0.0_oneplus_13r` | 6.1.157 | собирается |
+| OnePlus Ace 5 | PKG110 | 6.1.157 | своя `oneplus/sm8650_b_16.0.0_ace_5` | 6.1.141 | отказ (старше стока); собирать как `ace_5:oneplus/sm8650_b_16.0.0_oneplus_13r` — та же плата giulia |
+| OnePlus 12 | CPH2581, CPH2573, CPH2583, PJD110 | 6.1.157 (не подтверждено логом) | `oneplus/sm8650_b_16.0.0_oneplus12` | 6.1.141 | отказ, ждём новый source |
+
+Почему AOSP GKI не грузится на 13R: стоковое ядро собрано самим OnePlus (в версии нет `-ab<номер>`, в `scripts/setlocalversion` OnePlus этот суффикс выключил), а дерево OnePlus отличается от AOSP 6.1.157 в планировщике (`CONFIG_SCHED_CLASS_EXT`, `CONFIG_SLIM_SCHED`, поля в `task_struct` через `ANDROID_KABI_USE(2..4)`), в `fs/` и `net/`. Вендорные модули ждут именно такое ядро.
+
+`kernel_source=auto` для 6.1 берёт OnePlus только если в `oneplus_branch` назван телефон; без телефона — прежний AOSP с причиной `family_not_oneplus15_stock`. Если телефон назван, а OnePlus‑исходники не подходят, `auto` **не** откатывается на AOSP (на этих телефонах AOSP GKI не загружается) и завершает запуск ошибкой.
+
+**Защиты в сборке.** Шаг `Select target device` пишет `target-device.json` (запись телефона; для AOSP и OnePlus 15 — копия `.github/device.json`) и экспортирует `KRILIKD_DEVICE_JSON`. Его читают install guard (коды моделей), `source_provenance.py` (репозиторий, шаблон ветки, семейство, минимальные sublevel и patch level), `kmi_compatibility.py` (сборка OnePlus‑исходников разрешена только в стоковом семействе этого телефона) и сводка сборки. Тот же шаг требует, чтобы sublevel дерева OnePlus совпадал с sublevel ветки матрицы, поэтому проверка `vermagic` в install guard сравнивает прошивку с настоящим sublevel исходников. В Pins/BuildInfo записываются `oem_repo`, `oem_branch`, `kernel_source_commit`, `oem_device`, `source_sublevel` (из Makefile) и `target_model`; `source-provenance.json` дополнительно хранит телефон, модель и sublevel. Имя файла сборки для телефона из каталога заканчивается его `file_tag` (например, `6.1.157-android14-2025-12-OnePlus13R`, `...-Ace5`), чтобы её нельзя было спутать с общей GKI той же версии; имена OnePlus 15 и AOSP не меняются.
+
+**Двойная защита:** resolver отклоняет source старше стокового ядра. `source_provenance.py` затем проверяет уже фактически скачанное `kernel/common`: полный Git commit, чистое дерево до feature-патчей, версию/sublevel, семейство, точный OnePlus repository и branch pattern, patch level относительно записи телефона. В `source-provenance.json` сохраняются SHA-256 Makefile, defconfig, BUILD.bazel и build.config.*. Это preflight source identity, а не доказательство загрузки.
+
+Для OnePlus 15 при несовпадении опубликованного source и стокового 6.12.69/2026-03 сборка обязана отказаться (ветка sm8850 сейчас 6.12.58). После OTA, сменившего стоковое ядро, обнови `device.json` (OnePlus 15) или `stock_*` телефона в `.github/oneplus-devices.json`.
+
+### Фичи на дереве OnePlus 13R (6.1.157)
+
+Проверено 07.12.2026: файлы, которые трогает каждая фича, скачаны из ветки `oneplus/sm8650_b_16.0.0_oneplus_13r` и сравнены с AOSP `android14-6.1-2025-12`; патчи прогнаны `patch --dry-run` на обоих деревьях.
+
+| Фича | На дереве 13R | Примечание |
+|---|---|---|
+| SUSFS `gki-android14-6.1` | применяется | 5 из 28 файлов отличаются от AOSP (`fs/exec.c`, `fs/proc/task_mmu.c`, `kernel/sys.c`, `mm/memory.c`, `fs/Makefile`); два хунка со сдвигом и fuzz 2 — в пределах обычного `patch` |
+| KernelSU-Next | применяется | добавляет только `drivers/kernelsu` и строки в `drivers/Makefile`/`Kconfig` (совпадают с AOSP) |
+| NoMount | применяется | `fs/Makefile` отличается только строкой PGO, `fs/Kconfig` совпадает |
+| BBG | применяется | `security/` совпадает с AOSP; защита boot выключена по умолчанию (`BBG_BLOCK_BOOT=n`) |
+| exec gate (6.1) | применяется | `krilikd_exec_gate_apply.py` на файлах 13R: `status: applied` |
+| KRILIKD caps | применяется | `krilikd_caps_apply.py`: `status: applied` |
+| BORE / ADIOS | не для 6.1 | интеграция только для 6.12; `use_perf=bore_adios` на 6.1 сам переходит в `true` с предупреждением |
+| Re-Kernel / wakeup blocker / SDP 900 mA | не для 6.1 | шаги идут только на 6.12; для 6.1 ставь `power_app_features=none`, чтобы метка сборки не обещала их |
+| ntsync | применяется | файлы совпадают с AOSP |
+| vpnhide | применяется | все 13 файлов `android14-6.1` из правил vpnhide v1.3.1 совпадают с AOSP |
+| USB Arsenal | как на AOSP, не проверено патчами | `f_mass_storage.*` и `storage_common.*` совпадают, `drivers/usb/gadget/composite.c` у OnePlus другой; неподходящий патч шаг сам пропускает с предупреждением |
+| DroidSpaces | применяется | `include/linux/sched.h` у OnePlus другой, хунк с fuzz 2; слоты `ANDROID_KABI_RESERVE(6..8)` у OnePlus свободны |
+| BPF (BTF, eBPF, FUSE-BPF) | применяется | патчи BTF только для 5.10; `tools/testing/selftests/filesystems/fuse` совпадает |
+| BBRv3, unicode fix, perf‑патчи | применяются | perf‑патчи и так пропускаются по одному, если не подходят |
+| ptrace | не для 6.1 | шаг сам пропускает ядра ≥ 5.16 |
+
+Отказов нет, поэтому ни одна фича не уходит в «записать и пропустить». Механизм пропуска остаётся прежним: perf‑патчи и USB Arsenal пропускают неподходящий патч сами, BBRv3 на 6.12 — тоже; остальные шаги падают на неприменимом патче, а не применяют его силой. Компиляция и загрузка этим не проверены.
+
+### No Root и Magisk
+
+`root_flavor = No Root` работает и с `kernel_source=oneplus`. Что зависит от KernelSU:
+
+- SUSFS: его Kconfig (`CONFIG_KSU_SUSFS*`) живёт в дереве KernelSU, управляется только supercall'ами KernelSU. Без KernelSU он компилируется в пустоту, поэтому `main.yml` убирает SUSFS из No Root‑сборки с `::notice::` (метка сборки не обещает SUSFS);
+- `KernelSU selinux_hide timing parity`, проверка `CONFIG_KSU` в итоговом `.config`, метаданные менеджера — уже пропускаются при `none`;
+- exec gate от KernelSU не зависит: драйвер не делает ничего, пока его не включит монитор (KriZygisk);
+- NoMount, VPN Hide, BBG, BPF, DroidSpaces, USB Arsenal от KernelSU не зависят. BBG не блокирует запись в `boot`, так что прямую установку Magisk он не ломает.
+
+Magisk ставится как обычно поверх No Root‑ядра (см. `docs/installation.md`).
 
 ## Граница с ASB
 
@@ -234,6 +297,8 @@ Android на user-сборках не монтирует debugfs, поэтому
 |---|---|
 | `.github/known-good.json` | наборы коммитов и evidence с явным scope: boot-only или полный checklist |
 | `.github/device.json` | телефон и его стоковое ядро |
+| `.github/oneplus-devices.json` + `.github/scripts/oneplus_device.py` | `kernel_source=oneplus` для других телефонов (13R, Ace 5, OnePlus 12): репозиторий по семейству, ветка по телефону, модели, стоковое ядро; запись `target-device.json` для сборки |
+| `tests/test_oneplus_device.py` | выбор ветки и телефона, resolver на фейковом SM8650‑репозитории, модели в install guard, KMI scope, wiring |
 | `.github/patch-policy.json` | observed/candidate/enabled, target и provenance |
 | `.github/patch-denylist.txt`, `.github/patch-allowlist.txt` | дополнительные запреты и header review |
 | `.github/scripts/new_patches.py` | lifecycle classifier и patch inventory |
