@@ -127,7 +127,7 @@ on:
         type: boolean
         default: true
       kernel_source:
-        description: "Kernel source: auto = use a suitable OnePlus 15 source or fall back to AOSP with a recorded reason; aosp = Google common; oneplus = require suitable OnePlusOSS source (fail closed)"
+        description: "Kernel source: auto = use a suitable OnePlus source (OnePlus 15, or the phone named in oneplus_branch) or fall back to AOSP with a recorded reason; aosp = Google common; oneplus = require suitable OnePlusOSS source (fail closed)"
         type: choice
         options:
           - auto
@@ -135,7 +135,7 @@ on:
           - oneplus
         default: aosp
       oneplus_branch:
-        description: "OnePlus source branch (empty = newest oneplus/sm8850_*_oneplus_15)"
+        description: "OnePlus phone and/or branch: empty = OnePlus 15 (6.12); oneplus_13r | ace_5 | oneplus_12 (6.1, newest branch of that phone); <phone>:<branch>; or a full oneplus/... branch"
         required: false
         type: string
         default: ""
@@ -604,8 +604,8 @@ jobs:
             --arg oem_repo "$OEM_REPO" \
             --arg oem_branch "$OEM_BRANCH" \
             --arg oem_commit "$OEM_COMMIT" \
-            --arg device "$(jq -r .model .github/device.json)" \
-            --arg soc "$(jq -r .soc .github/device.json)" \
+            --arg oem_device "$OEM_DEVICE" --arg oem_device_explicit "$OEM_DEVICE_EXPLICIT" \
+            --arg oem_sublevel "$OEM_SUBLEVEL" --arg device "$TARGET_MODEL" --arg soc "$TARGET_SOC" \
             '$ARGS.named')"
           echo "extra_pins=${EXTRA}" >> "$GITHUB_OUTPUT"
           echo "extra_pins: ${EXTRA}"
@@ -694,6 +694,14 @@ jobs:
               none)           F_RK=false; F_AWL=false; F_SDP=false ;;
               *) echo "Unsupported power_app_features selection" >&2; exit 2 ;;
             esac
+          fi
+
+          # SUSFS is configured through KernelSU's Kconfig (CONFIG_KSU_SUSFS*) and driven
+          # only by KernelSU supercalls: on a No Root build (e.g. for Magisk) it compiles out
+          # and would only label the build with a feature it does not have.
+          if [ "$F_SUSFS" = "true" ] && [ "${{ inputs.root_flavor }}" = "No Root" ]; then
+            echo "::notice::SUSFS needs a KernelSU root: dropped from this No Root build"
+            F_SUSFS=false
           fi
 
           FEATURES=""

@@ -41,23 +41,47 @@ oem_reject() {
   return 1
 }
 
+# GKI family of the dispatch (6.12.x-android16 -> android16-6.12) and the families with a
+# OnePlusOSS source in .github/oneplus-devices.json. The phone rides in oneplus_branch
+# (the form is at GitHub's 25-input limit): "", <device>, <device>:<branch> or <branch>;
+# see .github/scripts/oneplus_device.py.
+OEM_FAMILY=""
+if [[ "${IN_KVER:-}" =~ ^([0-9]+\.[0-9]+)\.x-(android[0-9]+)$ ]]; then
+  OEM_FAMILY="${BASH_REMATCH[2]}-${BASH_REMATCH[1]}"
+fi
+OEM_DEVICE=""; OEM_DEVICE_EXPLICIT=0; OEM_MODEL=""; OEM_SOC=""; OEM_BRANCH_PATTERN=""
+OEM_PY="$(dirname "${BASH_SOURCE[0]}")/oneplus_device.py"
+OEM_CATALOG=.github/oneplus-devices.json
+[ -f "$OEM_CATALOG" ] || OEM_CATALOG="$(dirname "${BASH_SOURCE[0]}")/../oneplus-devices.json"
+oem_device() { python3 -I "$OEM_PY" "$@" --catalog "$OEM_CATALOG" --device-json .github/device.json; }
+# auto probes OnePlus only for OnePlus 15's family, or when the dispatch named a phone
+# (a plain branch or an ASB-group marker is not a phone name).
+oem_names_device() {
+  local sel="${IN_ONEPLUS_BRANCH:-}" key
+  [ -n "$sel" ] || return 1
+  key="${sel%%:*}"
+  jq -e --arg k "$key" --arg f "$OEM_FAMILY" '.devices[$k].family == $f' "$OEM_CATALOG" >/dev/null 2>&1
+}
+
 resolve_oneplus_source() {
-  [ "${IN_KVER:-}" = "6.12.x-android16" ] || { oem_reject family_not_oneplus15_stock; return 1; }
-  DEV=.github/device.json
-  OEM_REPO="$(jq -r .oneplus_kernel_repo "$DEV")"
-  MATCH="$(jq -r .oneplus_branch_match "$DEV")"
-  STOCK_SUB="$(jq -r .stock_sublevel "$DEV")"
-  STOCK_OPL="$(jq -r .stock_patch_level "$DEV")"
-  case "$OEM_REPO" in https://github.com/OnePlusOSS/*) ;; *) oem_reject oneplus_repository_invalid; return 1 ;; esac
-  [ -n "$MATCH" ] && [ "$MATCH" != null ] || { oem_reject oneplus_branch_pattern_missing; return 1; }
-  case "$STOCK_SUB" in ''|*[!0-9]*) oem_reject device_stock_sublevel_invalid; return 1 ;; esac
-  [[ "$STOCK_OPL" =~ ^[0-9]{4}-[0-9]{2}$ ]] || { oem_reject device_stock_patch_level_invalid; return 1; }
-  OEM_BRANCH="${IN_ONEPLUS_BRANCH:-}"
+  local sel out rc=0
+  sel="$(oem_device select --family "${OEM_FAMILY:-none}" --selector "${IN_ONEPLUS_BRANCH:-}" 2>/dev/null)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    out="$(printf '%s\n' "$sel" | sed -n 's/^reason=//p' | head -n1)"
+    case "$out" in family_without_oneplus_source|'') out=family_not_oneplus15_stock ;; esac
+    oem_reject "$out"; return 1
+  fi
+  OEM_DEVICE=""; OEM_DEVICE_EXPLICIT=0; OEM_REPO=""; OEM_EXPLICIT_BRANCH=""; OEM_KERNEL=""; STOCK_SUB=""; STOCK_OPL=""
+  eval "$sel"
+  OEM_BRANCH="$OEM_EXPLICIT_BRANCH"
   if [ -z "$OEM_BRANCH" ]; then
     OEM_BRANCH="$(oem_retry git ls-remote --heads "$OEM_REPO" 2>/dev/null | sed 's#.*refs/heads/##' \
-                  | while read -r b; do if [[ "$b" == $MATCH ]]; then echo "$b"; fi; done | sort -V | tail -n1)"
+                  | oem_device pick --family "$OEM_FAMILY" --device "$OEM_DEVICE" 2>/dev/null)" || OEM_BRANCH=""
   fi
-  [[ "$OEM_BRANCH" == $MATCH ]] || { oem_reject oneplus_branch_unavailable; return 1; }
+  local explicit_flag=""
+  [ "$OEM_DEVICE_EXPLICIT" = 1 ] && explicit_flag=--explicit-device
+  OEM_BRANCH_PATTERN="$(oem_device check-branch --family "$OEM_FAMILY" --device "$OEM_DEVICE" \
+                        --branch "$OEM_BRANCH" $explicit_flag 2>/dev/null)" || { oem_reject oneplus_branch_unavailable; return 1; }
   OEM_TMP="$(mktemp -d)"
   git -C "$OEM_TMP" init -q || { oem_reject oneplus_temporary_repository_failed; return 1; }
   oem_retry git -C "$OEM_TMP" fetch -q --depth=1 --filter=blob:none "$OEM_REPO" "refs/heads/$OEM_BRANCH" || {
@@ -67,41 +91,47 @@ resolve_oneplus_source() {
   OEM_VERSION="$(git -C "$OEM_TMP" show FETCH_HEAD:Makefile 2>/dev/null | sed -n 's/^VERSION = //p' | head -n1)"
   OEM_PATCHLEVEL="$(git -C "$OEM_TMP" show FETCH_HEAD:Makefile 2>/dev/null | sed -n 's/^PATCHLEVEL = //p' | head -n1)"
   OEM_SUBLEVEL="$(git -C "$OEM_TMP" show FETCH_HEAD:Makefile 2>/dev/null | sed -n 's/^SUBLEVEL = //p' | head -n1)"
-  [ "$OEM_VERSION" = 6 ] && [ "$OEM_PATCHLEVEL" = 12 ] || { oem_reject oneplus_makefile_family_mismatch; return 1; }
+  [ "$OEM_VERSION.$OEM_PATCHLEVEL" = "$OEM_KERNEL" ] || { oem_reject oneplus_makefile_family_mismatch; return 1; }
   case "$OEM_SUBLEVEL" in ''|*[!0-9]*) oem_reject oneplus_sublevel_missing; return 1 ;; esac
   [ "$OEM_SUBLEVEL" -ge "$STOCK_SUB" ] || { oem_reject oneplus_source_older_than_stock; return 1; }
   for _kleaf in BUILD.bazel build.config.gki.aarch64 arch/arm64/configs/gki_defconfig; do
     git -C "$OEM_TMP" cat-file -e "FETCH_HEAD:$_kleaf" 2>/dev/null || { oem_reject oneplus_kleaf_files_incomplete; return 1; }
   done
   OEM_MSG="$(git -C "$OEM_TMP" log -1 --format=%B FETCH_HEAD)"
-  OEM_OPL="$(printf '%s' "$OEM_MSG" | grep -oE 'android16-6\.12-[0-9]{4}-[0-9]{2}' | head -n1 | sed 's/^android16-6\.12-//')"
+  OEM_FAMILY_RE="${OEM_FAMILY//./\\.}"
+  OEM_OPL="$(printf '%s' "$OEM_MSG" | grep -oE "${OEM_FAMILY_RE}-[0-9]{4}-[0-9]{2}" | head -n1 | sed "s/^${OEM_FAMILY_RE}-//")" || OEM_OPL=""
   if [ -z "$OEM_OPL" ]; then
-    OEM_OPL="$(jq -r --arg s "$OEM_SUBLEVEL" '[.include[] | select(.sublevel == $s) | .date] | first // empty' .github/config/android16-6.12.json)"
+    OEM_OPL="$(jq -r --arg s "$OEM_SUBLEVEL" '[.include[] | select(.sublevel == $s) | .date] | first // empty' ".github/config/${OEM_FAMILY}.json")"
   fi
   if [ -n "$OEM_OPL" ] && [[ "$OEM_OPL" < "$STOCK_OPL" ]]; then
     oem_reject oneplus_patch_level_older_than_stock; return 1
   fi
-  if [ -z "$OEM_OPL" ] || ! jq -e --arg d "$OEM_OPL" 'any(.include[]; .date == $d)' .github/config/android16-6.12.json >/dev/null; then
+  if [ -z "$OEM_OPL" ] || ! jq -e --arg d "$OEM_OPL" 'any(.include[]; .date == $d)' ".github/config/${OEM_FAMILY}.json" >/dev/null; then
     oem_reject oneplus_kleaf_base_missing; return 1
   fi
   rm -rf "$OEM_TMP"; OEM_TMP=""
   EFFECTIVE_OPL="$OEM_OPL"
-  echo "[+] OnePlus source: $OEM_REPO @ $OEM_BRANCH (${OEM_TIP:0:12}), kernel 6.12.${OEM_SUBLEVEL}, base ${OEM_OPL}"
+  echo "[+] OnePlus source for ${OEM_MODEL:-$OEM_DEVICE} ($OEM_DEVICE): $OEM_REPO @ $OEM_BRANCH (${OEM_TIP:0:12}), kernel ${OEM_KERNEL}.${OEM_SUBLEVEL}, base ${OEM_OPL}"
   return 0
 }
 
-if [ "$REQUESTED_KERNEL_SOURCE" = auto ] && [ "${IN_KVER:-}" != "6.12.x-android16" ]; then
+if [ "$REQUESTED_KERNEL_SOURCE" = auto ] && [ "${IN_KVER:-}" != "6.12.x-android16" ] && ! oem_names_device; then
   KERNEL_SOURCE="aosp"
   KERNEL_SOURCE_FALLBACK_REASON="family_not_oneplus15_stock"
 elif [ "$REQUESTED_KERNEL_SOURCE" != aosp ]; then
   if resolve_oneplus_source; then
     KERNEL_SOURCE="oneplus"
   else
-    if [ "$REQUESTED_KERNEL_SOURCE" = auto ]; then
+    if [ "$REQUESTED_KERNEL_SOURCE" = auto ] && [ "${IN_KVER:-}" != "6.12.x-android16" ] && oem_names_device; then
+      # A phone named for a family without a default phone (the SM8650 6.1 phones) runs an
+      # OEM-built kernel: the AOSP GKI bootloops there (13R, 07.12.2026). No AOSP fallback.
+      echo "::error::kernel_source=auto refused for ${IN_ONEPLUS_BRANCH}: ${OEM_FAILURE_REASON:-oneplus_preflight_failed}; the AOSP GKI is not a fallback for this phone." >&2
+      exit 1
+    elif [ "$REQUESTED_KERNEL_SOURCE" = auto ]; then
       KERNEL_SOURCE="aosp"
       KERNEL_SOURCE_FALLBACK_REASON="${OEM_FAILURE_REASON:-oneplus_preflight_failed}"
       EFFECTIVE_OPL="${IN_OS_PATCH_LEVEL:-}"
-      OEM_REPO=""; OEM_BRANCH=""; OEM_TIP=""; OEM_SUBLEVEL=""
+      OEM_REPO=""; OEM_BRANCH=""; OEM_TIP=""; OEM_SUBLEVEL=""; OEM_DEVICE=""; OEM_BRANCH_PATTERN=""
       echo "::warning::kernel_source=auto fallback to AOSP: $KERNEL_SOURCE_FALLBACK_REASON"
       # Waiting for OnePlus (no branch yet, or older than the phone's kernel) is
       # the normal state, not a hold. Anything else means OnePlus published a
@@ -115,6 +145,17 @@ elif [ "$REQUESTED_KERNEL_SOURCE" != aosp ]; then
       exit 1
     fi
   fi
+fi
+# Target phone for the build legs (extra_pins device/soc): .github/device.json (OnePlus 15)
+# unless a OnePlus source build named another phone in .github/oneplus-devices.json.
+TARGET_MODEL="$(jq -r '.model // empty' .github/device.json 2>/dev/null || true)"
+TARGET_SOC="$(jq -r '.soc // empty' .github/device.json 2>/dev/null || true)"
+if [ "$KERNEL_SOURCE" = oneplus ]; then
+  [ -z "${OEM_MODEL:-}" ] || TARGET_MODEL="$OEM_MODEL"
+  [ -z "${OEM_SOC:-}" ] || TARGET_SOC="$OEM_SOC"
+  echo "oneplus_device=${OEM_DEVICE}" >> "$GITHUB_OUTPUT"
+else
+  OEM_DEVICE=""; OEM_DEVICE_EXPLICIT=0; OEM_SUBLEVEL=""
 fi
 echo "effective_os_patch_level=${EFFECTIVE_OPL}" >> "$GITHUB_OUTPUT"
 echo "kernel_source_requested=${REQUESTED_KERNEL_SOURCE}" >> "$GITHUB_OUTPUT"

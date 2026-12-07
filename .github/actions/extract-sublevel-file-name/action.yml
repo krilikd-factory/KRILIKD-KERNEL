@@ -62,6 +62,13 @@ runs:
         if [ -n "${{ inputs.variant }}" ] && [ "${{ inputs.variant }}" != "Normal" ]; then
           FILE_NAME="${FILE_NAME}-${{ inputs.variant }}"
         fi
+        # A OnePlus-source build for a catalog phone (13R, Ace 5, ...) names the phone, so it
+        # cannot be mistaken for the generic GKI of the same version (which does not boot there).
+        # Set by build.yml "Select target device"; OnePlus 15 and AOSP names stay as they were.
+        TAG="$(printf '%s' "${KRILIKD_FILE_TAG:-}" | tr -cd 'A-Za-z0-9')"
+        if [ -n "$TAG" ]; then
+          FILE_NAME="${FILE_NAME}-${TAG}"
+        fi
         # Only non-default page sizes are tagged, so 4k artifact names stay as-is.
         if [ "${{ inputs.page_size }}" = "16k" ]; then
           FILE_NAME="${FILE_NAME}-16k"

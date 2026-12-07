@@ -27,6 +27,36 @@ def load_policy(path: Path) -> dict:
     return data
 
 
+def device_policy(policy: dict, device: dict | None, source: str) -> dict:
+    """The policy for this build's phone.
+
+    .github/device-kmi-policy.json describes OnePlus 15. A OnePlus source build for another
+    phone (target record from .github/oneplus-devices.json) gets the same fail-closed shape
+    for that phone: its own stock family only, no cross-family flash, no runtime claim.
+    """
+    if source != "oneplus" or not isinstance(device, dict) or not device.get("oneplus_device"):
+        return policy
+    if device.get("model") == policy.get("model"):
+        return policy
+    stock_family = str(device.get("stock_kernel_family", ""))
+    if not re.fullmatch(r"android[0-9]+-[0-9]+\.[0-9]+", stock_family):
+        raise ValueError("target device record has no stock family")
+    android, kernel = stock_family.split("-", 1)
+    sub = device.get("stock_sublevel")
+    return {
+        **{k: v for k, v in policy.items() if k != "field_results"},
+        "device": str(device.get("name") or device.get("oneplus_device")),
+        "model": str(device.get("model", "")),
+        "stock_family": stock_family,
+        "stock_kernel": f"{kernel}.{sub}-{android}-{device.get('stock_patch_level')}",
+        "allowed_candidate_families": [stock_family],
+        "experimental_families": [],
+        "allow_cross_family_flash": False,
+        "field_test_order": [f"{kernel}.{sub} first boot from the OnePlus source"],
+        "field_results": {},
+    }
+
+
 def evaluate(policy: dict, family: str, source: str) -> dict:
     if source not in ("aosp", "oneplus"):
         raise ValueError("actual source must be aosp or oneplus")
@@ -69,10 +99,16 @@ def main() -> int:
     ap.add_argument("--family", required=True)
     ap.add_argument("--source", required=True)
     ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--device-file", type=Path, default=None,
+                    help="target-device record of this build (written by the build job)")
     args = ap.parse_args()
-    report = evaluate(load_policy(args.policy), args.family, args.source)
+    device = None
+    if args.device_file and args.device_file.is_file():
+        device = json.loads(args.device_file.read_text(encoding="utf-8"))
+    policy = device_policy(load_policy(args.policy), device, args.source)
+    report = evaluate(policy, args.family, args.source)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"OnePlus 15 KMI scope: {report['classification']}; {report['build_scope']}; runtime evidence unknown")
+    print(f"{report['device']} KMI scope: {report['classification']}; {report['build_scope']}; runtime evidence unknown")
     return 0
 
 

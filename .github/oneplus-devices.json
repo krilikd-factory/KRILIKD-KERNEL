@@ -1,0 +1,78 @@
+{
+  "_doc": "kernel_source=oneplus device catalog. families: which OnePlusOSS kernel repository serves a GKI family and which device a dispatch without a device name targets (none for android14-6.1: there are several SM8650 phones, so the dispatch must name one). devices: per phone the branch patterns of its own source (newest by Android version wins), same_board_branch_match (another phone's branches with the same board, taken only when named explicitly as <device>:<branch>), the model codes the install guard accepts, the stock kernel the source must not be older than, and file_tag, appended to the artifact name so the build is not mistaken for the generic GKI of the same version. oneplus_15 reads everything from .github/device.json, which stays the single record for that phone. Update stock_* after an OTA moves the stock kernel.",
+  "families": {
+    "android16-6.12": {
+      "kernel": "6.12",
+      "repo": "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8850",
+      "default_device": "oneplus_15"
+    },
+    "android14-6.1": {
+      "kernel": "6.1",
+      "repo": "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8650",
+      "default_device": ""
+    }
+  },
+  "devices": {
+    "oneplus_15": {
+      "family": "android16-6.12",
+      "from_device_json": true
+    },
+    "oneplus_13r": {
+      "family": "android14-6.1",
+      "name": "OnePlus 13R",
+      "file_tag": "OnePlus13R",
+      "codename": "giulia",
+      "soc": "sm8650",
+      "model": "CPH2691",
+      "models_also": [
+        "CPH2645",
+        "CPH2647"
+      ],
+      "branch_match": [
+        "oneplus/sm8650_*_oneplus_13r"
+      ],
+      "stock_sublevel": 157,
+      "stock_patch_level": "2025-12",
+      "evidence": "CPH2691 runs 6.1.157-android14-11-o-gaf313efe1149 on Android 17 (ASB diagnostics, 13R user, December 2026). oneplus/sm8650_b_16.0.0_oneplus_13r is 6.1.157 (Makefile, checked 07.12.2026). CPH2645/CPH2647: OnePlus 13R model codes (giulia) in the AutoSystemBoost device table."
+    },
+    "ace_5": {
+      "family": "android14-6.1",
+      "name": "OnePlus Ace 5",
+      "file_tag": "Ace5",
+      "codename": "giulia",
+      "soc": "sm8650",
+      "model": "PKG110",
+      "models_also": [],
+      "branch_match": [
+        "oneplus/sm8650_*_ace_5",
+        "oneplus/sm8650_*_oneplus_ace5"
+      ],
+      "same_board_branch_match": [
+        "oneplus/sm8650_*_oneplus_13r"
+      ],
+      "stock_sublevel": 157,
+      "stock_patch_level": "2025-12",
+      "evidence": "PKG110: OnePlus Ace 5 in the AutoSystemBoost device table; same board as the 13R (codename giulia, both report project 23851). Stock 6.1.157 as stated for Ace 5 / 13R on 07.12.2026; not yet read from an Ace 5 log. Its own newest branch oneplus/sm8650_b_16.0.0_ace_5 is 6.1.141 (Makefile, checked 07.12.2026), older than stock, so it is refused; name the 13R branch explicitly: ace_5:oneplus/sm8650_b_16.0.0_oneplus_13r."
+    },
+    "oneplus_12": {
+      "family": "android14-6.1",
+      "name": "OnePlus 12",
+      "file_tag": "OnePlus12",
+      "codename": "waffle",
+      "soc": "sm8650",
+      "model": "CPH2581",
+      "models_also": [
+        "CPH2573",
+        "CPH2583",
+        "PJD110"
+      ],
+      "branch_match": [
+        "oneplus/sm8650_*_oneplus12",
+        "oneplus/sm8650_*_oneplus_12"
+      ],
+      "stock_sublevel": 157,
+      "stock_patch_level": "2025-12",
+      "evidence": "Model codes from the AutoSystemBoost device table. Stock sublevel assumed 157 (the AOSP 6.1.157 KRILIKD build targets it; not read from a OnePlus 12 log). oneplus/sm8650_b_16.0.0_oneplus12 is 6.1.141 (checked 07.12.2026), so a build is refused until OnePlus publishes a tree that is not older than the stock kernel."
+    }
+  }
+}
