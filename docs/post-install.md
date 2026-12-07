@@ -6,7 +6,8 @@ After flashing a KRILIKD kernel, do these checks in order.
 
 - [ ] Download the `manager-apk-*` from the same [Releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases) page you got the kernel from.
 - [ ] Install / update it over any existing manager.
-- [ ] Open the manager — it should show the kernel version you just flashed (e.g. `6.12.x-android16-…-KRILIKD`) and report "Working".
+- [ ] Open the manager — it should report "Working". The kernel version it shows comes from `uname -r`, which SUSFS can spoof, so it may not show the `-KRILIKD` suffix.
+- [ ] Check that KRILIKD runs: in a root shell (a terminal app with `su`, or `adb shell su -c`) run `cat /sys/kernel/krilikd/caps`. If the file exists, KRILIKD is running and `stack_id=k-…` names the build ([format](krilikd-caps.md)). No file but `uname -r` ends in `-KRILIKD`: an older KRILIKD build (before 04.12.2026). Neither: not KRILIKD, though a spoofed `uname -r` can hide an older KRILIKD build.
 
 ## 2. SUSFS
 

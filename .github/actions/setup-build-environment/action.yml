@@ -128,10 +128,16 @@ runs:
             """N3: refuse a kernel the phone cannot boot, before anything is written.
 
             Always: the Linux family (6.12 / 6.6 / ...) must match the running kernel's.
-            Firmware: the vendor modules' vermagic names the kernel the firmware was built for;
-            a newer sublevel than this build can need KMI symbols this build lacks (the 6.12.92
-            boot-logo hang). A stop on device builds (source=oneplus), a warning on generic GKI.
-            Device builds also check the model. A ZIP whose name contains "force", or a file
+            $kernel_version comes from upstream AnyKernel3 (/proc/version). SUSFS spoof_uname
+            only rewrites the uname() syscall result (kernel/sys.c newuname), not /proc/version,
+            but a module can still fake that file. So the firmware decides when the two disagree:
+            the vendor modules' vermagic names the kernel the firmware was built for. A running
+            version of another family with firmware of this build's family is reported as a
+            possibly faked version and only warned; a matching running version with firmware of
+            another family is warned too (stale modules are possible, so no stop on that alone).
+            Firmware: a newer sublevel than this build can need KMI symbols this build lacks (the
+            6.12.92 boot-logo hang). A stop on device builds (source=oneplus), a warning on generic
+            GKI. Device builds also check the model. A ZIP whose name contains "force", or a file
             /sdcard/krilikd-force, turns every stop into a warning.
             """
             m = re.search(r"(\d+)\.(\d+)(?:\.(\d+)|\.[A-Za-z]+)?$", release)
@@ -140,8 +146,14 @@ runs:
             family, sub = f"{m.group(1)}.{m.group(2)}", m.group(3)
             built = f"{family}.{sub}" if sub else family
             strict = "1" if source == "oneplus" else "0"
-            mods = " ".join(re.sub(r"[^A-Za-z0-9_-]", "", x) for x in models if re.sub(r"[^A-Za-z0-9_-]", "", x))
-            return "\n".join([
+
+            def words(items: list[str]) -> str:
+                clean = (re.sub(r"[^A-Za-z0-9_-]", "", x) for x in items)
+                return " ".join(x for x in clean if x)
+
+            mods = words(models)
+            seen = '"$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null) $(getprop ro.product.odm.model 2>/dev/null)"'
+            lines = [
                 "# KRILIKD install guard (N3): family, firmware kernel, model. Nothing is flashed on a stop.",
                 "krk_force=0",
                 'case "${ZIPFILE##*/}" in *[Ff][Oo][Rr][Cc][Ee]*) krk_force=1 ;; esac',
@@ -152,16 +164,25 @@ runs:
                 '  [ "$krk_force" = 1 ] && { ui_print "         forced: installing anyway"; return 0; }',
                 '  abort "  -> Nothing was flashed. To install anyway, rename the ZIP to contain the word force."',
                 "}",
-                'krk_fam=$(echo "$kernel_version" | cut -d. -f1-2)',
-                f'[ "$krk_fam" = "{family}" ] || krk_stop "This build is Linux {family}, the phone runs $kernel_version." "A kernel of another family does not boot with this firmware."',
                 'krk_vm=""',
                 "for krk_k in /vendor_dlkm/lib/modules/*.ko /vendor/lib/modules/*.ko; do",
                 '  [ -f "$krk_k" ] || continue',
                 """  krk_vm=$(tr -c '[:print:]' '\\n' < "$krk_k" 2>/dev/null | sed -n 's/^vermagic=\\([0-9]*\\.[0-9]*\\.[0-9]*\\).*/\\1/p' | head -n 1)""",
                 '  [ -n "$krk_vm" ] && break',
                 "done",
+                'krk_vmfam="$' + '{krk_vm%.*}"',
+                'krk_fam=$(echo "$kernel_version" | cut -d. -f1-2)',
+                'if [ "$krk_fam" != "' + family + '" ]; then',
+                '  if [ -n "$krk_vm" ] && [ "$krk_vmfam" = "' + family + '" ]; then',
+                f'    ui_print "  [WARN] The phone reports $kernel_version, its firmware is built for $krk_vm." "         The reported version may be faked; the firmware matches this Linux {family} build."',
+                "  else",
+                f'    krk_stop "This build is Linux {family}, the phone runs $kernel_version." "A kernel of another family does not boot with this firmware."',
+                "  fi",
+                'elif [ -n "$krk_vm" ] && [ "$krk_vmfam" != "' + family + '" ]; then',
+                f'  ui_print "  [WARN] The phone reports $kernel_version, its firmware modules are built for $krk_vm." "         If that is the firmware kernel, this Linux {family} build will not boot."',
+                "fi",
                 # No numeric sublevel in the release (an "X" build): the firmware compare is skipped.
-                'if [ -n "$krk_vm" ] && [ "$' + '{krk_vm%.*}" = "' + family + '" ] && [ "$' + '{krk_vm##*.}" -gt ' + str(sub or 999999) + ' ] 2>/dev/null; then',
+                'if [ -n "$krk_vm" ] && [ "$krk_vmfam" = "' + family + '" ] && [ "$' + '{krk_vm##*.}" -gt ' + str(sub or 999999) + ' ] 2>/dev/null; then',
                 '  if [ "$krk_strict" = 1 ]; then',
                 f'    krk_stop "The firmware is built for $krk_vm, this kernel is {built}." "Its vendor modules can need symbols {built} lacks: the phone may hang at the logo."',
                 "  else",
@@ -170,13 +191,14 @@ runs:
                 "fi",
                 f'krk_models="{mods}"',
                 'if [ -n "$krk_models" ]; then',
-                '  krk_seen="$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null) $(getprop ro.product.odm.model 2>/dev/null)"',
+                f"  krk_seen={seen}",
                 "  krk_ok=0",
                 '  for krk_w in $krk_seen; do case " $krk_models " in *" $krk_w "*) krk_ok=1 ;; esac; done',
                 '  case "$krk_seen" in *[A-Za-z0-9]*) ;; *) krk_ok=1 ;; esac',
                 '  [ "$krk_ok" = 1 ] || krk_stop "This build is for $krk_models, the phone is $krk_seen." "Device kernels carry another phone\'s configuration."',
                 "fi",
-            ])
+            ]
+            return "\n".join(lines)
 
 
         def rebrand(root: Path, release: str, feature_set: str, source: str, page_size: str,

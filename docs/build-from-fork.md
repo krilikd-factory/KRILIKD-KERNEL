@@ -29,6 +29,8 @@ You can start by checking the running kernel:
 adb shell uname -r
 ```
 
+On a phone that already runs a SUSFS kernel (KRILIKD included), `uname -r` can be spoofed; `adb shell cat /proc/version` shows the real version, since SUSFS uname spoofing does not change it. Whether the phone runs KRILIKD: `cat /sys/kernel/krilikd/caps` in a root shell (the file exists only on KRILIKD builds from 04.12.2026; older ones are recognised by `-KRILIKD` in `uname -r`).
+
 If the output does not identify the Android common-kernel generation, check the device's stock firmware information or OEM kernel sources before building.
 
 The workflow currently exposes these families:

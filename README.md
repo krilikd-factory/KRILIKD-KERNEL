@@ -49,13 +49,25 @@ The group workflow currently targets four **4 KB** builds, using KernelSU-Next b
 | **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` |
 | **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12.38` | `2025-09` |
 
-The **Ace 5** uses the OnePlus 12 build. Check it against your firmware and hardware revision: sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches `uname -r` on your phone. The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
+The **Ace 5** uses the OnePlus 12 build. Check it against your firmware and hardware revision: sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches the kernel on your phone (see below). The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
 
 Find the running kernel in device settings or with:
 
 ```sh
 adb shell uname -r
 ```
+
+On a phone that already runs KRILIKD or another SUSFS kernel, `uname -r` and the version in Settings can be spoofed (SUSFS uname spoofing) and need not match the real kernel; the text can even change between boots. `cat /proc/version` still shows the real version, because SUSFS uname spoofing does not change it.
+
+To check whether KRILIKD is running, use a root shell (a terminal app with `su`, or `adb shell su -c`):
+
+```sh
+cat /sys/kernel/krilikd/caps
+```
+
+- The file exists → KRILIKD is running. `stack_id=k-…` identifies the build, `tokens=` lists the components built in (format: [krilikd-caps.md](docs/krilikd-caps.md)).
+- No such file, but `uname -r` ends in `-KRILIKD` → an older KRILIKD build (before 04.12.2026, without this file).
+- Neither → not KRILIKD. A spoofed `uname -r` can still hide an older KRILIKD build.
 
 Check the family, patch level, page size, root implementation and feature set **for the chosen file and its BuildInfo**. Build-verified does not mean boot-verified; test on your device.
 
@@ -110,7 +122,7 @@ Sources, component revisions and selected features are recorded per run. New ups
 1. Download the ZIP for your device and stock GKI branch from the [latest release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest) (older ones: [all releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)). Release files need no sign-in and come with `SHA256SUMS.txt` and a GitHub build attestation. Other paths: the [kernel topic of the KRILIKD FACTORY group](https://t.me/KRILIKD/3042), where the same files are posted, and the artifacts of a matching [build run](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml); GitHub requires sign-in to download artifacts, and artifacts expire.
 2. Check the build details and prepare backups and a recovery method suitable for your firmware and partition layout. Recovery depends on the device and installation method; no single set of partitions is assumed to work for every device.
 3. Install the **AnyKernel3 ZIP** using a method appropriate for your phone. If the build requires a separate metamodule or manager, use its matching files and follow their instructions.
-4. After rebooting, check the kernel version, root, connectivity, audio, camera and other functions you need. If a problem occurs, save a diagnostic report and, if available, `console-ramoops`, send them privately to [@KRILIKD_AI](https://t.me/KRILIKD_AI) or to the [Bugs topic](https://t.me/KRILIKD/3), then open a [bug report](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) with the log number the bot returns. Do not attach logs to a public issue; see [Support](#-support).
+4. After rebooting, check that KRILIKD runs (`cat /sys/kernel/krilikd/caps` in a root shell, see [Compatibility](#-compatibility); the version in Settings can be spoofed), root, connectivity, audio, camera and other functions you need. If a problem occurs, save a diagnostic report and, if available, `console-ramoops`, send them privately to [@KRILIKD_AI](https://t.me/KRILIKD_AI) or to the [Bugs topic](https://t.me/KRILIKD/3), then open a [bug report](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) with the log number the bot returns. Do not attach logs to a public issue; see [Support](#-support).
 
 [Installation guide](docs/installation.md) · [Kernel Flasher](docs/kernelflasher.md) · [After installation](docs/post-install.md)
 

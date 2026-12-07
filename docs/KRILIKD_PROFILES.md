@@ -19,7 +19,8 @@ Kernel Version: 6.12.x-android16
 OS patch level: 2026-03            (stock 6.12.69)
 Root Flavor: KernelSU-Next
 Commit mode: latest (daily Update Check) or known-good (reproduce a booted build)
-Brand: KRILIKD                     (uname -r: 6.12.69-android16-<KMI>-KRILIKD)
+Brand: KRILIKD                     (uname -r: 6.12.69-android16-<KMI>-KRILIKD; SUSFS can spoof uname,
+                                   so detect KRILIKD by /sys/kernel/krilikd/caps, see krilikd-caps.md)
 Page size: 4k
 LTO: none                          (any LTO drops CONFIG_RUST on 6.12 with BTF; Android does not boot)
 Performance: bore_adios            (Perf + BORE + ADIOS, as Update Check sends it)

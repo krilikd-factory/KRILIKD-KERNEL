@@ -103,11 +103,32 @@ class InstallGuardTest(unittest.TestCase):
 
     def test_force_turns_every_stop_into_install(self):
         for kwargs in ({"zipname": "KRILIKD-force.zip"}, {"zipname": "KRILIKD_FORCE.zip"}, {"force_file": True}):
-            run = self.run_guard(kernel="6.6.89", vermagic="6.12.92-x", model="PJZ110", **kwargs)
+            run = self.run_guard(kernel="6.6.89", vermagic="6.6.92-x", model="PJZ110", **kwargs)
             self.assertEqual(run.returncode, 0, (kwargs, run.stdout))
-            self.assertEqual(run.stdout.count("[STOP]"), 3)  # family, firmware, model
+            self.assertEqual(run.stdout.count("[STOP]"), 2)  # family, model
             self.assertIn("forced: installing anyway", run.stdout)
             self.assertIn("FLASHED", run.stdout)
+            run = self.run_guard(vermagic="6.12.92-x", model="PJZ110", **kwargs)
+            self.assertEqual(run.returncode, 0, (kwargs, run.stdout))
+            self.assertEqual(run.stdout.count("[STOP]"), 2)  # firmware, model
+            self.assertIn("FLASHED", run.stdout)
+
+    def test_faked_running_version_is_judged_by_the_firmware(self):
+        # /proc/version claims another family, the vendor modules are this build's family:
+        # the firmware decides, so a faked version string cannot block the install.
+        run = self.run_guard(kernel="6.6.89-android15-8", vermagic="6.12.69-android16-5")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertNotIn("[STOP]", run.stdout)
+        self.assertIn("[WARN] The phone reports 6.6.89-android15-8, its firmware is built for 6.12.69.", run.stdout)
+        self.assertIn("may be faked", run.stdout)
+        self.assertIn("FLASHED", run.stdout)
+        # /proc/version claims this family, the vendor modules are another family: said aloud.
+        run = self.run_guard(vermagic="6.6.92-android15-8")
+        self.assertIn("[WARN] The phone reports 6.12.69-android16-5-g1, its firmware modules are built for 6.6.92.",
+                      run.stdout)
+        self.assertIn("will not boot", run.stdout)
+        # No vendor modules readable: the running version alone still stops another family.
+        self.assertStopped(self.run_guard(kernel="6.6.89-android15-8"), "This build is Linux 6.12")
 
     def test_release_without_version_is_refused_at_build_time(self):
         with self.assertRaisesRegex(ValueError, "no x.y kernel version"):

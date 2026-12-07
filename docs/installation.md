@@ -42,8 +42,15 @@ The AnyKernel3 ZIP checks the phone before anything is written:
 | Check | Device build (OnePlus) | Generic GKI build |
 |-------|------------------------|-------------------|
 | Kernel family (6.12, 6.6, ...) differs from the running kernel | stop | stop |
+| Running version (`/proc/version`) disagrees with the firmware's vendor modules (`vermagic`) | warning | warning |
 | Firmware vendor modules are built for a newer sublevel than this kernel (their `vermagic`) | stop | warning |
 | Phone model is not the one the build is for | stop | — |
+
+The running version comes from `/proc/version`. SUSFS uname spoofing changes only what `uname`
+returns, not `/proc/version`, so it cannot make the guard block or allow a ZIP. If `/proc/version`
+itself is faked (by a module), the firmware decides: when it names another family than the vendor
+modules, the guard trusts the vendor modules and prints a `[WARN]` that the reported version may be
+faked instead of stopping. Without readable vendor modules the family check uses `/proc/version` alone.
 
 On a stop the installer prints `[STOP]` with the reason and ends with "Nothing was flashed".
 If you know better (for example a model the list does not have yet), rename the ZIP so its
