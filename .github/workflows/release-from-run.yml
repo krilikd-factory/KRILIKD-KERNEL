@@ -31,7 +31,7 @@ jobs:
     # dispatch, which is the case this exists to avoid.
     steps:
       - name: Free Disk Space
-        uses: endersonmenezes/free-disk-space@v3
+        uses: endersonmenezes/free-disk-space@v4
         with:
           remove_android: true
           remove_dotnet: true
@@ -55,7 +55,7 @@ jobs:
           release_type: ${{ inputs.release_type }}
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             release-assets/**/*.zip
