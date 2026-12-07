@@ -84,7 +84,7 @@ runs:
           --feature-set "${{ inputs.feature_set }}" \
           --source "${KERNEL_SOURCE:-aosp}" \
           --page-size "${{ inputs.page_size }}" \
-          --device-json "${{ github.workspace }}/.github/device.json" <<'PY'
+          --device-json "${KRILIKD_DEVICE_JSON:-${{ github.workspace }}/.github/device.json}" <<'PY'
         # KRILIKD_REBRAND_BEGIN
         #!/usr/bin/env python3
         """Replace upstream AnyKernel3 promotional output with KRILIKD build information.
