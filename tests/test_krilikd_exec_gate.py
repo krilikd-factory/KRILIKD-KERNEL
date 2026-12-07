@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import importlib.util
 import io
 import json
@@ -455,6 +456,197 @@ class CountingRuleHostTest(unittest.TestCase):
         self.expect("init_six_timeouts", "safemode")
         self.expect("init_three_timeouts_once_each", "armed")
         self.expect("three_init_three_timeouts", "safemode")
+
+
+PROTOCOL_HARNESS = r"""
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+
+#define __user
+#define loff_t long long
+#define ERESTARTSYS 512
+@DEFINES@
+struct file;
+static int kxg_lock, kxg_mutex, kxg_read_wq;
+#define spin_lock(l) ((void)(l))
+#define spin_unlock(l) ((void)(l))
+#define wake_up_interruptible(q) ((void)(q))
+#define mutex_lock_interruptible(m) ((void)(m), 0)
+#define mutex_unlock(m) ((void)(m))
+#define copy_from_user(d, s, n) (memcpy((d), (s), (n)), 0)
+
+static bool kxg_armed, kxg_safemode, kxg_status_pending;
+static unsigned int kxg_nwatch, released;
+static char kxg_watch[KXG_MAX_WATCH][KXG_PATH_MAX];
+
+/* The watch list and the held tasks are not what is tested here: count the calls. */
+static int kxg_cmd_watch(const char *path) { (void)path; kxg_nwatch++; return 0; }
+static int kxg_cmd_release(const char *arg) { (void)arg; released++; return 0; }
+
+/* kstrtouint(): decimal, optional '+', one trailing newline, nothing else. */
+static int kstrtouint(const char *s, unsigned int base, unsigned int *res)
+{
+	char *end;
+	unsigned long v;
+
+	if (*s == '+')
+		s++;
+	if (*s < '0' || *s > '9')
+		return -EINVAL;
+	errno = 0;
+	v = strtoul(s, &end, base);
+	if (*end == '\n')
+		end++;
+	if (*end || errno || v > 0xffffffffUL)
+		return -EINVAL;
+	*res = (unsigned int)v;
+	return 0;
+}
+
+@FUNCTIONS@
+
+static void w(const char *cmd)
+{
+	ssize_t r = kxg_write(NULL, cmd, strlen(cmd), NULL);
+	char shown[64];
+	size_t i, n = 0;
+
+	for (i = 0; cmd[i] && n + 2 < sizeof(shown); i++) {
+		if (cmd[i] == '\n') {
+			shown[n++] = '\\';
+			shown[n++] = 'n';
+		} else {
+			shown[n++] = cmd[i];
+		}
+	}
+	shown[n] = '\0';
+	printf("%s|%zd|armed=%d watched=%u released=%u\n", shown, r, kxg_armed, kxg_nwatch, released);
+}
+
+int main(void)
+{
+	/* KriZygisk before the handshake: no "version", straight to watch/arm. */
+	w("watch /system/bin/app_process64");
+	w("arm");
+	w("release 1234");
+	w("disarm");
+	w("status");
+	kxg_armed = false;
+	kxg_nwatch = released = 0;
+	/* KriZygisk with the handshake: "version 1" first. */
+	w("version 1");
+	w("version 1\n");
+	w("version 2");
+	w("version 0");
+	w("version x");
+	w("version");
+	w("watch /system/bin/app_process64");
+	w("arm");
+	return 0;
+}
+"""
+
+
+class ProtocolHostTest(unittest.TestCase):
+    """The gate's own write path, compiled on the host, against both KriZygisk clients.
+
+    New gate (this source) and old gate (53e076f4, the first shipped protocol 1, kept verbatim
+    in tests/fixtures) each get the command sequence of an old client (no "version") and of a
+    new one ("version 1" first). The new client's rule (KriZygisk loader/src/ptracer/
+    gate_proto.hpp) is: use the gate when "version 1" is accepted or answered with EINVAL,
+    trace init otherwise.
+    """
+
+    DEFINES = ("KXG_MAX_WATCH", "KXG_PATH_MAX", "KXG_CMD_MAX")
+    FIXTURE = ROOT / "tests/fixtures/krilikd_exec_gate_53e076f4_commands.c"
+
+    @staticmethod
+    def extract(text, kind, name):
+        match = re.search(r"\nstatic %s %s\([^)]*\)\n\{\n.*?\n\}\n" % (kind, name), "\n" + text, flags=re.S)
+        assert match, name
+        return match.group(0)
+
+    @classmethod
+    def build(cls, functions, defines):
+        program = PROTOCOL_HARNESS.replace("@DEFINES@", defines).replace("@FUNCTIONS@", "".join(functions))
+        source = Path(cls.tmp.name) / ("gate%d.c" % len(cls.runs))
+        binary = source.with_suffix("")
+        source.write_text(program, encoding="utf-8")
+        build = subprocess.run([cls.compiler, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
+                                "-Wno-unused-parameter", "-O1", "-o", str(binary), str(source)],
+                               text=True, capture_output=True)
+        assert build.returncode == 0, build.stderr
+        run = subprocess.run([str(binary)], text=True, capture_output=True, check=True)
+        rows = {}
+        for line in run.stdout.splitlines():
+            cmd, result, state = line.split("|")
+            rows.setdefault(cmd, []).append((int(result), state))
+        cls.runs.append(rows)
+        return rows
+
+    @classmethod
+    def setUpClass(cls):
+        cls.compiler = next((c for c in (os.environ.get("CC"), "cc", "gcc", "clang") if c and shutil.which(c)), None)
+        if cls.compiler is None:
+            raise unittest.SkipTest("no C compiler on this host")
+        text = SOURCE.read_text(encoding="utf-8")
+        defines = []
+        for name in cls.DEFINES + ("KXG_PROTO",):
+            match = re.search(r"^#define %s\t+(\d+)" % name, text, flags=re.M)
+            assert match, name
+            defines.append(f"#define {name} {match.group(1)}")
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.runs = []
+        cls.new = cls.build([cls.extract(text, "int", "kxg_cmd_version"), cls.extract(text, "int", "kxg_command"),
+                             cls.extract(text, "ssize_t", "kxg_write")], "\n".join(defines))
+        old = cls.FIXTURE.read_text(encoding="utf-8")
+        cls.old = cls.build([cls.extract(old, "int", "kxg_command"), cls.extract(old, "ssize_t", "kxg_write")],
+                            "\n".join(defines[:-1]))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    @staticmethod
+    def client_uses_gate(result):
+        """KriZygisk gate_proto::accepts() for write(fd, "version 1", 9)."""
+        return result == 9 or result == -errno.EINVAL
+
+    def test_old_client_works_unchanged_on_both_gates(self):
+        for rows in (self.new, self.old):
+            self.assertEqual(rows["watch /system/bin/app_process64"][0], (31, "armed=0 watched=1 released=0"))
+            self.assertEqual(rows["arm"][0], (3, "armed=1 watched=1 released=0"))
+            self.assertEqual(rows["release 1234"][0][0], 12)
+            self.assertEqual(rows["disarm"][0], (6, "armed=0 watched=1 released=1"))
+            self.assertEqual(rows["status"][0][0], 6)
+
+    def test_new_gate_answers_version(self):
+        rows = self.new
+        self.assertEqual(rows["version 1"][0], (9, "armed=0 watched=0 released=0"))
+        self.assertEqual(rows["version 1\\n"][0][0], 10)
+        for other in ("version 2", "version 0"):
+            self.assertEqual(rows[other][0][0], -errno.EPROTONOSUPPORT, other)
+        for bad in ("version x", "version"):
+            self.assertEqual(rows[bad][0][0], -errno.EINVAL, bad)
+        # "version" never changes state; the client then watches and arms as before.
+        self.assertEqual(rows["watch /system/bin/app_process64"][1], (31, "armed=0 watched=1 released=0"))
+        self.assertEqual(rows["arm"][1], (3, "armed=1 watched=1 released=0"))
+        self.assertTrue(self.client_uses_gate(rows["version 1"][0][0]))
+
+    def test_new_client_on_old_gate_keeps_protocol_1(self):
+        rows = self.old
+        self.assertEqual(rows["version 1"][0], (-errno.EINVAL, "armed=0 watched=0 released=0"))
+        self.assertTrue(self.client_uses_gate(rows["version 1"][0][0]))
+        self.assertEqual(rows["arm"][1], (3, "armed=1 watched=1 released=0"))
+
+    def test_new_client_leaves_a_gate_with_another_protocol(self):
+        self.assertFalse(self.client_uses_gate(self.new["version 2"][0][0]))
+        self.assertFalse(self.client_uses_gate(-errno.EIO))
 
 
 class WiringTest(unittest.TestCase):

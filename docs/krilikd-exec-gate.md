@@ -113,6 +113,17 @@ A gate built before `version` existed answers it with `EINVAL`; it speaks
 protocol 1 (everything above except `version`). A monitor that gets
 `EPROTONOSUPPORT` should not use the gate and fall back to its old way.
 
+The KriZygisk monitor writes `version 1` first and uses the gate only when
+that write succeeds or fails with `EINVAL`; on any other answer it closes the
+device, traces init as on a kernel without the gate and writes
+`monitor_gate_fallback=protocol` into its status (`open` when the device exists
+but cannot be opened, `refused` when `watch`/`arm` fail). A monitor from before
+the handshake never sends `version`; nothing else changed, so it keeps working.
+Both directions run on the host in `tests/test_krilikd_exec_gate.py`
+(`ProtocolHostTest`): this gate's `kxg_write`/`kxg_command`/`kxg_cmd_version`
+and the first shipped protocol-1 code (53e076f4, kept verbatim in
+`tests/fixtures/`), each driven with the old and the new client's commands.
+
 Anything else, an embedded NUL or a write of 256 bytes or more returns
 `EINVAL`.
 
