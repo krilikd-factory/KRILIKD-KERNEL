@@ -1,5 +1,14 @@
 {
   "version": "android14-6.1",
+  "gki_boot_blocked": {
+    "models": [
+      "PKG110",
+      "CPH2645",
+      "CPH2691"
+    ],
+    "reason": "OnePlus Ace 5 / 13R: bootloop at the ColorOS logo, report 07.12.2026",
+    "note": "Generic GKI (AOSP common) 6.1 builds stop the AnyKernel3 install on these models; a ZIP named with force still installs. PKG110 = Ace 5 (China), CPH2645 and CPH2691 = OnePlus 13R. Remove a code once a build is confirmed to boot on it."
+  },
   "include": [
     {
       "sublevel": "25",

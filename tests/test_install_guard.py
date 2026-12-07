@@ -40,8 +40,8 @@ getprop() { case "$1" in ro.product.model) echo "$T_MODEL" ;; esac; }
 class InstallGuardTest(unittest.TestCase):
     def run_guard(self, *, release="android16-6.12.69", source="oneplus", models=("CPH2745",),
                   kernel="6.12.69-android16-5-g1", vermagic=None, model="CPH2745",
-                  zipname="KRILIKD.zip", force_file=False):
-        guard = rebrand.install_guard(release, source, list(models))
+                  zipname="KRILIKD.zip", force_file=False, blocked=(), reason=""):
+        guard = rebrand.install_guard(release, source, list(models), list(blocked), reason)
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             dlkm = base / "vendor_dlkm/lib/modules"
@@ -129,6 +129,58 @@ class InstallGuardTest(unittest.TestCase):
         self.assertIn("will not boot", run.stdout)
         # No vendor modules readable: the running version alone still stops another family.
         self.assertStopped(self.run_guard(kernel="6.6.89-android15-8"), "This build is Linux 6.12")
+
+    BAD = ("PKG110", "CPH2645", "CPH2691")
+    WHY = "OnePlus Ace 5 / 13R: bootloop at the ColorOS logo, report 07.12.2026"
+
+    def gki61(self, **kwargs):
+        args = {"release": "android14-6.1.157", "source": "aosp", "models": (), "kernel": "6.1.157-android14-11",
+                "vermagic": "6.1.157-android14-11", "blocked": self.BAD, "reason": self.WHY}
+        args.update(kwargs)
+        return self.run_guard(**args)
+
+    def test_gki_build_stops_on_a_model_known_not_to_boot(self):
+        for model in self.BAD:
+            run = self.gki61(model=model)
+            self.assertStopped(run, f"This GKI build is known not to boot on {model} ({self.WHY}).")
+            self.assertIn("KernelSU-Next LKM", run.stdout)
+
+    def test_force_overrides_the_known_not_to_boot_stop(self):
+        for kwargs in ({"zipname": "KRILIKD-force.zip"}, {"force_file": True}):
+            run = self.gki61(model="PKG110", **kwargs)
+            self.assertEqual(run.returncode, 0, run.stdout)
+            self.assertEqual(run.stdout.count("[STOP]"), 1)
+            self.assertIn("forced: installing anyway", run.stdout)
+            self.assertIn("FLASHED", run.stdout)
+
+    def test_unlisted_model_passes_the_known_not_to_boot_list(self):
+        for model in ("CPH2581", "", "PKG1100"):
+            run = self.gki61(model=model)
+            self.assertEqual(run.returncode, 0, (model, run.stdout))
+            self.assertEqual(run.stdout.strip(), "FLASHED")
+
+    def test_known_not_to_boot_list_is_for_gki_builds_only(self):
+        guard = rebrand.install_guard("android16-6.12.69", "oneplus", ["CPH2745"], ["CPH2745"], "x")
+        self.assertNotIn("krk_bad", guard)
+        self.assertNotIn("krk_bad", rebrand.install_guard("android14-6.1.157", "aosp", [], [], "x"))
+        guard = rebrand.install_guard("android14-6.1.157", "aosp", [], ['PKG"110', "$(reboot)"], 'a"$b`c')
+        self.assertIn('krk_bad="PKG110 reboot"', guard)
+        self.assertIn("(abc)", guard)
+
+    def test_the_61_target_config_lists_ace5_and_13r(self):
+        import json
+        cfg = ROOT / ".github/config/android14-6.1.json"
+        models, reason = rebrand.load_blocked(str(cfg), "aosp")
+        self.assertEqual(sorted(models), sorted(self.BAD))
+        self.assertIn("13R", reason)
+        self.assertEqual(rebrand.load_blocked(str(cfg), "oneplus"), ([], ""))
+        self.assertEqual(rebrand.load_blocked(str(ROOT / ".github/config/android16-6.12.json"), "aosp"), ([], ""))
+        self.assertEqual(rebrand.load_blocked("", "aosp"), ([], ""))
+        self.assertIn("include", json.loads(cfg.read_text(encoding="utf-8")))
+
+    def test_action_passes_the_target_config(self):
+        text = (ROOT / ACTION).read_text(encoding="utf-8")
+        self.assertIn('--config-json "${{ github.workspace }}/.github/config/${{ inputs.version }}.json"', text)
 
     def test_release_without_version_is_refused_at_build_time(self):
         with self.assertRaisesRegex(ValueError, "no x.y kernel version"):

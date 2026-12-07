@@ -45,12 +45,17 @@ The AnyKernel3 ZIP checks the phone before anything is written:
 | Running version (`/proc/version`) disagrees with the firmware's vendor modules (`vermagic`) | warning | warning |
 | Firmware vendor modules are built for a newer sublevel than this kernel (their `vermagic`) | stop | warning |
 | Phone model is not the one the build is for | stop | — |
+| Phone model is on the target's "known not to boot" list (`gki_boot_blocked` in `.github/config/<target>.json`) | — | stop |
 
 The running version comes from `/proc/version`. SUSFS uname spoofing changes only what `uname`
 returns, not `/proc/version`, so it cannot make the guard block or allow a ZIP. If `/proc/version`
 itself is faked (by a module), the firmware decides: when it names another family than the vendor
 modules, the guard trusts the vendor modules and prints a `[WARN]` that the reported version may be
 faked instead of stopping. Without readable vendor modules the family check uses `/proc/version` alone.
+
+The 6.1 GKI build (AOSP common) lists OnePlus Ace 5 / 13R (`PKG110`, `CPH2645`, `CPH2691`): it
+bootloops at the ColorOS logo on those phones (report 07.12.2026). For root there, use KernelSU-Next
+in LKM mode on the stock kernel.
 
 On a stop the installer prints `[STOP]` with the reason and ends with "Nothing was flashed".
 If you know better (for example a model the list does not have yet), rename the ZIP so its

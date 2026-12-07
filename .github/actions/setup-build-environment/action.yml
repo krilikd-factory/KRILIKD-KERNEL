@@ -84,7 +84,8 @@ runs:
           --feature-set "${{ inputs.feature_set }}" \
           --source "${KERNEL_SOURCE:-aosp}" \
           --page-size "${{ inputs.page_size }}" \
-          --device-json "${{ github.workspace }}/.github/device.json" <<'PY'
+          --device-json "${{ github.workspace }}/.github/device.json" \
+          --config-json "${{ github.workspace }}/.github/config/${{ inputs.version }}.json" <<'PY'
         # KRILIKD_REBRAND_BEGIN
         #!/usr/bin/env python3
         """Replace upstream AnyKernel3 promotional output with KRILIKD build information.
@@ -124,7 +125,8 @@ runs:
         GKI_ABORT = '$ksu_supported || abort "  -> Non-GKI device, abort."'
 
 
-        def install_guard(release: str, source: str, models: list[str]) -> str:
+        def install_guard(release: str, source: str, models: list[str],
+                          blocked: list[str] | None = None, blocked_reason: str = "") -> str:
             """N3: refuse a kernel the phone cannot boot, before anything is written.
 
             Always: the Linux family (6.12 / 6.6 / ...) must match the running kernel's.
@@ -137,8 +139,9 @@ runs:
             another family is warned too (stale modules are possible, so no stop on that alone).
             Firmware: a newer sublevel than this build can need KMI symbols this build lacks (the
             6.12.92 boot-logo hang). A stop on device builds (source=oneplus), a warning on generic
-            GKI. Device builds also check the model. A ZIP whose name contains "force", or a file
-            /sdcard/krilikd-force, turns every stop into a warning.
+            GKI. Device builds also check the model. Generic GKI builds stop on a model the target
+            config lists as known not to boot (gki_boot_blocked). A ZIP whose name contains "force",
+            or a file /sdcard/krilikd-force, turns every stop into a warning.
             """
             m = re.search(r"(\d+)\.(\d+)(?:\.(\d+)|\.[A-Za-z]+)?$", release)
             if not m:
@@ -152,6 +155,8 @@ runs:
                 return " ".join(x for x in clean if x)
 
             mods = words(models)
+            bad = words(blocked or []) if source != "oneplus" else ""
+            why = re.sub(r"[^A-Za-z0-9 ./,:()-]", "", blocked_reason).strip() or "reported not to boot"
             seen = '"$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null) $(getprop ro.product.odm.model 2>/dev/null)"'
             lines = [
                 "# KRILIKD install guard (N3): family, firmware kernel, model. Nothing is flashed on a stop.",
@@ -198,11 +203,23 @@ runs:
                 '  [ "$krk_ok" = 1 ] || krk_stop "This build is for $krk_models, the phone is $krk_seen." "Device kernels carry another phone\'s configuration."',
                 "fi",
             ]
+            if bad:
+                lines += [
+                    f'krk_bad="{bad}"',
+                    f"krk_seen={seen}",
+                    "for krk_w in $krk_seen; do",
+                    '  case " $krk_bad " in *" $krk_w "*)',
+                    f'    krk_stop "This GKI build is known not to boot on $krk_w ({why})." "For root use KernelSU-Next LKM on the stock kernel, or a device build."',
+                    "    break ;;",
+                    "  esac",
+                    "done",
+                ]
             return "\n".join(lines)
 
 
         def rebrand(root: Path, release: str, feature_set: str, source: str, page_size: str,
-                    models: list[str] | None = None) -> None:
+                    models: list[str] | None = None, blocked: list[str] | None = None,
+                    blocked_reason: str = "") -> None:
             script_path = root / "anykernel.sh"
             banner_path = root / "banner"
             text = script_path.read_text(encoding="utf-8")
@@ -224,7 +241,7 @@ runs:
 
             if text.count(GKI_ABORT) != 1:
                 raise ValueError("AnyKernel3 must contain exactly one GKI abort line")
-            text = text.replace(GKI_ABORT, GKI_ABORT + "\n\n" + install_guard(release, source, models or []), 1)
+            text = text.replace(GKI_ABORT, GKI_ABORT + "\n\n" + install_guard(release, source, models or [], blocked, blocked_reason), 1)
 
             start = text.index(PROMO_BEGIN)
             end = text.index(PROMO_END, start) + len(PROMO_END)
@@ -264,6 +281,24 @@ runs:
             )
 
 
+        def load_blocked(config_json: str, source: str) -> tuple[list[str], str]:
+            """Models a generic GKI build of this target is known not to boot on.
+
+            Read from the target config (.github/config/<version>.json, key gki_boot_blocked:
+            {"models": [...], "reason": "..."}); device builds have their own model allowlist.
+            """
+            if source == "oneplus" or not config_json or not Path(config_json).is_file():
+                return [], ""
+            import json
+            entry = json.loads(Path(config_json).read_text(encoding="utf-8")).get("gki_boot_blocked") or {}
+            if not isinstance(entry, dict):
+                raise ValueError("gki_boot_blocked must be an object with models and reason")
+            models = entry.get("models") or []
+            if not isinstance(models, list) or not all(isinstance(x, str) for x in models):
+                raise ValueError("gki_boot_blocked.models must be a list of model codes")
+            return models, str(entry.get("reason", ""))
+
+
         def main() -> int:
             ap = argparse.ArgumentParser()
             ap.add_argument("--root", required=True)
@@ -272,6 +307,7 @@ runs:
             ap.add_argument("--source", default="aosp")
             ap.add_argument("--page-size", default="4k")
             ap.add_argument("--device-json", default="")
+            ap.add_argument("--config-json", default="")
             args = ap.parse_args()
             models: list[str] = []
             if args.source == "oneplus" and args.device_json and Path(args.device_json).is_file():
@@ -279,7 +315,9 @@ runs:
                 dev = json.loads(Path(args.device_json).read_text(encoding="utf-8"))
                 models = [str(dev.get("model", ""))] + [str(x) for x in dev.get("models_also", [])]
                 models = [x for x in models if x]
-            rebrand(Path(args.root), args.release, args.feature_set, args.source, args.page_size, models)
+            blocked, blocked_reason = load_blocked(args.config_json, args.source)
+            rebrand(Path(args.root), args.release, args.feature_set, args.source, args.page_size, models,
+                    blocked, blocked_reason)
             print(f"AnyKernel3 presentation: KRILIKD, {args.release}, {args.page_size}")
             return 0
 
