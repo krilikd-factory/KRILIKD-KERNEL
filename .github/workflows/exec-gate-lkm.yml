@@ -1,0 +1,149 @@
+name: Exec gate LKM (stock GKI)
+
+# Builds the KRILIKD exec gate as a loadable module, krilikd_exec_gate.ko, for the stock GKI
+# KMI generations (docs/EXEC_GATE_LKM.md). Manual only. Nothing is released or published: the
+# result is one workflow artifact, krilikd-exec-gate-lkm, that a user downloads on purpose and
+# copies to /data/adb/krizygisk/exec_gate on the phone. It is never part of a KriZygisk ZIP.
+# Every build is "built and checked", never "works on a phone": that stays not_tested_on_device.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: krilikd_exec_gate.ko for ${{ matrix.kmi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ylarod/ddk-min (the DDK KernelSU and YukiZygisk build their modules with), release
+          # 20261202, pinned by digest: GKI kdir of the KMI (modules_prepare, Module.symvers,
+          # vmlinux) and its Android clang.
+          - kmi: android13-5.15
+            image: ghcr.io/ylarod/ddk-min@sha256:9e68cd9fcab748584755d31ba88ef134efc938dbde17f258c2652315f6cd81cd
+            warn: ""
+          - kmi: android14-6.1
+            image: ghcr.io/ylarod/ddk-min@sha256:1dd6ac340b627a90a4031d6d0df6b129d8cc949b139fb56032c898f023d3d5d3
+            warn: "W=1"
+          - kmi: android15-6.6
+            image: ghcr.io/ylarod/ddk-min@sha256:51159bc935c75a282fc65bc87e02f16bd098d1cdf55dc558c4fdd0fcf7a132e2
+            warn: "W=1"
+          - kmi: android16-6.12
+            image: ghcr.io/ylarod/ddk-min@sha256:fd3ec5cc71d7f2716212e9df8d5674a9afe68fb769282fcac87b83f207f949ee
+            warn: "W=1"
+    container:
+      image: ${{ matrix.image }}
+    env:
+      KMI: ${{ matrix.kmi }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the upstream modpost (a CRC for every import)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$KDIR/Makefile" && test -f "$KDIR/Module.symvers" && test -f "$KDIR/.config"
+          grep -qx 'CONFIG_MODVERSIONS=y' "$KDIR/.config"
+          src=$(readlink -f "$KDIR/source")
+          mp="$src/scripts/mod.krilikd"
+          rm -rf "$mp" && cp -r "$src/scripts/mod" "$mp"
+          python3 -I .github/scripts/exec_gate_lkm.py restore-modpost \
+            --src "$src/scripts/mod/modpost.c" --out "$mp/modpost.c"
+          extra=""
+          [ -f "$mp/symsearch.c" ] && extra="$mp/symsearch.c"
+          mkdir -p out
+          gcc -O2 -I "$KDIR/scripts/mod" -I "$src/scripts/include" -o out/modpost \
+            "$mp/modpost.c" "$mp/file2alias.c" "$mp/sumversion.c" $extra
+
+      - name: Build krilikd_exec_gate.ko
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C .github/kernel-src/krilikd_exec_gate_lkm KDIR="$KDIR" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            MODPOST="$GITHUB_WORKSPACE/out/modpost" ${{ matrix.warn }} modules
+          ko="out/krilikd_exec_gate-$KMI.ko"
+          cp .github/kernel-src/krilikd_exec_gate_lkm/krilikd_exec_gate.ko "$ko"
+          llvm-strip --strip-debug "$ko"
+          {
+            echo "kmi=$KMI"
+            echo "image=${{ matrix.image }}"
+            echo "kdir_release=$(cat "$KDIR/include/config/kernel.release")"
+            echo "compiler=$(clang --version | head -n1)"
+            echo "commit=$GITHUB_SHA"
+            for f in .github/kernel-src/krilikd_exec_gate/krilikd_exec_gate.c \
+                     .github/kernel-src/krilikd_exec_gate_lkm/krilikd_exec_gate_lkm.c; do
+              echo "source_sha256 $(sha256sum "$f" | cut -d' ' -f1) $f"
+            done
+          } > "out/build-info-$KMI.txt"
+
+      - name: Verify (CRCs, KMI allowlist, vermagic, name, license)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/exec_gate_lkm.py verify --ko "out/krilikd_exec_gate-$KMI.ko" --kmi "$KMI" \
+            --allow .github/kernel-src/krilikd_exec_gate_lkm/kmi-imports.json --report "out/verify-$KMI.json"
+          {
+            echo "### krilikd_exec_gate.ko for $KMI"
+            echo '- Built against the pinned GKI DDK; every import has a CRC and is in the reviewed KMI allowlist.'
+            echo '- Loading, the exec hold and KriZygisk on a phone: not tested on a device.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload module
+        uses: actions/upload-artifact@v7
+        with:
+          name: exec-gate-lkm-${{ matrix.kmi }}
+          path: |
+            out/krilikd_exec_gate-${{ matrix.kmi }}.ko
+            out/verify-${{ matrix.kmi }}.json
+            out/build-info-${{ matrix.kmi }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle:
+    name: Bundle krilikd-exec-gate-lkm
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the modules that were built and verified
+        uses: actions/download-artifact@v7
+        with:
+          pattern: exec-gate-lkm-*
+          path: bundle
+          merge-multiple: true
+
+      - name: Manifest, checksums and guide
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/exec_gate_lkm.py manifest --dir bundle --out bundle/manifest.json
+          cp docs/EXEC_GATE_LKM.md bundle/README.md
+          (cd bundle && sha256sum krilikd_exec_gate-*.ko > SHA256SUMS)
+          {
+            echo '### krilikd-exec-gate-lkm'
+            echo 'Not part of any KriZygisk ZIP. Copy only the file of your KMI to /data/adb/krizygisk/exec_gate (see README.md).'
+            echo
+            sed 's/^/    /' bundle/SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: krilikd-exec-gate-lkm
+          path: bundle
+          if-no-files-found: error
+          retention-days: 30

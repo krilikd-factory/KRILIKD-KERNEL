@@ -6,6 +6,9 @@ after `execve()` without ptrace-tracing `init` for the whole boot. It is
 built in only when a build selects it (table below; scheduled builds never do)
 and, when built in, does nothing until a monitor connects and arms it.
 
+Stock GKI kernels without the built-in gate: the same source as a loadable module,
+`krilikd_exec_gate.ko`, see `docs/EXEC_GATE_LKM.md` (opt-in, not tested on a device yet).
+
 Reviewed families: `android14-6.1`, `android15-6.6`, `android16-6.12`
 (source checked against 6.1.157, 6.6.118 and 6.12.69). Other families skip the
 step with a warning.
