@@ -5,7 +5,8 @@ name: Release · group build
 # kernel, -OnePlus13R, and a No Root kernel, which has no manager), one KernelSU-Next manager and
 # the NoMount and VPN Hide modules from the first run that has a manager, build-pins.json and
 # SHA256SUMS over every file. Notes come from a file in the
-# repository, plus a generated "What changed since <previous release>" section (EN and RU).
+# repository, plus a generated "What changed since <previous release>" section (EN and RU) and
+# the "Works with" footer (docs/RELEASE_FOOTER.md).
 on:
   workflow_dispatch:
     inputs:
@@ -29,6 +30,14 @@ on:
         description: 'Mark as pre-release'
         type: boolean
         default: false
+      tested_asb:
+        description: 'AutoSystemBoost version tested together with this release, e.g. v5.2 (empty: not tested together)'
+        required: false
+        type: string
+      tested_krizygisk:
+        description: 'KriZygisk version tested together with this release, e.g. v3.4 (empty: not tested together)'
+        required: false
+        type: string
 
 # id-token and attestations: build provenance of every released file (GitHub artifact
 # attestation, Sigstore-signed for this run, commit and repository; no key of ours). Check a
@@ -111,6 +120,16 @@ jobs:
             rm -f out/build-pins.json
           fi
           echo "NOTES_FINAL=$final" >> "$GITHUB_ENV"
+      # Plan C5: the "Works with" block (KriZygisk, ASB, the kernel topic), docs/RELEASE_FOOTER.md.
+      # Notes that already end with one keep theirs.
+      - name: Works with (KriZygisk, ASB)
+        env:
+          TESTED_ASB: ${{ inputs.tested_asb }}
+          TESTED_KRIZYGISK: ${{ inputs.tested_krizygisk }}
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/release_footer.py --notes "$NOTES_FINAL" \
+            --asb "$TESTED_ASB" --krizygisk "$TESTED_KRIZYGISK"
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
