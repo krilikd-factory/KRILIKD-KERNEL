@@ -360,7 +360,7 @@ class PublishRunsTests(unittest.TestCase):
         kernels = [r[0] for r in rows if r[0]["text"].startswith("🔨")]
         self.assertTrue(all("style" not in b for r in rows for b in r), "plain buttons in the chat theme")
         self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
-                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 / Ace 5 · 6.1.157"])
+                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 · 6.1.157"])
         self.assertEqual(kernels[0]["url"], "https://t.me/KRILIKD/200")
         flat = [b for r in rows for b in r]
         self.assertTrue(any(b["text"] == "🧩 KernelSU-Next" and b["url"].startswith("https://t.me/KRILIKD/") for b in flat))
@@ -374,7 +374,7 @@ class PublishRunsTests(unittest.TestCase):
         self.assertIn("<b>Ace 6</b> · 6.6.118 — 🧪 собрано в CI", caption)
         self.assertLess(caption.index("6.12.69"), caption.index("6.12.38"))
         self.assertLess(caption.index("6.12.38"), caption.index("6.6.118"))
-        self.assertIn("<b>OnePlus 12 / Ace 5</b> · 6.1.157 — 🧪 собрано в CI", caption)
+        self.assertIn("<b>OnePlus 12</b> · 6.1.157 — 🧪 собрано в CI", caption)
         self.assertIn("KRILIKD exec gate", caption)
         self.assertIn("actions/runs/11", caption)
 

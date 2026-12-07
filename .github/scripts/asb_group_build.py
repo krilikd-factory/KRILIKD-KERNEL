@@ -248,7 +248,7 @@ def references_from_runs():
 
 BUGS_URL = "https://t.me/KRILIKD/3"
 DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
-                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 / Ace 5", "6.1.157")}
+                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12", "6.1.157")}
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
