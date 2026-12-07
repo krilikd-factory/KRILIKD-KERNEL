@@ -587,11 +587,7 @@ jobs:
           emit usb_arsenal_commit "$USB_SHA"
           emit rekernel_commit    "$RK_SHA"
 
-          OEM_COMMIT=""
-          if [ "$KERNEL_SOURCE" = "oneplus" ]; then
-            OEM_COMMIT="${KG_COMMON:-$OEM_TIP}"
-            [ -n "$KG_COMMON" ] && echo "[+] OnePlus source pinned to known-good ${KG_COMMON:0:12}"
-          fi
+          # OEM_COMMIT (OnePlus tree: known-good or tip) and OEM_MANIFEST_PINS come from the resolver.
           # Pins for components added after the reusable workflows' input
           # lists were laid out travel as one JSON input (extra_pins).
           EXTRA="$(jq -cn \
@@ -606,7 +602,7 @@ jobs:
             --arg oem_commit "$OEM_COMMIT" \
             --arg oem_device "$OEM_DEVICE" --arg oem_device_explicit "$OEM_DEVICE_EXPLICIT" \
             --arg oem_sublevel "$OEM_SUBLEVEL" --arg device "$TARGET_MODEL" --arg soc "$TARGET_SOC" \
-            '$ARGS.named')"
+            --argjson oem_manifest "$OEM_MANIFEST_PINS" '$ARGS.named | del(.oem_manifest) + $oem_manifest')"
           echo "extra_pins=${EXTRA}" >> "$GITHUB_OUTPUT"
           echo "extra_pins: ${EXTRA}"
 

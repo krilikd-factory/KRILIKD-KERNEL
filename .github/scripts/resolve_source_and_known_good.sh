@@ -4,8 +4,10 @@
 # expressions at 21000 characters. Expects in the environment: COMMIT_MODE,
 # GITHUB_OUTPUT and IN_KERNEL_SOURCE, IN_OS_PATCH_LEVEL, IN_KVER,
 # IN_ONEPLUS_BRANCH, IN_ROOT (the dispatch inputs). Leaves for the caller:
-# KERNEL_SOURCE, EFFECTIVE_OPL, OEM_REPO, OEM_BRANCH, OEM_TIP, KG_KEY and the
-# KG_* known-good pins.
+# KERNEL_SOURCE, EFFECTIVE_OPL, OEM_REPO, OEM_BRANCH, OEM_TIP, OEM_COMMIT, OEM_MANIFEST_REPO,
+# OEM_MANIFEST_COMMIT, OEM_MANIFEST_FILE, OEM_COMMON_PATH, OEM_VENDOR_PINS (merged into
+# extra_pins as OEM_MANIFEST_PINS), KG_KEY
+# and the KG_* known-good pins.
 
 # ---- Kernel source selection (requested auto | aosp | oneplus) ----
 # Explicit oneplus is fail-closed. Auto uses OnePlus only after the remote branch,
@@ -32,6 +34,7 @@ KERNEL_SOURCE="$REQUESTED_KERNEL_SOURCE"
 KERNEL_SOURCE_FALLBACK_REASON="none"
 EFFECTIVE_OPL="${IN_OS_PATCH_LEVEL:-}"
 OEM_REPO=""; OEM_BRANCH=""; OEM_TIP=""; OEM_SUBLEVEL=""; OEM_FAILURE_REASON=""; OEM_TMP=""
+OEM_MANIFEST_REPO=""; OEM_MANIFEST_COMMIT=""; OEM_MANIFEST_FILE=""; OEM_COMMON_PATH=""; OEM_VENDOR_PINS=""
 
 oem_reject() {
   OEM_FAILURE_REASON="$1"
@@ -61,6 +64,50 @@ oem_names_device() {
   [ -n "$sel" ] || return 1
   key="${sel%%:*}"
   jq -e --arg k "$key" --arg f "$OEM_FAMILY" '.devices[$k].family == $f' "$OEM_CATALOG" >/dev/null 2>&1
+}
+
+# OnePlus composes the build tree with a repo manifest (families[].manifest in the catalog):
+# SM8650 kernel/common links out of the tree into vendor/oplus/kernel/* of the project the
+# manifest checks out at the top. Pin the manifest and every OnePlusOSS project of the phone's
+# manifest file (the one that checks out this common branch); the build fetches the linked
+# paths at these commits (.github/scripts/oneplus_vendor_tree.py materialize). Families
+# without a manifest entry (OnePlus 15) are unchanged.
+OEM_VT_PY="$(dirname "${BASH_SOURCE[0]}")/oneplus_vendor_tree.py"
+resolve_oneplus_manifest() {
+  local repo branch dir sel rc=0 name path url rev sha pins='[]'
+  repo="$(jq -r --arg f "$OEM_FAMILY" '.families[$f].manifest.repo // empty' "$OEM_CATALOG")"
+  branch="$(jq -r --arg f "$OEM_FAMILY" '.families[$f].manifest.branch // empty' "$OEM_CATALOG")"
+  [ -n "$repo" ] || return 0
+  [[ "$repo" == https://github.com/OnePlusOSS/* ]] && [ -n "$branch" ] || { oem_reject oneplus_manifest_invalid; return 1; }
+  dir="$OEM_TMP/manifest"
+  git init -q "$dir" || { oem_reject oneplus_temporary_repository_failed; return 1; }
+  oem_retry git -C "$dir" fetch -q --depth=1 "$repo" "refs/heads/$branch" || { oem_reject oneplus_manifest_fetch_failed; return 1; }
+  git -C "$dir" checkout -q --detach FETCH_HEAD || { oem_reject oneplus_manifest_fetch_failed; return 1; }
+  OEM_MANIFEST_COMMIT="$(git -C "$dir" rev-parse HEAD)"
+  sel="$(python3 -I "$OEM_VT_PY" select --manifest-dir "$dir" --common-repo "$OEM_REPO" --common-branch "$OEM_BRANCH" 2>/dev/null)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    oem_reject "$(printf '%s\n' "$sel" | sed -n 's/^reason=//p' | head -n1)"; return 1
+  fi
+  OEM_MANIFEST_FILE="$(jq -r '.file' <<<"$sel")"
+  OEM_COMMON_PATH="$(jq -r '.common_path' <<<"$sel")"
+  # \x1f, not a tab: read collapses empty whitespace-separated fields (the top project's path is "").
+  while IFS=$'\x1f' read -r name path url rev; do
+    [ -n "$name" ] || continue
+    if [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+      sha="$rev"
+    else
+      sha="$(oem_retry git ls-remote "$url" "refs/heads/$rev" | awk 'NR==1{print $1}')" || sha=""
+    fi
+    [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { oem_reject oneplus_manifest_project_unavailable; return 1; }
+    pins="$(jq -c --arg n "$name" --arg p "$path" --arg u "$url" --arg r "$rev" --arg c "$sha" \
+            '. + [{name: $n, path: $p, repo: $u, revision: $r, commit: $c}]' <<<"$pins")"
+  done < <(jq -r '.projects[] | [.name, .path, .repo, .revision] | join("\u001f")' <<<"$sel")
+  [ "$pins" != '[]' ] || { oem_reject oneplus_manifest_project_unavailable; return 1; }
+  OEM_MANIFEST_REPO="$repo"
+  OEM_VENDOR_PINS="$pins"
+  echo "[+] OnePlus manifest $repo @ $branch (${OEM_MANIFEST_COMMIT:0:12}) $OEM_MANIFEST_FILE: common at $OEM_COMMON_PATH"
+  jq -r '.[] | "    \(.name) (\(if .path == "" then "./" else .path end)) \(.revision) @ \(.commit[0:12])"' <<<"$pins"
+  return 0
 }
 
 resolve_oneplus_source() {
@@ -109,6 +156,7 @@ resolve_oneplus_source() {
   if [ -z "$OEM_OPL" ] || ! jq -e --arg d "$OEM_OPL" 'any(.include[]; .date == $d)' ".github/config/${OEM_FAMILY}.json" >/dev/null; then
     oem_reject oneplus_kleaf_base_missing; return 1
   fi
+  resolve_oneplus_manifest || return 1
   rm -rf "$OEM_TMP"; OEM_TMP=""
   EFFECTIVE_OPL="$OEM_OPL"
   echo "[+] OnePlus source for ${OEM_MODEL:-$OEM_DEVICE} ($OEM_DEVICE): $OEM_REPO @ $OEM_BRANCH (${OEM_TIP:0:12}), kernel ${OEM_KERNEL}.${OEM_SUBLEVEL}, base ${OEM_OPL}"
@@ -132,6 +180,7 @@ elif [ "$REQUESTED_KERNEL_SOURCE" != aosp ]; then
       KERNEL_SOURCE_FALLBACK_REASON="${OEM_FAILURE_REASON:-oneplus_preflight_failed}"
       EFFECTIVE_OPL="${IN_OS_PATCH_LEVEL:-}"
       OEM_REPO=""; OEM_BRANCH=""; OEM_TIP=""; OEM_SUBLEVEL=""; OEM_DEVICE=""; OEM_BRANCH_PATTERN=""
+      OEM_MANIFEST_REPO=""; OEM_MANIFEST_COMMIT=""; OEM_MANIFEST_FILE=""; OEM_COMMON_PATH=""; OEM_VENDOR_PINS=""
       echo "::warning::kernel_source=auto fallback to AOSP: $KERNEL_SOURCE_FALLBACK_REASON"
       # Waiting for OnePlus (no branch yet, or older than the phone's kernel) is
       # the normal state, not a hold. Anything else means OnePlus published a
@@ -156,6 +205,7 @@ if [ "$KERNEL_SOURCE" = oneplus ]; then
   echo "oneplus_device=${OEM_DEVICE}" >> "$GITHUB_OUTPUT"
 else
   OEM_DEVICE=""; OEM_DEVICE_EXPLICIT=0; OEM_SUBLEVEL=""
+  OEM_MANIFEST_REPO=""; OEM_MANIFEST_COMMIT=""; OEM_MANIFEST_FILE=""; OEM_COMMON_PATH=""; OEM_VENDOR_PINS=""
 fi
 echo "effective_os_patch_level=${EFFECTIVE_OPL}" >> "$GITHUB_OUTPUT"
 echo "kernel_source_requested=${REQUESTED_KERNEL_SOURCE}" >> "$GITHUB_OUTPUT"
@@ -170,6 +220,7 @@ echo "kernel_source_fallback_reason=${KERNEL_SOURCE_FALLBACK_REASON}" >> "$GITHU
 # back to the latest tip of that component, loudly.
 KG_ROOT=""; KG_SUSFS=""; KG_COMMON=""; KG_NOMOUNT=""; KG_BBG=""
 KG_DS=""; KG_KP=""; KG_AK3=""; KG_KEY=""; KG_VPN=""; KG_USB=""; KG_RK=""
+KG_OEM_VENDOR_PINS=""; KG_OEM_MANIFEST_COMMIT=""; KG_OEM_MANIFEST_FILE=""
 if [ "$COMMIT_MODE" = "known-good" ]; then
   KVER_IN="${IN_KVER:-}"
   OPL_IN="$EFFECTIVE_OPL"
@@ -189,6 +240,19 @@ if [ "$COMMIT_MODE" = "known-good" ]; then
     KG_KP="$(kg kernel_patches_commit)"; KG_AK3="$(kg anykernel3_commit)"
     KG_VPN="$(kg vpnhide_commit)";       KG_USB="$(kg usb_arsenal_commit)"
     KG_RK="$(kg rekernel_commit)"
+    # OnePlus files kernel/common links to (manifest projects), pinned with the tree.
+    KG_OEM_VENDOR_PINS="$(jq -c --arg k "$KG_KEY" '.[$k].oem_vendor_pins // empty | select(type == "array" and length > 0)' "$KG_FILE")"
+    KG_OEM_MANIFEST_COMMIT="$(kg oem_manifest_commit)"; KG_OEM_MANIFEST_FILE="$(kg oem_manifest_file)"
+    if [ "$KERNEL_SOURCE" = oneplus ] && [ -n "$KG_COMMON" ]; then
+      if [ -n "$KG_OEM_VENDOR_PINS" ]; then
+        OEM_VENDOR_PINS="$KG_OEM_VENDOR_PINS"
+        OEM_MANIFEST_COMMIT="${KG_OEM_MANIFEST_COMMIT:-$OEM_MANIFEST_COMMIT}"
+        OEM_MANIFEST_FILE="${KG_OEM_MANIFEST_FILE:-$OEM_MANIFEST_FILE}"
+        echo "[+] OnePlus manifest projects pinned to known-good: $(jq -r '[.[] | "\(.name)@\(.commit[0:12])"] | join(", ")' <<<"$OEM_VENDOR_PINS")"
+      elif [ -n "$OEM_VENDOR_PINS" ]; then
+        echo "::warning::known-good set '$KG_KEY' has no OnePlus manifest project pins; the current tips go with its kernel/common"
+      fi
+    fi
     echo "[+] known-good set '$KG_KEY' (recorded from $(kg from_run)):"
     jq --arg k "$KG_KEY" '.[$k]' "$KG_FILE"
     KG_EVIDENCE="$(jq -r --arg k "$KG_KEY" '.[$k].device_validation.status // empty' "$KG_FILE")"
@@ -208,6 +272,17 @@ if [ "$COMMIT_MODE" = "known-good" ]; then
   fi
 fi
 echo "known_good_key=${KG_ROOT:+$KG_KEY}" >> "$GITHUB_OUTPUT"
+# The OnePlus tree commit: the known-good one, else the resolved branch tip.
+OEM_COMMIT=""
+if [ "$KERNEL_SOURCE" = "oneplus" ]; then
+  OEM_COMMIT="${KG_COMMON:-$OEM_TIP}"
+  if [ -n "$KG_COMMON" ]; then echo "[+] OnePlus source pinned to known-good ${KG_COMMON:0:12}"; fi
+fi
+# OnePlus manifest pins as one object; main.yml merges it into extra_pins (its run: block is
+# at GitHub's size limit). Empty strings for AOSP and OnePlus 15.
+OEM_MANIFEST_PINS="$(jq -cn --arg oem_manifest_repo "$OEM_MANIFEST_REPO" --arg oem_manifest_commit "$OEM_MANIFEST_COMMIT" \
+  --arg oem_manifest_file "$OEM_MANIFEST_FILE" --arg oem_common_path "$OEM_COMMON_PATH" \
+  --arg oem_vendor_pins "$OEM_VENDOR_PINS" '$ARGS.named')"
 echo "pin_susfs_commit=${KG_SUSFS}" >> "$GITHUB_OUTPUT"
 if [ "$KERNEL_SOURCE" = "oneplus" ]; then
   echo "pin_kernel_common=" >> "$GITHUB_OUTPUT"   # OnePlus commit travels in extra_pins

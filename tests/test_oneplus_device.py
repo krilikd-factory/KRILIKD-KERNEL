@@ -36,6 +36,22 @@ def git(tree: Path, *args: str) -> str:
 
 
 opdev = load("oneplus_device")
+MANIFEST_REPO = "https://github.com/OnePlusOSS/kernel_manifest"
+
+
+def manifest_xml(branch: str) -> str:
+    """A OnePlusOSS kernel_manifest file shaped like oneplus_13r_b.xml (07.12.2026)."""
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote fetch="https://git.codelinaro.org/clo/la" name="clo-la"/>
+  <remote fetch="https://github.com/OnePlusOSS" name="origin"/>
+  <default remote="clo-la" revision="dummy_revision" sync-c="true" sync-tags="false"/>
+  <project remote="origin" name="android_kernel_common_oneplus_sm8650" path="kernel_platform/common" revision="{branch}"/>
+  <project remote="origin" name="android_kernel_oneplus_sm8650" path="kernel_platform/msm-kernel" revision="{branch}"/>
+  <project remote="origin" name="android_kernel_modules_and_devicetree_oneplus_sm8650" path="./" revision="{branch}"/>
+  <project remote="clo-la" name="kernel_platform/prebuilts/build-tools" path="kernel_platform/prebuilts/build-tools" revision="cad7e11de82b3307000e09c9d539b2700bd17aea"/>
+</manifest>
+"""
 
 
 def device_tool(*args: str, stdin: str = "", device_json: Path | None = None) -> subprocess.CompletedProcess:
@@ -176,12 +192,35 @@ class ResolverTest(unittest.TestCase):
         (self.root / ".github/known-good.json").write_text("{}\n")
         (self.root / ".github/config/android14-6.1.json").write_text(json.dumps({
             "include": [{"date": "2025-09", "sublevel": "145"}, {"date": "2025-12", "sublevel": "157"}]}))
+        # The phone's repo manifest (OnePlusOSS/kernel_manifest) and the projects it names.
+        self.vendor = self.root / "vendor-remote"
+        self.vendor.mkdir()
+        git(self.vendor, "init", "-q", "--initial-branch=main")
+        git(self.vendor, "config", "user.email", "test@example.invalid")
+        git(self.vendor, "config", "user.name", "Test")
+        (self.vendor / "vendor/oplus/kernel/cpu/sched").mkdir(parents=True)
+        (self.vendor / "vendor/oplus/kernel/cpu/sched/Kconfig").write_text("config OPLUS_SCHED_TUNE\n\tbool\n")
+        git(self.vendor, "add", ".")
+        git(self.vendor, "commit", "-qm", "vendor")
+        git(self.vendor, "branch", "oneplus/sm8650_b_16.0.0_oneplus_13r")
+        self.vendor_tip = git(self.vendor, "rev-parse", "HEAD")
+        self.manifest = self.root / "manifest-remote"
+        self.manifest.mkdir()
+        git(self.manifest, "init", "-q", "--initial-branch=oneplus/sm8650")
+        git(self.manifest, "config", "user.email", "test@example.invalid")
+        git(self.manifest, "config", "user.name", "Test")
+        (self.manifest / "oneplus_13r_b.xml").write_text(manifest_xml("oneplus/sm8650_b_16.0.0_oneplus_13r"))
+        git(self.manifest, "add", ".")
+        git(self.manifest, "commit", "-qm", "manifest")
         self.bin = self.root / "bin"
         self.bin.mkdir()
         real_git = shutil.which("git")
         (self.bin / "git").write_text(
             "#!/bin/bash\nargs=()\nfor a in \"$@\"; do\n"
             "  [ \"$a\" != \"$FAKE_OEM_URL\" ] || a=\"$REAL_OEM_REMOTE\"\n"
+            "  [ \"$a\" != \"$FAKE_MANIFEST_URL\" ] || a=\"$REAL_MANIFEST_REMOTE\"\n"
+            "  case \"$a\" in https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_*|"
+            "https://github.com/OnePlusOSS/android_kernel_oneplus_*) a=\"$REAL_VENDOR_REMOTE\" ;; esac\n"
             "  args+=(\"$a\")\ndone\nexec \"" + real_git + "\" \"${args[@]}\"\n")
         (self.bin / "git").chmod(0o755)
 
@@ -198,18 +237,27 @@ class ResolverTest(unittest.TestCase):
         git(self.remote, "add", ".")
         git(self.remote, "commit", "-qm", f"OnePlus kernel 6.{patchlevel}.{sublevel}")
 
-    def run_resolver(self, requested: str, selector: str, kver: str = "6.1.x-android14"):
+    def run_resolver(self, requested: str, selector: str, kver: str = "6.1.x-android14", mode: str = "latest"):
         output = self.root / "github-output.txt"
         output.write_text("")
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "COMMIT_MODE": "latest", "GITHUB_OUTPUT": str(output),
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "COMMIT_MODE": mode, "GITHUB_OUTPUT": str(output),
                "IN_KERNEL_SOURCE": requested, "IN_OS_PATCH_LEVEL": "2025-12", "IN_KVER": kver,
                "IN_ROOT": "KernelSU-Next", "IN_ONEPLUS_BRANCH": selector, "FAKE_OEM_URL": SM8650,
-               "REAL_OEM_REMOTE": str(self.remote), "RUNNER_TEMP": str(self.root)}
+               "REAL_OEM_REMOTE": str(self.remote), "RUNNER_TEMP": str(self.root),
+               "FAKE_MANIFEST_URL": MANIFEST_REPO, "REAL_MANIFEST_REMOTE": str(self.manifest),
+               "REAL_VENDOR_REMOTE": str(self.vendor)}
         script = (f'set -euo pipefail; source "{RESOLVER}"; '
-                  'echo "RESULT $KERNEL_SOURCE|$OEM_DEVICE|$OEM_BRANCH|$OEM_SUBLEVEL|$EFFECTIVE_OPL|$TARGET_MODEL|$TARGET_SOC"')
+                  'echo "RESULT $KERNEL_SOURCE|$OEM_DEVICE|$OEM_BRANCH|$OEM_SUBLEVEL|$EFFECTIVE_OPL|$TARGET_MODEL|$TARGET_SOC"; '
+                  'echo "MANIFEST $OEM_MANIFEST_REPO|$OEM_MANIFEST_COMMIT|$OEM_MANIFEST_FILE|$OEM_COMMON_PATH"; '
+                  'echo "VENDORPINS $OEM_VENDOR_PINS"; echo "OEMCOMMIT $OEM_COMMIT"; '
+                  'echo "EXTRA $(jq -cn --argjson m "$OEM_MANIFEST_PINS" \'$ARGS.named | del(.m) + $m\')"')
         result = subprocess.run(["bash", "-c", script], cwd=self.root, env=env, text=True,
                                 capture_output=True, check=False)
         line = next((l for l in result.stdout.splitlines() if l.startswith("RESULT ")), "")
+        self.manifest_line = next((l[9:] for l in result.stdout.splitlines() if l.startswith("MANIFEST ")), "")
+        self.vendor_pins = next((l[11:] for l in result.stdout.splitlines() if l.startswith("VENDORPINS ")), "")
+        self.oem_commit = next((l[10:] for l in result.stdout.splitlines() if l.startswith("OEMCOMMIT ")), "")
+        self.extra = next((json.loads(l[6:]) for l in result.stdout.splitlines() if l.startswith("EXTRA ")), {})
         return result, output.read_text(), line[7:].split("|") if line else []
 
     def test_13r_takes_the_newest_157_branch(self):
@@ -220,6 +268,59 @@ class ResolverTest(unittest.TestCase):
         self.assertIn("kernel_source_actual=oneplus", output)
         self.assertIn("oneplus_device=oneplus_13r", output)
         self.assertIn("effective_os_patch_level=2025-12", output)
+
+    def test_13r_pins_the_manifest_projects_common_links_into(self):
+        result, _, r = self.run_resolver("oneplus", "oneplus_13r")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        repo, commit, name, common_path = self.manifest_line.split("|")
+        self.assertEqual((repo, name, common_path), (MANIFEST_REPO, "oneplus_13r_b.xml", "kernel_platform/common"))
+        self.assertEqual(commit, git(self.manifest, "rev-parse", "HEAD"))
+        pins = {p["name"]: p for p in json.loads(self.vendor_pins)}
+        top = pins["android_kernel_modules_and_devicetree_oneplus_sm8650"]
+        self.assertEqual((top["path"], top["commit"]), ("", self.vendor_tip))
+        self.assertEqual(top["revision"], "oneplus/sm8650_b_16.0.0_oneplus_13r")
+        self.assertEqual(pins["android_kernel_oneplus_sm8650"]["path"], "kernel_platform/msm-kernel")
+        self.assertNotIn("android_kernel_common_oneplus_sm8650", pins)   # that is OEM_COMMIT
+        self.assertEqual(self.oem_commit, git(self.remote, "rev-parse", "oneplus/sm8650_b_16.0.0_oneplus_13r"))
+        # What main.yml merges into extra_pins (build.yml reads these keys).
+        self.assertEqual(set(self.extra), {"oem_manifest_repo", "oem_manifest_commit", "oem_manifest_file",
+                                           "oem_common_path", "oem_vendor_pins"})
+        self.assertEqual(json.loads(self.extra["oem_vendor_pins"]), json.loads(self.vendor_pins))
+        # Ace 5 on the 13R branch finds the 13R manifest file (the one checking that branch out).
+        result, _, _ = self.run_resolver("oneplus", "ace_5:oneplus/sm8650_b_16.0.0_oneplus_13r")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.manifest_line.split("|")[2], "oneplus_13r_b.xml")
+
+    def test_known_good_keeps_the_vendor_commits_of_its_tree(self):
+        kg_pins = [{"name": "android_kernel_modules_and_devicetree_oneplus_sm8650", "path": "",
+                    "repo": "https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8650",
+                    "revision": "oneplus/sm8650_b_16.0.0_oneplus_13r", "commit": "a" * 40}]
+        (self.root / ".github/known-good.json").write_text(json.dumps({
+            "android14-6.1-2025-12/KernelSU-Next+oneplus": {
+                "root_commit": "b" * 40, "kernel_source_commit": "c" * 40, "from_run": "test",
+                "oem_vendor_pins": kg_pins, "oem_manifest_commit": "d" * 40,
+                "oem_manifest_file": "oneplus_13r_b.xml"}}))
+        result, _, _ = self.run_resolver("oneplus", "oneplus_13r", mode="known-good")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.vendor_pins), kg_pins)
+        self.assertEqual(self.manifest_line.split("|")[1], "d" * 40)
+        self.assertEqual(self.oem_commit, "c" * 40)
+        # A known-good set from before the manifest pins: current tips, loudly.
+        (self.root / ".github/known-good.json").write_text(json.dumps({
+            "android14-6.1-2025-12/KernelSU-Next+oneplus": {
+                "root_commit": "b" * 40, "kernel_source_commit": "c" * 40, "from_run": "test"}}))
+        result, _, _ = self.run_resolver("oneplus", "oneplus_13r", mode="known-good")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.vendor_pins)[1]["commit"], self.vendor_tip)
+        self.assertIn("has no OnePlus manifest project pins", result.stdout)
+
+    def test_branch_without_a_manifest_file_is_refused(self):
+        (self.manifest / "oneplus_13r_b.xml").write_text(manifest_xml("oneplus/sm8650_v_15.0.0_oneplus_13r"))
+        git(self.manifest, "commit", "-qam", "older release only")
+        result, output, _ = self.run_resolver("oneplus", "oneplus_13r")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("oneplus_manifest_missing", result.stdout + result.stderr)
+        self.assertNotIn("kernel_source_actual=oneplus", output)
 
     def test_ace_5_own_tree_is_older_than_stock_and_refused(self):
         result, output, _ = self.run_resolver("oneplus", "ace_5")

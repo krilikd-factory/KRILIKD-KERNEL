@@ -127,6 +127,19 @@ ASB_CONTROL_GUIDE = (
 )
 
 
+
+def oem_manifest_text(env) -> str:
+    """OnePlus repo manifest and the pinned projects kernel/common links into (SM8650)."""
+    if not env.get("OEM_MANIFEST_FILE"):
+        return "N/A"
+    try:
+        pins = json.loads(env.get("OEM_VENDOR_PINS") or "[]")
+    except ValueError:
+        pins = []
+    parts = [f"{p.get('name', '?')} @ {str(p.get('commit', ''))[:12]}" for p in pins if isinstance(p, dict)]
+    head = f"{env['OEM_MANIFEST_FILE']} @ {str(env.get('OEM_MANIFEST_COMMIT', ''))[:12]}"
+    return head + (f" ({', '.join(parts)})" if parts else "")
+
 def md(value: object) -> str:
     text = str(value if value not in (None, "") else "N/A")
     return text.replace("|", "\\|").replace("\n", " ").strip()
@@ -245,6 +258,7 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
         ("Source", source), ("Source commit", source_commit),
         ("OEM repository", env.get("OEM_REPO") or "N/A"),
         ("OEM branch", env.get("OEM_BRANCH") or "N/A"),
+        ("OEM manifest", oem_manifest_text(env)),
         ("Variant / mode", f"{a.variant} / TOP"), ("ARM64 page size", a.page_size),
         ("LTO in final config", lto), ("Patch channel", patch_channel), ("Run", run_url),
     ])

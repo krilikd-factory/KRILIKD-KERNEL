@@ -102,7 +102,7 @@ on:
         type: string
         default: ""
       extra_pins:
-        description: "JSON: vpnhide_commit, usb_arsenal_commit, kernel_source, oem_repo, oem_branch, oem_commit"
+        description: "JSON: vpnhide_commit, usb_arsenal_commit, kernel_source, oem_repo, oem_branch, oem_commit, oem_manifest_*, oem_common_path, oem_vendor_pins"
         required: false
         type: string
         default: "{}"

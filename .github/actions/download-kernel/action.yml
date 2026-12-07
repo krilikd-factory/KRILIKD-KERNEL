@@ -240,6 +240,38 @@ runs:
         done
         echo "### Kernel source: OnePlus ${OEM_BRANCH:-} @ ${OEM_COMMIT:0:12}" >> "$GITHUB_STEP_SUMMARY"
 
+    - name: Place the OnePlus files kernel/common links to
+      # OnePlus builds kernel/common inside their repo-manifest tree: on SM8650 common/
+      # links into vendor/oplus/kernel/* of the manifest's top project (init/Kconfig sources
+      # kernel/oplus_cpu/sched/Kconfig; kernel/locking builds oplus_locking.o into the Image).
+      # Fetch exactly the linked paths at the commits pinned at resolve time and put them where
+      # the manifest puts them (kernel/common = kernel_platform/common, so the workspace is the
+      # manifest top). Fails if a link stays dangling; a tree without such links (OnePlus 15)
+      # needs no pins and is left as it is.
+      if: env.KERNEL_SOURCE == 'oneplus'
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel
+      run: |
+        set -euo pipefail
+        rc=0
+        python3 -I "${{ github.workspace }}/.github/scripts/oneplus_vendor_tree.py" materialize \
+          --common common \
+          --common-path "${OEM_COMMON_PATH:-}" \
+          --pins "${OEM_VENDOR_PINS:-}" \
+          --manifest-repo "${OEM_MANIFEST_REPO:-}" \
+          --manifest-commit "${OEM_MANIFEST_COMMIT:-}" \
+          --manifest-file "${OEM_MANIFEST_FILE:-}" \
+          --work-dir "${RUNNER_TEMP:-/tmp}/oneplus-vendor" \
+          --output "${{ github.workspace }}/oneplus-vendor-tree.json" > /tmp/oneplus-vendor-tree.log 2>&1 || rc=$?
+        cat /tmp/oneplus-vendor-tree.log
+        if [ "$rc" -ne 0 ]; then
+          echo "::error::OnePlus kernel/common is incomplete: $(sed -n 's/^reason=//p' /tmp/oneplus-vendor-tree.log | head -n1)" >&2
+          exit 1
+        fi
+        if [ -n "${OEM_MANIFEST_FILE:-}" ]; then
+          echo "OnePlus manifest: ${OEM_MANIFEST_FILE} @ ${OEM_MANIFEST_COMMIT:0:12}; linked paths: $(jq -r '[.links[].target] | join(", ")' "${{ github.workspace }}/oneplus-vendor-tree.json")" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
     - name: Pin kernel/common to the known-good commit
       if: env.PIN_KERNEL_COMMON != '' && env.KERNEL_SOURCE != 'oneplus'
       shell: bash

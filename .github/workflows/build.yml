@@ -131,6 +131,12 @@ jobs:
       OEM_DEVICE: ${{ fromJSON(inputs.extra_pins || '{}').oem_device }}
       OEM_DEVICE_EXPLICIT: ${{ fromJSON(inputs.extra_pins || '{}').oem_device_explicit }}
       OEM_SUBLEVEL: ${{ fromJSON(inputs.extra_pins || '{}').oem_sublevel }}
+      # OnePlus repo manifest and the pinned projects kernel/common links into (SM8650).
+      OEM_MANIFEST_REPO: ${{ fromJSON(inputs.extra_pins || '{}').oem_manifest_repo }}
+      OEM_MANIFEST_COMMIT: ${{ fromJSON(inputs.extra_pins || '{}').oem_manifest_commit }}
+      OEM_MANIFEST_FILE: ${{ fromJSON(inputs.extra_pins || '{}').oem_manifest_file }}
+      OEM_COMMON_PATH: ${{ fromJSON(inputs.extra_pins || '{}').oem_common_path }}
+      OEM_VENDOR_PINS: ${{ fromJSON(inputs.extra_pins || '{}').oem_vendor_pins }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -875,6 +881,13 @@ jobs:
               break
             done
           fi
+          if [ -z "${KERNEL_LTO:-}" ]; then
+            # KERNEL_LTO is set once the build has its final .config. Without it the build
+            # stopped earlier: lto=unknown cannot match the id predicted for the caps file,
+            # and that mismatch is a consequence of the failed build, not a second fault.
+            echo "::notice::the kernel build stopped before its final .config; caps stack_id not compared"
+            KRILIKD_CAPS_STACK_ID=""
+          fi
           python3 -I .github/scripts/build_identity.py --output "${{ github.workspace }}/build-identity.json" \
             --set-file "$ids" --set "lto=${KERNEL_LTO:-}" --expect "${KRILIKD_CAPS_STACK_ID:-}" \
             --set "from_run=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
@@ -890,6 +903,7 @@ jobs:
           path: |
             /tmp/build-summary-${{ steps.build-summary.outputs.summary_base }}.md
             ${{ github.workspace }}/source-provenance.json
+            ${{ github.workspace }}/oneplus-vendor-tree.json
             ${{ github.workspace }}/target-device.json
             ${{ github.workspace }}/kmi-compatibility-report.json
             ${{ github.workspace }}/scheduler-ab-plan.json
@@ -966,6 +980,11 @@ jobs:
             --arg oem_repo "${OEM_REPO:-}" \
             --arg oem_branch "${OEM_BRANCH:-}" \
             --arg oem_device "${OEM_DEVICE:-}" \
+            --arg oem_manifest_repo "${OEM_MANIFEST_REPO:-}" \
+            --arg oem_manifest_commit "$(full "${OEM_MANIFEST_COMMIT:-}")" \
+            --arg oem_manifest_file "${OEM_MANIFEST_FILE:-}" \
+            --arg oem_common_path "${OEM_COMMON_PATH:-}" \
+            --argjson oem_vendor_pins "$(jq -c 'if type == "array" then . else [] end' <<<"${OEM_VENDOR_PINS:-[]}" 2>/dev/null || echo '[]')" \
             --arg oem_sublevel "$(sed -n 's/^SUBLEVEL = //p' kernel/common/Makefile 2>/dev/null | head -n1)" \
             --arg target_model "$(jq -r '.model // empty' "${KRILIKD_DEVICE_JSON:-.github/device.json}")" \
             --arg from_run "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
@@ -984,6 +1003,9 @@ jobs:
               kernel_source_fallback_reason: $kernel_source_fallback_reason,
               oem_repo: $oem_repo, oem_branch: $oem_branch,
               oem_device: $oem_device, source_sublevel: $oem_sublevel, target_model: $target_model,
+              oem_manifest_repo: $oem_manifest_repo, oem_manifest_commit: $oem_manifest_commit,
+              oem_manifest_file: $oem_manifest_file, oem_common_path: $oem_common_path,
+              oem_vendor_pins: $oem_vendor_pins,
               patch_channel: $patch_channel, patch_policy_sha256: $patch_policy_sha256,
               patch_inventory_sha256: $patch_inventory_sha256,
               candidate_patches_applied: $candidate_patches_applied,
