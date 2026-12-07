@@ -6,6 +6,21 @@
 Newest first. Each entry links to its full release notes (English and Russian) and to the
 GitHub release with the files and the "What changed since the previous release" section.
 
+## ⚛️ KRILIKD Kernel KSUN 33760 · krilikd-2026.12.07
+
+**OnePlus 13R kernel, a No Root kernel and the exec gate fix.**
+
+**New:** a kernel for the **OnePlus 13R** built from OnePlus's own source, an extra **OnePlus 15R kernel without root** for Magisk users, and a fix for the exec gate that switched itself off on every boot of the Ace 6.
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
+- **OnePlus 13R** 🆕: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus 15R — No Root** 🆕: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.07.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.07)
+
 ## ⚛️ KRILIKD Kernel KSUN 33759 · krilikd-2026.12.06
 
 **Fresh build with the new KernelSU-Next.**
