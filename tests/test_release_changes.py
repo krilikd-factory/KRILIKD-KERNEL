@@ -196,6 +196,34 @@ class ReleaseChangesTests(unittest.TestCase):
         d = rc.diff({"families": {"android16-6.12": snap["families"]["android16-6.12"]}}, snap)
         self.assertIn({"kind": "new_family", "families": ["6.12 · 2025-09"]}, d["scalars"])
 
+    def test_no_root_and_oneplus_source_builds_are_their_own_entries(self):
+        """Group release 2026.12.07: 6.12.69 KernelSU-Next and No Root share family and patch level,
+        so do the 6.1 OnePlus 12 GKI and the 13R OnePlus-source kernel; build-pins.json keeps all four."""
+        keys = {"11": "android16-6.12-2026-03/KernelSU-Next", "66": "android16-6.12-2026-03/NoRoot",
+                "33": "android14-6.1-2025-12/KernelSU-Next", "55": "android14-6.1-2025-12/KernelSU-Next+oneplus",
+                "44": "android16-6.12-2025-09/KernelSU-Next"}
+        def fake_gh(*args, binary=False):
+            return {"artifacts": [{"name": f"k{args[1].split('/')[-2]}-Pins", "expired": False}]}
+        def fake_run(cmd, **kwargs):
+            run_id, folder = cmd[3], Path(cmd[cmd.index("--dir") + 1])
+            (folder / "known-good-candidate.json").write_text(json.dumps({keys[run_id]: {"root_commit": A}}))
+            class R: returncode = 0
+            return R()
+        with patch.object(rc, "gh", side_effect=fake_gh), patch.object(rc.subprocess, "run", side_effect=fake_run), \
+             patch.object(rc, "repo", return_value="o/r"):
+            snap = rc.snapshot_from_runs(["11", "44", "33", "55", "66"])
+        self.assertEqual(set(snap["families"]), {"android16-6.12", "android16-6.12@2025-09", "android14-6.1",
+                                                 "android14-6.1/KernelSU-Next+oneplus", "android16-6.12/NoRoot"})
+        self.assertEqual(snap["families"]["android16-6.12/NoRoot"]["run_id"], 66)
+        self.assertEqual(rc._label("android16-6.12/NoRoot"), "6.12 No Root")
+        self.assertEqual(rc._label("android14-6.1/KernelSU-Next+oneplus"), "6.1 OnePlus source")
+        self.assertEqual(rc._component_source("root_commit", "android14-6.1",
+                                              snap["families"]["android14-6.1/KernelSU-Next+oneplus"])[0], "KernelSU-Next")
+        previous = {"families": {k: snap["families"][k] for k in ("android16-6.12", "android16-6.12@2025-09", "android14-6.1")}}
+        d = rc.diff(previous, snap)
+        new = [x for x in d["scalars"] if x["kind"] == "new_family"]
+        self.assertEqual(sorted(f for x in new for f in x["families"]), ["6.1 OnePlus source", "6.12 No Root"])
+
 
 if __name__ == "__main__":
     unittest.main()

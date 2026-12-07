@@ -14,15 +14,44 @@ TARGETS = {
     "Ace 6 · android15-6.6.118": ("6.6.x-android15", "2026-01"),
     "OnePlus 15/15R · android16-6.12.69": ("6.12.x-android16", "2026-03"),
     "Ace 6T / 15R · android16-6.12.38": ("6.12.x-android16", "2025-09"),
+    "OnePlus 13R · android14-6.1.157 (OnePlus source)": ("6.1.x-android14", "2025-12"),
+    "OnePlus 15R No Root · android16-6.12.69": ("6.12.x-android16", "2026-03"),
 }
 
 
 ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Ultra", "KowSU", "FinaSU")
+# Display order (group post, release run_ids): 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12, 6.1 OnePlus 13R,
+# then the extra 6.12.69 No Root kernel.
 TARGET_ORDER = ("OnePlus 15/15R · android16-6.12.69", "Ace 6T / 15R · android16-6.12.38",
-                "Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157")
-TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "61238", "66", "61")))
+                "Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157",
+                "OnePlus 13R · android14-6.1.157 (OnePlus source)", "OnePlus 15R No Root · android16-6.12.69")
+TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "61238", "66", "61", "6113r", "612noroot")))
 # Kernel artifact name prefix per target (the sublevel the build reports).
-TARGET_PREFIX = dict(zip(TARGET_ORDER, ("6.12.69-", "6.12.38-", "6.6.118-", "6.1.157-")))
+TARGET_PREFIX = dict(zip(TARGET_ORDER, ("6.12.69-", "6.12.38-", "6.6.118-", "6.1.157-", "6.1.157-", "6.12.69-")))
+# Built from the phone's own OnePlus source (kernel_source=oneplus): the phone selector main.yml
+# takes in oneplus_branch, and the tag build.yml appends to its artifact names. The AOSP 6.1 GKI
+# is OnePlus 12 only; it does not boot on the 13R.
+ONEPLUS_SOURCE = {"OnePlus 13R · android14-6.1.157 (OnePlus source)": ("oneplus_13r", "OnePlus13R")}
+# Extra kernels built once IN ADDITION to the selected root flavour(s), with a fixed root
+# flavour: a OnePlus 15R user runs Magisk, so a kernel without root (flash it, then install or
+# patch Magisk as usual). Never instead of the KernelSU-Next kernels; no manager goes with it.
+EXTRA_TARGETS = {"OnePlus 15R No Root · android16-6.12.69": "No Root"}
+STANDARD_TARGETS = tuple(t for t in TARGET_ORDER if t not in EXTRA_TARGETS)
+# Root flavour as it appears in artifact names (build.yml variant).
+ARTIFACT_VARIANT = {"No Root": "NoRoot"}
+
+
+def kernel_artifact_suffix(target, root):
+    """End of the AnyKernel3 artifact name of a target's build: variant, phone tag, KRILIKD."""
+    tag = ONEPLUS_SOURCE.get(target, ("", ""))[1]
+    return "-" + ARTIFACT_VARIANT.get(root, root) + ("-" + tag if tag else "") + "-KRILIKD-AnyKernel3"
+
+
+def extra_noroot_enabled():
+    value = os.environ.get("ASB_EXTRA_NOROOT_15R", "true").strip().lower() or "true"
+    if value not in ("true", "false"):
+        raise ValueError("Invalid extra No Root kernel selection")
+    return value == "true"
 
 FEATURE_INPUTS = {"susfs":"use_susfs", "nomount":"use_nomount", "bbg":"use_bbg", "net":"use_net", "ds":"use_ds", "ntsync":"use_ntsync", "bpf":"use_bpf", "vpnhide":"use_vpnhide", "usb":"use_usb_arsenal"}
 DISABLABLE = set(FEATURE_INPUTS) | {"ptrace", "unicode"}
@@ -34,7 +63,7 @@ def feature_settings(root, family):
     if root == "FinaSU" and "susfs" in disabled:
         raise ValueError("FinaSU requires SUSFS")
     cfg = {arg: ("false" if name in disabled else "true") for name, arg in FEATURE_INPUTS.items()}
-    if root == "KowSU": cfg["use_susfs"] = "false"
+    if root in ("KowSU", "No Root"): cfg["use_susfs"] = "false"  # SUSFS needs KernelSU (No Root: main.yml drops it too)
     cfg["compatibility_patches"] = ("none" if {"ptrace", "unicode"} <= disabled else "unicode" if "ptrace" in disabled else "ptrace" if "unicode" in disabled else "both")
     perf = os.environ.get("ASB_PERF_MODE", "bore_adios")
     power = os.environ.get("ASB_POWER_FEATURES", "all")
@@ -57,10 +86,19 @@ def matrix():
     if any(root not in ROOT_FLAVORS + ("No Root",) for root in roots):
         raise ValueError("Unknown root implementation")
     for root in roots:
-        for target in TARGET_ORDER: feature_settings(root, TARGETS[target][0])
+        for target in STANDARD_TARGETS: feature_settings(root, TARGETS[target][0])
     items = [{"target": target, "id": TARGET_IDS[target], "root_flavor": root,
               "root_id": root.lower().replace(" ", "-")}
-             for target in TARGET_ORDER for root in roots]
+             for target in STANDARD_TARGETS for root in roots]
+    # The extra No Root kernel goes next to the selected flavour(s); a No Root selection already
+    # builds that kernel, so it is not built twice.
+    if extra_noroot_enabled():
+        for target, root in EXTRA_TARGETS.items():
+            if root in roots:
+                continue
+            feature_settings(root, TARGETS[target][0])
+            items.append({"target": target, "id": TARGET_IDS[target], "root_flavor": root,
+                          "root_id": root.lower().replace(" ", "-")})
     print("value=" + json.dumps({"include": items}, ensure_ascii=True, separators=(",", ":")))
 
 
@@ -99,6 +137,8 @@ def main():
     root = os.environ.get("ASB_ROOT_FLAVOR", "KernelSU-Next")
     if root not in ROOT_FLAVORS + ("No Root",):
         raise ValueError("Unknown root implementation")
+    if target in EXTRA_TARGETS and root != EXTRA_TARGETS[target]:
+        raise ValueError(f"{target} is built with {EXTRA_TARGETS[target]} only")
     token, topic = os.environ.get("TG_TOKEN", ""), os.environ.get("TG_TOPIC", "")
     deferred = os.environ.get("ASB_DEFER_PUBLISH") == "1"
     if page != "4k":
@@ -108,11 +148,18 @@ def main():
 
     repo = os.environ["GITHUB_REPOSITORY"]
     request = "ASB-group-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"] + "-" + family + "-" + root.replace(" ", "-")
-    if sum(1 for fam, _ in TARGETS.values() if fam == family) > 1:
+    if len({p for fam, p in TARGETS.values() if fam == family}) > 1:
         request += "-" + patch  # two targets of one family (6.12.69 and 6.12.38) need distinct IDs
+    source = "aosp"
+    if target in ONEPLUS_SOURCE:
+        # OnePlus source (13R): the phone rides after "@" in oneplus_branch; the run keeps the
+        # whole value as its name (main.yml run-name, resolve_source_and_known_good.sh).
+        phone, tag = ONEPLUS_SOURCE[target]
+        request += "-" + tag + "@" + phone
+        source = "oneplus"
     args = {"oneplus_branch": request, "kernel_build_version": family, "os_patch_level": patch,
             "page_size": page, "root_flavor": root, "release_type": "CI",
-            "commit_mode": "latest", "kernel_source": "aosp",
+            "commit_mode": "latest", "kernel_source": source,
             "keep_kmi": "true", "allow_version_mismatch": "false"}
     features = feature_settings(root, family)
     args.update(features)
@@ -156,7 +203,7 @@ def publish(run_id, target, page):
     kernel = [name for name in names if name.endswith("-AnyKernel3")]
     managers = [name for name in names if name.endswith(".apk") and "spoofed" not in name.lower()]
     modules = [name for name in names if name.startswith(("NoMount-", "VPNHide-"))]
-    if len(kernel) != 1 or not managers:
+    if len(kernel) != 1 or (not managers and os.environ.get("ASB_ROOT_FLAVOR") != "No Root"):
         raise RuntimeError("A unique kernel artifact and KernelSU-Next manager were not found in " + url)
 
     chat = "chat_id=" + os.environ["TG_CHAT"]
@@ -206,21 +253,24 @@ def publish(run_id, target, page):
 
 
 def references_from_runs():
-    """Build references for completed main.yml runs (6.12.69, 6.12.38, 6.6, 6.1 order), so builds the owner
-    already flashed are published as they are. Each run must be a successful Build Kernels run
-    whose kernel artifact is the expected family; with the exec gate requested, its BuildInfo
-    must list EXECGATE."""
+    """Build references for completed main.yml runs (display order: 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12,
+    6.1 OnePlus 13R and optionally the 6.12.69 No Root kernel), so builds the owner already flashed
+    are published as they are. Each run must be a successful Build Kernels run whose kernel
+    artifact is the expected family, root flavour and phone; with the exec gate requested, its
+    BuildInfo must list EXECGATE."""
     repo = os.environ["GITHUB_REPOSITORY"]
     ids = [x.strip() for x in os.environ.get("ASB_BUILD_RUNS", "").split(",") if x.strip()]
-    if len(ids) != len(TARGET_ORDER) or not all(x.isdecimal() for x in ids):
-        raise ValueError("ASB_BUILD_RUNS needs four run IDs: 6.12.69, 6.12.38, 6.6, 6.1")
+    if len(ids) not in (len(STANDARD_TARGETS), len(TARGET_ORDER)) or not all(x.isdecimal() for x in ids):
+        raise ValueError("ASB_BUILD_RUNS needs five run IDs: 6.12.69, 6.12.38, 6.6, 6.1 (OnePlus 12), "
+                         "6.1 (OnePlus 13R), and optionally a sixth: 6.12.69 No Root")
     checked = {x.strip() for x in os.environ.get("ASB_DEVICE_CHECKED", "").split(",") if x.strip()}
     if checked - set(TARGET_IDS.values()):
-        raise ValueError("ASB_DEVICE_CHECKED takes 612, 61238, 66 or 61")
+        raise ValueError("ASB_DEVICE_CHECKED takes " + ", ".join(TARGET_IDS.values()))
     gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() == "true"
     prefixes = TARGET_PREFIX
     out = Path("build-references")
     for target, run_id in zip(TARGET_ORDER, ids):
+        root = EXTRA_TARGETS.get(target, "KernelSU-Next")
         info = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}"))
         # Group builds dispatch main.yml with a run-name (ASB-group-...), so the workflow file
         # identifies a Build Kernels run, not the run's name.
@@ -228,8 +278,9 @@ def references_from_runs():
             raise RuntimeError(f"Run {run_id} is not a successful Build Kernels run")
         names = [a["name"] for a in json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"] if not a["expired"]]
         kernels = [n for n in names if n.endswith("-AnyKernel3")]
-        if len(kernels) != 1 or not kernels[0].startswith(prefixes[target]) or "KernelSU-Next" not in kernels[0]:
-            raise RuntimeError(f"Run {run_id} does not hold the {target} KernelSU-Next kernel")
+        if (len(kernels) != 1 or not kernels[0].startswith(prefixes[target])
+                or not kernels[0].endswith(kernel_artifact_suffix(target, root))):
+            raise RuntimeError(f"Run {run_id} does not hold the {target} {root} kernel")
         if gate:
             info_name = kernels[0].replace("-KRILIKD-AnyKernel3", "-BuildInfo")
             with tempfile.TemporaryDirectory() as tmp:
@@ -238,8 +289,8 @@ def references_from_runs():
                     raise RuntimeError(f"Run {run_id} was built without the exec gate")
         family = TARGETS[target][0]
         os.environ["ASB_EXEC_GATE"] = "true" if gate else "false"
-        features = feature_settings("KernelSU-Next", family)
-        ref = {"run_id": int(run_id), "target": target, "page_size": "4k", "root_flavor": "KernelSU-Next",
+        features = feature_settings(root, family)
+        ref = {"run_id": int(run_id), "target": target, "page_size": "4k", "root_flavor": root,
                "features": features, "device_checked": TARGET_IDS[target] in checked}
         folder = out / ("asb-build-reference-" + TARGET_IDS[target])
         folder.mkdir(parents=True, exist_ok=True)
@@ -248,7 +299,13 @@ def references_from_runs():
 
 BUGS_URL = "https://t.me/KRILIKD/3"
 DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
-                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12", "6.1.157")}
+                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12", "6.1.157"),
+                TARGET_ORDER[4]: ("OnePlus 13R (OnePlus source)", "6.1.157"),
+                TARGET_ORDER[5]: ("OnePlus 15R · No Root (для Magisk)", "6.12.69")}
+# What a reader must know about a kernel before flashing it, after its status in the device list.
+DEVICE_NOTES = {TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 не загружается",
+                TARGET_ORDER[4]: "собрано из исходников OnePlus для 13R",
+                TARGET_ORDER[5]: "без root: прошейте ядро, затем установите или пропатчите Magisk как обычно"}
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
@@ -320,10 +377,12 @@ def publish_group():
     for entry in references:
         entry.setdefault("root_flavor", "KernelSU-Next")  # older saved builds
     pairs = [(entry["target"], entry["root_flavor"]) for entry in references]
-    roots = {root for _, root in pairs}
+    extras = [pair for pair in pairs if pair[0] in EXTRA_TARGETS]
+    roots = {root for target, root in pairs if target not in EXTRA_TARGETS}
     if (not roots or any(root not in ROOT_FLAVORS + ("No Root",) for root in roots)
             or len(set(pairs)) != len(pairs)
-            or set(pairs) != {(target, root) for target in TARGET_ORDER for root in roots}
+            or set(pairs) - set(extras) != {(target, root) for target in STANDARD_TARGETS for root in roots}
+            or any(root != EXTRA_TARGETS.get(target) or root in roots for target, root in extras)
             or any(entry.get("page_size") != "4k" for entry in references)):
         raise RuntimeError("Missing, duplicate or unsupported device/root build references")
     root_order = ROOT_FLAVORS + ("No Root",)
@@ -366,7 +425,8 @@ def publish_group():
                 kind = 0 if name.endswith("-AnyKernel3") else 1 if name.endswith(".apk") else 2
                 if kind == 0:
                     label, version = DEVICE_NAMES[entry["target"]]
-                    text = f"🔨 {label} · {version}" + (f" · {root}" if len(roots) > 1 else "")
+                    text = f"🔨 {label} · {version}" + (f" · {root}" if len(roots) > 1 and
+                                                         entry["target"] not in EXTRA_TARGETS else "")
                 elif kind == 1:
                     text = "🧩 " + root
                 else:
@@ -401,12 +461,15 @@ def publish_group():
         links, devices = [], []
         names = DEVICE_NAMES
         for target in TARGET_ORDER:
-            entry = next(e for e in references if e["target"] == target)
+            entry = next((e for e in references if e["target"] == target), None)
+            if entry is None:
+                continue  # the extra No Root kernel was not built this time
             label, version = names[target]
             links.append(f'<a href="https://github.com/{repo}/actions/runs/{entry["run_id"]}">{html.escape(label)}</a>')
             status = ("✅ загрузка проверена на устройстве" if entry.get("device_checked")
                       else "🧪 собрано в CI, загрузку проверьте у себя")
-            devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}")
+            note = (" · " + html.escape(DEVICE_NOTES[target])) if target in DEVICE_NOTES else ""
+            devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}{note}")
         gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")
         # What changed since the previous GitHub release (same data as the release notes).
         # Never blocks the post: without it the description is sent as before.
@@ -414,7 +477,8 @@ def publish_group():
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             import release_changes
-            ids = [str(e["run_id"]) for e in references if e["root_flavor"] == "KernelSU-Next"] \
+            ids = [str(e["run_id"]) for e in references
+                   if e["root_flavor"] == "KernelSU-Next" or e["target"] in EXTRA_TARGETS] \
                 or [str(e["run_id"]) for e in references]
             changes = release_changes.tg_block(list(dict.fromkeys(ids)))
         except Exception as exc:  # noqa: BLE001 - the post goes out without the block
@@ -441,7 +505,8 @@ def publish_group():
         banner = Path(os.environ.get("TG_BANNER", "") or "/nonexistent")
         if banner.is_file():
             head = ("⚡ <b>KRILIKD Kernel</b> · новая сборка\n"
-                    "<i>" + html.escape(", ".join(label for label, _ in (names[t] for t in TARGET_ORDER))) + "</i>\n"
+                    "<i>" + html.escape(", ".join(names[t][0] for t in TARGET_ORDER
+                                                  if any(e["target"] == t for e in references))) + "</i>\n"
                     "Описание и файлы — ниже.")
             try:
                 out = json.loads(run("curl", "--silent", "--show-error", "--max-time", "120",

@@ -1,5 +1,5 @@
 name: Build Kernels
-run-name: ${{ inputs.kernel_source == 'aosp' && startsWith(inputs.oneplus_branch, 'ASB-group-') && inputs.oneplus_branch || 'Build Kernels' }}
+run-name: ${{ startsWith(inputs.oneplus_branch, 'ASB-group-') && inputs.oneplus_branch || 'Build Kernels' }}
 
 permissions:
   contents: write

@@ -40,7 +40,7 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 
 ## 📱 Compatibility
 
-The group workflow currently targets four **4 KB** builds, using KernelSU-Next by default:
+The group workflow currently targets five **4 KB** builds, using KernelSU-Next by default, plus one extra OnePlus 15R kernel without root:
 
 | Device | Kernel family and version | GKI patch level |
 |---|---|---|
@@ -48,8 +48,10 @@ The group workflow currently targets four **4 KB** builds, using KernelSU-Next b
 | **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` |
 | **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` |
 | **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12.38` | `2025-09` |
+| **OnePlus 13R** (OnePlus source, file tag `OnePlus13R`) | `android14-6.1.157` | `2025-12` |
+| **OnePlus 15R — No Root** (for Magisk; extra, no manager) | `android16-6.12.69` | `2026-03` |
 
-The 6.1 build is generic GKI built from AOSP common, not from OnePlus sources, and is not confirmed on any phone yet. It does **not** boot on the **Ace 5 / 13R** (bootloop at the ColorOS logo, report 07.12.2026), and its installer stops on those models; for root there use KernelSU-Next in LKM mode on the stock kernel. A device-source build for Ace 5 / 13R is being prepared. Sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches the kernel on your phone (see below). The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
+The OnePlus 12 6.1 build is generic GKI built from AOSP common, not from OnePlus sources, and is not confirmed on any phone yet. It is for the **OnePlus 12 only**: it does **not** boot on the **Ace 5 / 13R** (bootloop at the ColorOS logo, report 07.12.2026), and its installer stops on those models. The **13R** gets its own kernel built from the OnePlusOSS SM8650 13R source (built in CI, not yet confirmed on a phone); on the Ace 5 use KernelSU-Next in LKM mode on the stock kernel for now. The **No Root** kernel carries no KernelSU and no SUSFS: flash it, then install or patch Magisk as usual. Sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches the kernel on your phone (see below). The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
 
 Find the running kernel in device settings or with:
 
@@ -130,7 +132,7 @@ Sources, component revisions and selected features are recorded per run. New ups
 
 ## 🏗️ Build your own
 
-Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** workflow prepares the four builds listed above and supports root selection and feature exclusions; Telegram publishing is controlled separately and requires configured secrets.
+Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** workflow prepares the builds listed above (the No Root kernel can be switched off with `extra_noroot_15r`) and supports root selection and feature exclusions; Telegram publishing is controlled separately and requires configured secrets.
 
 Keep the **AnyKernel3**, **BuildInfo** and **Pins** artifacts for review. They contain source and component details, the final configuration and build checks. A candidate build is not automatically attested on a device. See the [build guide](docs/build-from-fork.md) for the full procedure.
 

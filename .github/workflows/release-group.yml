@@ -1,14 +1,16 @@
 name: Release · group build
 
 # Publishes one GitHub release from the per-device Build Kernels runs of one ASB group build
-# (the same files the group post carried): every AnyKernel3 kernel, one KernelSU-Next manager,
-# the NoMount and VPN Hide modules, build-pins.json and SHA256SUMS. Notes come from a file in the
+# (the same files the group post carried): every AnyKernel3 kernel (also the OnePlus-source 13R
+# kernel, -OnePlus13R, and a No Root kernel, which has no manager), one KernelSU-Next manager and
+# the NoMount and VPN Hide modules from the first run that has a manager, build-pins.json and
+# SHA256SUMS over every file. Notes come from a file in the
 # repository, plus a generated "What changed since <previous release>" section (EN and RU).
 on:
   workflow_dispatch:
     inputs:
       run_ids:
-        description: 'Build Kernels run IDs, comma-separated, in display order (6.12.69,6.12.38,6.6,6.1)'
+        description: 'Build Kernels run IDs, comma-separated, in display order (6.12.69,6.12.38,6.6,6.1 OnePlus 12,6.1 OnePlus 13R,6.12.69 No Root); the manager comes from the first'
         required: true
         type: string
       tag:
@@ -57,7 +59,7 @@ jobs:
           set -euo pipefail
           [ -f "$NOTES" ] || { echo "::error::notes file $NOTES not found"; exit 1; }
           mkdir -p out work
-          first=""
+          first=""   # the first run with a manager APK (a No Root build has none)
           IFS=',' read -ra ids <<< "$RUN_IDS"
           for id in "${ids[@]}"; do
             id="$(echo "$id" | tr -d ' ')"
@@ -65,13 +67,15 @@ jobs:
             info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")"
             [ "$(jq -r .path <<< "$info")" = ".github/workflows/main.yml" ] && [ "$(jq -r .conclusion <<< "$info")" = success ] \
               || { echo "::error::run $id is not a successful Build Kernels run"; exit 1; }
-            [ -n "$first" ] || first="$id"
             names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')"
+            [ -n "$first" ] || ! grep -qE '\.apk$' <<< "$names" || first="$id"
             k="$(grep -- '-AnyKernel3$' <<< "$names" || true)"
             [ "$(printf '%s\n' "$k" | grep -c .)" = 1 ] || { echo "::error::run $id needs exactly one AnyKernel3 artifact"; exit 1; }
+            [ ! -e "out/$k.zip" ] || { echo "::error::two runs carry the same kernel $k"; exit 1; }
             gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "$k" --dir "work/$k"
             (cd "work/$k" && zip -qr -9 -X "$GITHUB_WORKSPACE/out/$k.zip" .)
           done
+          [ -n "$first" ] || { echo "::error::no run with a manager APK"; exit 1; }
           names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$first/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')"
           apk="$(grep -E '\.apk$' <<< "$names" | grep -vi spoofed | sort | head -n 1)"
           [ -n "$apk" ] || { echo "::error::no manager APK in run $first"; exit 1; }

@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +109,10 @@ class BbgCandidatePinsTest(unittest.TestCase):
                                    branch="ASB-group-47427315272-1-6.12.x-android16-KernelSU-Next"), a)
         self.assertEqual(resolve("6.6.x-android15", kg_bbg=a, release="CI", actor="github-actions[bot]",
                                  frag=candidate_fragment), a)                 # no entry for the family
+        # A OnePlus-source group leg ("ASB-group-...@oneplus_13r"): the resolver has already
+        # moved the phone into IN_ONEPLUS_BRANCH and keeps the marker in IN_GROUP_REQUEST.
+        with unittest.mock.patch.dict(os.environ, {"IN_GROUP_REQUEST": "ASB-group-1-1-6.12.x-android16-KernelSU-Next"}):
+            self.assertEqual(self.cand(release="CI", actor="github-actions[bot]", branch="oneplus_15"), a)
 
     def test_main_passes_actor_and_release_type(self):
         main = (ROOT / ".github/workflows/main.yml").read_text()

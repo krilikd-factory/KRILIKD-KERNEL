@@ -125,9 +125,20 @@ def family_key(family: str, flavor: str) -> str:
     return family if flavor == "KernelSU-Next" else f"{family}/{flavor}"
 
 
+def _flavor_label(flavor: str) -> str:
+    """Root flavour of a family key as readers know it: NoRoot -> No Root; a "+oneplus" build
+    (kernel from the phone's OnePlus source, e.g. the 13R) says so."""
+    base = flavor.removesuffix("+oneplus")
+    text = {"NoRoot": "No Root"}.get(base, base)
+    if flavor.endswith("+oneplus"):
+        text = ("" if base == "KernelSU-Next" else text + " ") + "OnePlus source"
+    return text
+
+
 def _label(fam: str) -> str:
     base, _, flavor = fam.partition("/")
     base, _, level = base.partition("@")
+    flavor = _flavor_label(flavor) if flavor else ""
     return FAMILY_LABEL.get(base, base) + (f" · {level}" if level else "") + (f" {flavor}" if flavor else "")
 
 
@@ -155,10 +166,12 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
                         if r.returncode == 0:
                             entry["patches"] = _applied(Path(tmp))
                 # A second build of one family on another patch level (6.12.69 / 2026-03 and
-                # 6.12.38 / 2025-09) is its own entry; the first keeps the plain family key.
-                key = m[1]
+                # 6.12.38 / 2025-09) is its own entry; the first keeps the plain family key. Another
+                # root flavour (the No Root kernel) or a OnePlus-source build (13R, "+oneplus") of
+                # the same family is its own entry too (family_key), so it is in build-pins.json.
+                key = family_key(m[1], m[3])
                 if key in families and families[key]["patch_level"] != m[2]:
-                    key = f"{m[1]}@{m[2]}"
+                    key = family_key(f"{m[1]}@{m[2]}", m[3])
                 families.setdefault(key, entry)
     return {"schema": 1, "runs": [int(r) for r in run_ids], "families": families}
 
@@ -194,8 +207,9 @@ def _component_source(field: str, family: str, entry: dict) -> tuple[str, str, s
         if f != field:
             continue
         if field == "root_commit":
-            url, ref = ROOT_SOURCES.get(entry["root_flavor"], ("", ""))
-            return entry["root_flavor"], url, ref
+            flavor = str(entry["root_flavor"]).removesuffix("+oneplus")
+            url, ref = ROOT_SOURCES.get(flavor, ("", ""))
+            return flavor, url, ref
         if field == "kernel_source_commit":
             pins = entry["pins"]
             if pins.get("kernel_source") == "oneplus" and pins.get("oem_repo"):

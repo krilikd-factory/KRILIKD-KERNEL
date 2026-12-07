@@ -92,7 +92,7 @@ class GroupBuildTests(unittest.TestCase):
         self.assertIn("kernel_build_version=6.1.x-android14", dispatch_args)
         self.assertEqual(sum(args[0] == "curl" for args in calls), 2)
 
-    def test_group_publishes_four_kernels_and_one_copy_of_common_files(self):
+    def test_group_publishes_six_kernels_and_one_copy_of_common_files(self):
         import tempfile
         with tempfile.TemporaryDirectory() as work:
             old = Path.cwd()
@@ -101,8 +101,10 @@ class GroupBuildTests(unittest.TestCase):
                 for i, target in enumerate(subject.TARGETS):
                     folder = Path("build-references") / str(i)
                     folder.mkdir(parents=True)
-                    (folder / "asb-build-reference.json").write_text(
-                        json.dumps({"run_id": i + 1, "target": target, "page_size": "4k"}))
+                    reference = {"run_id": i + 1, "target": target, "page_size": "4k"}
+                    if target in subject.EXTRA_TARGETS:
+                        reference["root_flavor"] = subject.EXTRA_TARGETS[target]
+                    (folder / "asb-build-reference.json").write_text(json.dumps(reference))
                 artifacts = {"artifacts": [
                     {"name": "kernel-KRILIKD-AnyKernel3", "expired": False},
                     {"name": "KernelSU-Next.apk", "expired": False},
@@ -131,14 +133,13 @@ class GroupBuildTests(unittest.TestCase):
                         return json.dumps({"ok": True, "result": {}})
                     if args[0] == "curl":
                         media = json.loads(next(item[6:] for item in args if item.startswith("media=")))
-                        self.assertEqual(len(media), 7)
+                        self.assertEqual(len(media), 9)
                         self.assertFalse(any("caption" in item for item in media), "files carry no caption")
                         files = [a for a in args if a.startswith("file")]
-                        self.assertTrue(files[0].endswith("3-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[1].endswith("4-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[2].endswith("2-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[3].endswith("1-KRILIKD-AnyKernel3.zip"), files)
-                        self.assertTrue(files[4].endswith("/payload"), "manager after the kernels")
+                        # 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12, 6.1 OnePlus 13R, 6.12.69 No Root
+                        for position, run_id in enumerate(("3", "4", "2", "1", "5", "6")):
+                            self.assertTrue(files[position].endswith(run_id + "-KRILIKD-AnyKernel3.zip"), files)
+                        self.assertTrue(files[6].endswith("/payload"), "manager after the kernels")
                         return json.dumps({"ok": True, "result": [None] * len(media)})
                     raise AssertionError(args)
                 def fake_subprocess(args, **kwargs):
@@ -146,7 +147,7 @@ class GroupBuildTests(unittest.TestCase):
                         Path(args[2]).write_bytes(b"zip")
                 import sys, types
                 stub = types.ModuleType("release_changes")
-                stub.tg_block = lambda ids: (self.assertEqual(ids, ["3", "4", "2", "1"]), "🆕 changes-block")[1]
+                stub.tg_block = lambda ids: (self.assertEqual(ids, ["3", "4", "2", "1", "5", "6"]), "🆕 changes-block")[1]
                 with patch.object(subject, "run", side_effect=fake_run), \
                      patch.object(subject.subprocess, "run", side_effect=fake_subprocess), \
                      patch.dict(sys.modules, {"release_changes": stub}):
@@ -157,7 +158,16 @@ class GroupBuildTests(unittest.TestCase):
                 curls = [a[-1] for a in calls if a[0] == "curl"]
                 self.assertTrue(curls[0].endswith("/sendRichMessage") and curls[1].endswith("/sendMessage"),
                                 "the description goes first; the plain text when the rich card is refused")
-                self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 7)
+                self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 9)
+                text = next(a for c in calls if c[0] == "curl" and c[-1].endswith("/sendMessage")
+                            for a in c if a.startswith("text="))
+                self.assertIn("<b>OnePlus 13R (OnePlus source)</b> · 6.1.157 — 🧪 собрано в CI", text)
+                self.assertIn("<b>OnePlus 12</b> · 6.1.157 — 🧪 собрано в CI, загрузку проверьте у себя · "
+                              "только OnePlus 12; на 13R и Ace 5 не загружается", text)
+                self.assertIn("<b>OnePlus 15R · No Root (для Magisk)</b> · 6.12.69", text)
+                self.assertIn("без root: прошейте ядро, затем установите или пропатчите Magisk как обычно", text)
+                self.assertLess(text.index("OnePlus 12</b>"), text.index("OnePlus 13R"))
+                self.assertLess(text.index("OnePlus 13R"), text.index("No Root"))
             finally:
                 os.chdir(old)
 
@@ -168,7 +178,7 @@ class GroupBuildTests(unittest.TestCase):
             try:
                 roots = ("KernelSU-Next", "KernelSU")
                 lookup = {}
-                for i, (target, root) in enumerate(((t, r) for t in reversed(subject.TARGET_ORDER) for r in roots)):
+                for i, (target, root) in enumerate(((t, r) for t in reversed(subject.STANDARD_TARGETS) for r in roots)):
                     run_id = str(i + 1); lookup[run_id] = (target, root)
                     folder = Path("build-references") / run_id; folder.mkdir(parents=True)
                     (folder / "asb-build-reference.json").write_text(json.dumps({"run_id": run_id, "target": target, "page_size": "4k", "root_flavor": root}))
@@ -202,7 +212,7 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertEqual(lookup[downloads[0][0]][0], subject.TARGET_ORDER[0])
                 self.assertEqual(lookup[downloads[0][0]][1], "KernelSU-Next")
                 names = [n for _, n in downloads]
-                self.assertEqual(sum(n.endswith("-AnyKernel3") for n in names), 8)
+                self.assertEqual(sum(n.endswith("-AnyKernel3") for n in names), 10)
                 self.assertEqual(names.count("KernelSU-Next.apk"), 1)
                 self.assertEqual(names.count("KernelSU.apk"), 1)
                 self.assertEqual(names.count("NoMount-example"), 1)
@@ -241,11 +251,89 @@ class GroupBuildTests(unittest.TestCase):
         with patch.dict(os.environ, {"ASB_ROOT_SELECTION": "All root managers"}), contextlib.redirect_stdout(io.StringIO()) as out:
             subject.matrix()
         rows = json.loads(out.getvalue().split("=", 1)[1])["include"]
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 31)
         self.assertEqual(rows[0]["target"], subject.TARGET_ORDER[0])
-        self.assertEqual({row["root_flavor"] for row in rows}, set(subject.ROOT_FLAVORS))
-        self.assertEqual(len({(row["target"], row["root_flavor"]) for row in rows}), 24)
-        self.assertEqual(len({row["id"] for row in rows}), 4, "6.12.69 and 6.12.38 keep separate artifact IDs")
+        self.assertEqual({row["root_flavor"] for row in rows}, set(subject.ROOT_FLAVORS) | {"No Root"})
+        self.assertEqual(len({(row["target"], row["root_flavor"]) for row in rows}), 31)
+        self.assertEqual(len({row["id"] for row in rows}), 6, "every target keeps its own artifact ID")
+        extra = [row for row in rows if row["target"] in subject.EXTRA_TARGETS]
+        self.assertEqual([(row["root_flavor"], row["id"]) for row in extra], [("No Root", "612noroot")])
+        self.assertEqual(sum(row["target"].startswith("OnePlus 13R") for row in rows), 6)
+
+    def test_extra_no_root_kernel_is_in_addition_never_instead(self):
+        import contextlib, io
+        def rows(**env):
+            with patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as out:
+                subject.matrix()
+            return json.loads(out.getvalue().split("=", 1)[1])["include"]
+        default = rows(ASB_ROOT_SELECTION="KernelSU-Next")
+        self.assertEqual([(r["id"], r["root_flavor"]) for r in default],
+                         [("612", "KernelSU-Next"), ("61238", "KernelSU-Next"), ("66", "KernelSU-Next"),
+                          ("61", "KernelSU-Next"), ("6113r", "KernelSU-Next"), ("612noroot", "No Root")])
+        off = rows(ASB_ROOT_SELECTION="KernelSU-Next", ASB_EXTRA_NOROOT_15R="false")
+        self.assertEqual([r["id"] for r in off], ["612", "61238", "66", "61", "6113r"])
+        # A No Root selection already builds 6.12.69 without root: not twice.
+        noroot = rows(ASB_ROOT_SELECTION="No Root")
+        self.assertEqual([(r["id"], r["root_flavor"]) for r in noroot], [(i, "No Root") for i in ("612", "61238", "66", "61", "6113r")])
+        with self.assertRaises(ValueError):
+            rows(ASB_ROOT_SELECTION="KernelSU-Next", ASB_EXTRA_NOROOT_15R="maybe")
+        inputs = __import__("yaml").safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/asb-kernel-topic.yml").read_text())
+        inputs = inputs.get("on", inputs.get(True))["workflow_dispatch"]["inputs"]
+        self.assertIs(inputs["extra_noroot_15r"]["default"], True)
+        topic = (Path(__file__).resolve().parents[1] / ".github/workflows/asb-kernel-topic.yml").read_text()
+        self.assertIn("ASB_EXTRA_NOROOT_15R: ${{ inputs.extra_noroot_15r }}", topic)
+
+    def dispatch(self, target, root="KernelSU-Next", gate="true"):
+        os.environ["ASB_TARGET"] = target; os.environ["ASB_DEFER_PUBLISH"] = "1"
+        os.environ["ASB_ROOT_FLAVOR"] = root; os.environ["ASB_EXEC_GATE"] = gate
+        seen = {}
+        def fake_subprocess(args, **kwargs):
+            seen["args"] = args
+        def fake_run(*args):
+            title = next(x for x in seen["args"] if x.startswith("oneplus_branch="))[len("oneplus_branch="):]
+            return json.dumps([{"databaseId": 7, "displayTitle": title, "status": "completed", "conclusion": "success"}])
+        import tempfile
+        with tempfile.TemporaryDirectory() as work:
+            old = Path.cwd(); os.chdir(work)
+            try:
+                with patch.object(subject.subprocess, "run", side_effect=fake_subprocess), \
+                     patch.object(subject, "run", side_effect=fake_run):
+                    subject.main()
+                reference = json.loads(Path("asb-build-reference.json").read_text())
+            finally:
+                os.chdir(old)
+                for key in ("ASB_DEFER_PUBLISH", "ASB_ROOT_FLAVOR", "ASB_EXEC_GATE"):
+                    os.environ.pop(key, None)
+        args = dict(x.split("=", 1) for x in seen["args"] if "=" in x and not x.startswith("-"))
+        return args, reference
+
+    def test_13r_is_built_from_oneplus_source_and_found_by_its_run_name(self):
+        args, reference = self.dispatch("OnePlus 13R · android14-6.1.157 (OnePlus source)")
+        self.assertEqual(args["kernel_source"], "oneplus")
+        self.assertEqual(args["oneplus_branch"], "ASB-group-42-1-6.1.x-android14-KernelSU-Next-OnePlus13R@oneplus_13r")
+        self.assertEqual((args["kernel_build_version"], args["os_patch_level"], args["page_size"]),
+                         ("6.1.x-android14", "2025-12", "4k"))
+        self.assertEqual((args["use_perf"], args["power_app_features"], args["compatibility_patches"]),
+                         ("true", "none", "both+exec-gate"))
+        self.assertEqual(reference["run_id"], 7)
+        # The OnePlus 12 GKI of the same family and patch level keeps its AOSP request.
+        args, _ = self.dispatch("OnePlus 12 · android14-6.1.157")
+        self.assertEqual((args["kernel_source"], args["oneplus_branch"]),
+                         ("aosp", "ASB-group-42-1-6.1.x-android14-KernelSU-Next"))
+        # main.yml names every ASB-group run after it, OnePlus source included.
+        main = (Path(__file__).resolve().parents[1] / ".github/workflows/main.yml").read_text()
+        self.assertIn("run-name: ${{ startsWith(inputs.oneplus_branch, 'ASB-group-') && inputs.oneplus_branch || 'Build Kernels' }}", main)
+
+    def test_no_root_15r_kernel_dispatch(self):
+        args, reference = self.dispatch("OnePlus 15R No Root · android16-6.12.69", root="No Root")
+        self.assertEqual(args["root_flavor"], "No Root")
+        self.assertEqual(args["kernel_source"], "aosp")
+        self.assertEqual(args["oneplus_branch"], "ASB-group-42-1-6.12.x-android16-No-Root-2026-03")
+        self.assertEqual((args["kernel_build_version"], args["os_patch_level"]), ("6.12.x-android16", "2026-03"))
+        self.assertEqual((args["use_susfs"], args["use_perf"], args["power_app_features"]), ("false", "bore_adios", "all"))
+        self.assertEqual(reference["root_flavor"], "No Root")
+        with self.assertRaises(ValueError):
+            self.dispatch("OnePlus 15R No Root · android16-6.12.69", root="KernelSU-Next")
 
     def test_feature_overrides_and_device_scope(self):
         with patch.dict(os.environ, {"ASB_DISABLED_FEATURES": "nomount,ptrace,bpf", "ASB_PERF_MODE":"bore_adios", "ASB_POWER_FEATURES":"all"}):
@@ -303,9 +391,11 @@ class PublishRunsTests(unittest.TestCase):
     KERNELS = {"11": "6.12.69-android16-2026-03-KernelSU-Next-KRILIKD-AnyKernel3",
                "44": "6.12.38-android16-2025-09-KernelSU-Next-KRILIKD-AnyKernel3",
                "22": "6.6.118-android15-2026-01-KernelSU-Next-KRILIKD-AnyKernel3",
-               "33": "6.1.157-android14-2025-12-KernelSU-Next-KRILIKD-AnyKernel3"}
+               "33": "6.1.157-android14-2025-12-KernelSU-Next-KRILIKD-AnyKernel3",
+               "55": "6.1.157-android14-2025-12-KernelSU-Next-OnePlus13R-KRILIKD-AnyKernel3",
+               "66": "6.12.69-android16-2026-03-NoRoot-KRILIKD-AnyKernel3"}
 
-    def run_publish(self, runs="11,44,22,33", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None, edits=None):
+    def run_publish(self, runs="11,44,22,33,55,66", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None, edits=None):
         import tempfile
         kernels = kernels or self.KERNELS
         env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
@@ -360,7 +450,9 @@ class PublishRunsTests(unittest.TestCase):
         kernels = [r[0] for r in rows if r[0]["text"].startswith("🔨")]
         self.assertTrue(all("style" not in b for r in rows for b in r), "plain buttons in the chat theme")
         self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
-                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 · 6.1.157"])
+                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 · 6.1.157",
+                                                         "🔨 OnePlus 13R (OnePlus source) · 6.1.157",
+                                                         "🔨 OnePlus 15R · No Root (для Magisk) · 6.12.69"])
         self.assertEqual(kernels[0]["url"], "https://t.me/KRILIKD/200")
         flat = [b for r in rows for b in r]
         self.assertTrue(any(b["text"] == "🧩 KernelSU-Next" and b["url"].startswith("https://t.me/KRILIKD/") for b in flat))
@@ -388,10 +480,21 @@ class PublishRunsTests(unittest.TestCase):
 
     def test_refuses_wrong_family_order_or_run(self):
         with self.assertRaises(RuntimeError):
-            self.run_publish(runs="44,11,22,33")
+            self.run_publish(runs="44,11,22,33,55")
+        with self.assertRaises(RuntimeError):  # the AOSP 6.1 GKI is not the 13R kernel, nor the reverse
+            self.run_publish(runs="11,44,22,55,33")
+        with self.assertRaises(RuntimeError):  # the KernelSU-Next 6.12.69 kernel is not the No Root one
+            self.run_publish(runs="11,44,22,33,55,11")
         with self.assertRaises(RuntimeError):
             self.run_publish(name="KRILIKD Update Check")
         with self.assertRaises(ValueError):
             self.run_publish(runs="11,22,33")
+        with self.assertRaises(ValueError):
+            self.run_publish(runs="11,44,22,33")
+
+    def test_five_runs_publish_without_the_no_root_kernel(self):
+        caption = self.run_publish(runs="11,44,22,33,55")[0]
+        self.assertIn("OnePlus 13R (OnePlus source)", caption)
+        self.assertNotIn("No Root", caption)
         with self.assertRaises(ValueError):
             self.run_publish(checked="99")

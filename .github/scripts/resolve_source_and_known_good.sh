@@ -28,6 +28,17 @@ held_back() { # component wanted used reason
 echo "commit_mode=${COMMIT_MODE:-}" >> "$GITHUB_OUTPUT"
 
 oem_retry() { local i; for i in 1 2 3 4 5; do "$@" && return 0; sleep $((i*3)); done; return 1; }
+# ASB group builds name their run through oneplus_branch ("ASB-group-<run>-..."; main.yml
+# run-name), which is how asb_group_build.py finds the run it dispatched. A OnePlus-source leg
+# (OnePlus 13R) also has to name its phone there, so it sends "ASB-group-...@<phone selector>":
+# the marker stays the run name and only the part after "@" is the phone/branch selector.
+IN_GROUP_REQUEST=""
+if [[ "${IN_ONEPLUS_BRANCH:-}" == ASB-group-* ]]; then
+  IN_GROUP_REQUEST="${IN_ONEPLUS_BRANCH%%@*}"
+  if [[ "$IN_ONEPLUS_BRANCH" == *@* ]]; then
+    IN_ONEPLUS_BRANCH="${IN_ONEPLUS_BRANCH#*@}"
+  fi
+fi
 REQUESTED_KERNEL_SOURCE="${IN_KERNEL_SOURCE:-aosp}"
 case "$REQUESTED_KERNEL_SOURCE" in auto|aosp|oneplus) ;; *) echo "::error::invalid kernel_source '$REQUESTED_KERNEL_SOURCE'"; exit 1 ;; esac
 KERNEL_SOURCE="$REQUESTED_KERNEL_SOURCE"
@@ -326,7 +337,7 @@ fi
 # the bot too (release_type=CI) but always carry oneplus_branch=ASB-group-<run>: the
 # 04.12.2026 group build took the candidate BBG through this gap, so they are excluded here.
 if [ "${IN_BUILD_ACTOR:-}" = "github-actions[bot]" ] && [ "${IN_RELEASE_TYPE:-}" = CI ] && [ "$COMMIT_MODE" = latest ] && [ "${IN_PATCH_CHANNEL:-stable}" = stable ] && \
-   [[ "${IN_ONEPLUS_BRANCH:-}" != ASB-group-* ]] && \
+   [ -z "${IN_GROUP_REQUEST:-}" ] && [[ "${IN_ONEPLUS_BRANCH:-}" != ASB-group-* ]] && \
    [[ "${IN_KVER:-}" =~ ^([0-9]+\.[0-9]+)\.x-(android[0-9]+)$ ]] && [ -f .github/bbg-candidate-pins.json ]; then
   BBG_CFAM="${BASH_REMATCH[2]}-${BASH_REMATCH[1]}"
   BBG_CAND="$(jq -r --arg k "$BBG_CFAM" '.[$k].bbg_commit // empty' .github/bbg-candidate-pins.json)"

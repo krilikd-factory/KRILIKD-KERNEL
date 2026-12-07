@@ -360,6 +360,16 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("kernel_source_actual=aosp", output)
 
+    def test_group_marker_carries_the_phone_after_the_at_sign(self):
+        # asb_group_build.py: the run is named after the whole value, the phone follows "@".
+        result, output, r = self.run_resolver("oneplus", "ASB-group-42-1-6.1.x-android14-KernelSU-Next-OnePlus13R@oneplus_13r")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(r[:4], ["oneplus", "oneplus_13r", "oneplus/sm8650_b_16.0.0_oneplus_13r", "157"])
+        self.assertIn("oneplus_device=oneplus_13r", output)
+        # A marker without a phone still names no phone: OnePlus source for 6.1 needs one.
+        result, _, _ = self.run_resolver("oneplus", "ASB-group-42-1-6.1.x-android14-KernelSU-Next")
+        self.assertNotEqual(result.returncode, 0)
+
     def test_auto_with_a_named_6_1_phone_never_falls_back_to_aosp(self):
         result, output, r = self.run_resolver("auto", "oneplus_13r")
         self.assertEqual(result.returncode, 0, result.stderr)
