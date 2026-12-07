@@ -50,6 +50,7 @@ runs:
           echo '- Built-in `drivers/misc/krilikd_exec_gate.c`; no exported symbols, no KMI change.'
           echo '- `/dev/krilikd_exec_gate`: mode 0600, CAP_SYS_ADMIN, one opener; at most 8 exact paths of 127 bytes.'
           echo '- Nothing is gated until a monitor connects and arms it; close/monitor death disarms and releases all held tasks.'
-          echo '- A held task waits at most 3000 ms (killable). More than 5 gated execs within 60 s: safe mode until reboot.'
+          echo '- A held task waits at most 3000 ms (killable). More than 5 counted gated execs within 60 s: safe mode until reboot.'
+          echo '- Counted: execs started by init (Zygote restarts) and execs the monitor did not release in time; each gated exec is logged with its parent.'
           echo '- Build/config evidence is not boot, Zygote or KriZygisk validation.'
         } >> "$GITHUB_STEP_SUMMARY"

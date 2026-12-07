@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -212,11 +213,24 @@ class SourceSafetyTest(unittest.TestCase):
         self.assertIn("if (!READ_ONCE(kxg_armed)", probe)
         for sleeping in ("mutex_lock", "GFP_KERNEL", "wait_for_completion", "msleep", "copy_to_user"):
             self.assertNotIn(sleeping, probe)
-        self.assertIn("kxg_window_count == KXG_SAFEMODE_MAX_GATED", probe)
-        self.assertIn("msecs_to_jiffies(KXG_SAFEMODE_WINDOW_MS)", probe)
-        self.assertIn("kxg_safemode = true;", probe)
-        self.assertIn("kxg_release_all_locked();", probe)
-        self.assertIn("pr_warn(", probe)
+        # Safe-mode accounting lives in kxg_charge_locked() and is tested on the host below.
+        self.assertIn("counted = kxg_charge_at_exec(ppid == 1);", probe)
+        self.assertIn("} else if (counted && kxg_charge_locked(jiffies)) {\n\t\tkxg_trip_locked();", probe)
+        self.assertIn("rec->charged = counted;", probe)
+        self.assertIn("kxg_tripped();", probe)
+        trip = self.function("kxg_trip_locked")
+        for statement in ("kxg_safemode = true;", "kxg_armed = false;", "kxg_safemode_notify = true;",
+                          "kxg_release_all_locked();"):
+            self.assertIn(statement, trip)
+        self.assertIn("pr_warn(", self.function("kxg_tripped"))
+        charge = self.function("kxg_charge_locked")
+        self.assertIn("kxg_window_count == KXG_SAFEMODE_MAX_GATED", charge)
+        self.assertIn("msecs_to_jiffies(KXG_SAFEMODE_WINDOW_MS)", charge)
+        # The parent is read under RCU and logged for every gated exec.
+        self.assertIn("rcu_read_lock();\n\tparent = rcu_dereference(p->real_parent);", probe)
+        self.assertIn("ppid = task_tgid_nr(parent);", probe)
+        self.assertIn("rcu_read_unlock();", probe)
+        self.assertIn('pr_info_ratelimited("gated pid %d (%s), parent %d (%s), path %d, %s\\n",', probe)
         # Every failure path of the exec probe lets the task run.
         self.assertIn("if (!rec)\n\t\treturn;", probe)
         self.assertIn("kfree(rec);\n\t\treturn;", probe)
@@ -229,6 +243,11 @@ class SourceSafetyTest(unittest.TestCase):
                       "\t\t\t\t\t\t    msecs_to_jiffies(KXG_TIMEOUT_MS));", work)
         self.assertIn("kxg_timeouts++;", work)
         self.assertIn("pr_warn_ratelimited(", work)
+        # A gated exec the monitor did not release in time counts, once.
+        self.assertIn("if (kxg_charge_at_timeout(rec->charged, timed_out) && !kxg_safemode &&\n"
+                      "\t\t    kxg_charge_locked(jiffies)) {\n\t\t\tkxg_trip_locked();", work)
+        self.assertLess(work.index("spin_lock(&kxg_lock);"), work.index("kxg_charge_locked"))
+        self.assertLess(work.index("kxg_charge_locked"), work.index("spin_unlock(&kxg_lock);"))
         # Two references: the gate's (only if still linked) and the task_work's.
         self.assertEqual(work.count("kxg_put(rec);"), 2)
         self.assertIn("refcount_set(&rec->refs, 2);", self.code)
@@ -252,6 +271,190 @@ class SourceSafetyTest(unittest.TestCase):
                           "CREATE_TRACE_POINTS", "MODULE_LICENSE"):
             self.assertNotIn(forbidden, self.code)
         self.assertIn("#include <trace/events/sched.h>", self.code)
+
+
+HARNESS = r"""
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+
+#define HZ 250
+#define time_before(a, b) ((long)((a) - (b)) < 0)
+static unsigned long msecs_to_jiffies(unsigned int ms) { return (unsigned long)ms * HZ / 1000; }
+
+@DEFINES@
+static unsigned long kxg_window[KXG_SAFEMODE_MAX_GATED];
+static unsigned int kxg_window_pos;
+static unsigned int kxg_window_count;
+
+@FUNCTIONS@
+
+/* The probe and the task_work, reduced to their accounting (see SourceSafetyTest). */
+static bool safemode;
+static unsigned long base = 0;
+
+static void reset(unsigned long start)
+{
+	memset(kxg_window, 0, sizeof(kxg_window));
+	kxg_window_pos = kxg_window_count = 0;
+	safemode = false;
+	base = start;
+}
+
+/* One gated exec at @ms; @answered: the monitor released it in time. */
+static void gated(unsigned long ms, bool parent_is_init, bool answered)
+{
+	unsigned long now = base + msecs_to_jiffies(ms);
+	bool counted = kxg_charge_at_exec(parent_is_init);
+
+	if (safemode)
+		return;
+	if (counted && kxg_charge_locked(now)) {
+		safemode = true;
+		return;
+	}
+	if (!answered && kxg_charge_at_timeout(counted, true) &&
+	    kxg_charge_locked(now + msecs_to_jiffies(KXG_TIMEOUT_MS)))
+		safemode = true;
+}
+
+static void report(const char *name)
+{
+	printf("%s %s\n", name, safemode ? "safemode" : "armed");
+}
+
+int main(void)
+{
+	unsigned long starts[] = { 0, (unsigned long)-1 - 5000 };	/* jiffies wrap too */
+	unsigned int s, i;
+
+	for (s = 0; s < 2; s++) {
+		printf("base %u\n", s);
+		reset(starts[s]);
+		for (i = 0; i < 6; i++)
+			gated(i * 5000, true, true);
+		report("init_six_in_a_minute");
+
+		reset(starts[s]);
+		for (i = 0; i < 5; i++)
+			gated(i * 5000, true, true);
+		report("init_five_in_a_minute");
+
+		reset(starts[s]);
+		for (i = 0; i < 6; i++)
+			gated(i * 13000, true, true);
+		report("init_six_spread_over_65s");
+
+		reset(starts[s]);
+		for (i = 0; i < 50; i++)
+			gated(i * 100, false, true);
+		report("other_parent_answered_50");
+
+		reset(starts[s]);
+		for (i = 0; i < 2; i++)
+			gated(i * 100, true, true);
+		for (i = 0; i < 30; i++)
+			gated(1000 + i * 100, false, true);
+		report("boot_two_zygotes_and_30_others");
+
+		reset(starts[s]);
+		for (i = 0; i < 6; i++)
+			gated(i * 4000, false, false);
+		report("other_parent_six_timeouts");
+
+		reset(starts[s]);
+		for (i = 0; i < 5; i++)
+			gated(i * 4000, false, false);
+		report("other_parent_five_timeouts");
+
+		reset(starts[s]);
+		for (i = 0; i < 6; i++)
+			gated(i * 4000, true, false);	/* counted once each, not twice */
+		report("init_six_timeouts");
+
+		reset(starts[s]);
+		for (i = 0; i < 3; i++)
+			gated(i * 4000, true, false);
+		report("init_three_timeouts_once_each");
+
+		reset(starts[s]);
+		for (i = 0; i < 3; i++)
+			gated(i * 1000, true, true);
+		for (i = 0; i < 3; i++)
+			gated(4000 + i * 4000, false, false);
+		report("three_init_three_timeouts");
+	}
+	return 0;
+}
+"""
+
+
+class CountingRuleHostTest(unittest.TestCase):
+    """Compile the gate's own accounting functions on the host and drive them."""
+
+    FUNCTIONS = ("kxg_charge_locked", "kxg_charge_at_exec", "kxg_charge_at_timeout")
+    DEFINES = ("KXG_TIMEOUT_MS", "KXG_SAFEMODE_WINDOW_MS", "KXG_SAFEMODE_MAX_GATED")
+
+    @classmethod
+    def setUpClass(cls):
+        compiler = next((c for c in (os.environ.get("CC"), "cc", "gcc", "clang") if c and shutil.which(c)), None)
+        if compiler is None:
+            raise unittest.SkipTest("no C compiler on this host")
+        text = SOURCE.read_text(encoding="utf-8")
+        defines = []
+        for name in cls.DEFINES:
+            match = re.search(r"^#define %s\t+(\d+)" % name, text, flags=re.M)
+            assert match, name
+            defines.append(f"#define {name} {match.group(1)}")
+        functions = []
+        for name in cls.FUNCTIONS:
+            match = re.search(r"\nstatic bool %s\([^)]*\)\n\{\n.*?\n\}\n" % name, text, flags=re.S)
+            assert match, name
+            functions.append(match.group(0))
+        program = HARNESS.replace("@DEFINES@", "\n".join(defines)).replace("@FUNCTIONS@", "".join(functions))
+        cls.tmp = tempfile.TemporaryDirectory()
+        source = Path(cls.tmp.name) / "harness.c"
+        binary = Path(cls.tmp.name) / "harness"
+        source.write_text(program, encoding="utf-8")
+        build = subprocess.run([compiler, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2", "-o", str(binary),
+                                str(source)], text=True, capture_output=True)
+        assert build.returncode == 0, build.stderr
+        run = subprocess.run([str(binary)], text=True, capture_output=True, check=True)
+        cls.results = []
+        current = None
+        for line in run.stdout.splitlines():
+            key, value = line.split()
+            if key == "base":
+                current = {}
+                cls.results.append(current)
+            else:
+                current[key] = value
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def expect(self, name, state):
+        self.assertEqual(len(self.results), 2)
+        for index, result in enumerate(self.results):
+            with self.subTest(case=name, base=index):
+                self.assertEqual(result[name], state)
+
+    def test_zygote_restart_loop_from_init_still_trips(self):
+        self.expect("init_six_in_a_minute", "safemode")
+        self.expect("init_five_in_a_minute", "armed")
+        self.expect("init_six_spread_over_65s", "armed")
+
+    def test_other_parents_released_in_time_never_count(self):
+        self.expect("other_parent_answered_50", "armed")
+        self.expect("boot_two_zygotes_and_30_others", "armed")
+
+    def test_timeouts_count_and_only_once(self):
+        self.expect("other_parent_six_timeouts", "safemode")
+        self.expect("other_parent_five_timeouts", "armed")
+        self.expect("init_six_timeouts", "safemode")
+        self.expect("init_three_timeouts_once_each", "armed")
+        self.expect("three_init_three_timeouts", "safemode")
 
 
 class WiringTest(unittest.TestCase):

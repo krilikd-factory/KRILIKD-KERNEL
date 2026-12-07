@@ -3,8 +3,8 @@
 Opt-in kernel helper for the KriZygisk monitor, a root user-space daemon that
 injects into Zygote with ptrace. The gate lets the monitor catch Zygote right
 after `execve()` without ptrace-tracing `init` for the whole boot. It is
-**off by default** in every build and, when built in, does nothing until a
-monitor connects and arms it.
+built in only when a build selects it (table below; scheduled builds never do)
+and, when built in, does nothing until a monitor connects and arms it.
 
 Reviewed families: `android14-6.1`, `android15-6.6`, `android16-6.12`
 (source checked against 6.1.157, 6.6.118 and 6.12.69). Other families skip the
@@ -14,7 +14,7 @@ step with a warning.
 
 | Entry point | Setting | Default |
 |---|---|---|
-| `main.yml` (Build Kernels) | `compatibility_patches` = `both+exec-gate`, `ptrace+exec-gate`, `unicode+exec-gate` or `none+exec-gate` | `both` (gate off) |
+| `main.yml` (Build Kernels) | `compatibility_patches` = `both+exec-gate`, `ptrace+exec-gate`, `unicode+exec-gate` or `none+exec-gate` | `both+exec-gate` (gate built in) |
 | `asb-kernel-topic.yml` (ASB group build) | `krilikd_exec_gate: true` | `false` |
 | Update Check / known-good | feature token `EXECGATE` in the recorded `feature_set` | absent |
 
@@ -52,14 +52,27 @@ unaffected; it adds no module parameters, debugfs, procfs or sysfs files.
 - **Bounded hold.** A gated task waits at most **3000 ms** (killable). If the
   monitor does not release it in time, it continues and the timeout is counted
   and logged (`pr_warn_ratelimited`).
+- **Every gated exec is logged.** One `pr_info_ratelimited` line per gated
+  exec names the task, its parent and whether it counts towards safe mode:
+  `krilikd_exec_gate: gated pid 812 (main), parent 1 (init), path 0, counted`.
 - **Release on close.** Closing the device - including the monitor crashing or
   being killed - disarms the gate, forgets the watch list, drops queued events
   and lets every held task continue immediately.
-- **Safe mode.** If a 6th exec would be gated within a sliding **60 s** window
-  (that is, more than 5), the gate releases every held task and switches itself
-  off for the rest of the boot (one `pr_warn`, one `safemode` event). `arm` then
-  fails with `EPERM`. This stops a Zygote crash loop from being slowed down
-  by the gate.
+- **Safe mode.** If a 6th *counted* exec arrives within a sliding **60 s**
+  window (that is, more than 5), the gate releases every held task and switches
+  itself off for the rest of the boot (one `pr_warn`, one `safemode` event).
+  `arm` then fails with `EPERM`. This stops a Zygote crash loop from being
+  slowed down by the gate. What counts:
+  - a gated exec whose parent is init (PID 1): that is how Zygote is started
+    and restarted, so 6 Zygote (re)starts within a minute still trip safe mode;
+  - any other gated exec only if the monitor lets it run into the 3000 ms
+    timeout (the monitor stopped answering).
+
+  A watched binary that some other process runs again (a shell tool, another
+  Zygisk helper) and that the monitor releases in time is gated as before but
+  does not count. Until 2026-12-07 every gated exec counted, which put the gate
+  into safe mode on every boot of a device where such execs happen while the
+  monitor keeps the gate armed.
 - **Fail open on errors.** If the per-exec record cannot be allocated
   (`GFP_ATOMIC`), `task_work_add()` fails, or the event queue (16 entries) is
   full, the task is not gated and just runs.

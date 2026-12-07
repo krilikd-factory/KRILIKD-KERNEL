@@ -22,7 +22,7 @@ vendor/device tree and boot-tested stock KMI data. ASB remains the policy owner.
   slot) or `krilikd_exec_gate` in the ASB group build. `All`, scheduled builds and existing
   known-good compositions do not get it; Update Check carries the token when it is recorded.
 - Fail-safe: inert without an armed root monitor, 3000 ms hold cap, release on close/monitor
-  death, safe mode after more than 5 gated execs in 60 s, fail open on allocation/task_work errors.
+  death, safe mode after more than 5 counted gated execs in 60 s (started by init, or not released in time), fail open on allocation/task_work errors.
   No exported symbols, so KMI and the KMI CRC guard are unaffected.
 - Verified here: arm64 clang `W=1`/`WERROR`/`CFI_CLANG` compile against upstream 6.1.157,
   6.6.118 and 6.12.69, and a QEMU x86_64 6.12.69 run with KASAN/lockdep (protocol and race

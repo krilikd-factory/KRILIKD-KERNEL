@@ -94,7 +94,7 @@ Fail-safe by construction:
 - Nothing is held unless a monitor has the device open (root, `CAP_SYS_ADMIN`, one opener) **and** has armed it; Android boots exactly as without it otherwise.
 - A held task waits at most **3000 ms** (killable) and then runs; timeouts are counted and logged.
 - Closing the device, including the monitor crashing or being killed, disarms the gate and releases every held task at once.
-- More than 5 gated execs within 60 s switch the gate off for the rest of the boot (safe mode), so a Zygote crash loop is never slowed down by it.
+- More than 5 counted gated execs within 60 s switch the gate off for the rest of the boot (safe mode), so a Zygote crash loop is never slowed down by it. An exec counts when init started it (a Zygote start or restart) or when the monitor did not release it in time; a watched binary that another process runs again and that the monitor releases in time does not count.
 - Allocation, `task_work` or event-queue failures mean "do not hold".
 - Built in only, no exported symbols and no shared type changes: the KMI and the KMI CRC guard are unaffected. No module parameters, debugfs, procfs or sysfs files.
 

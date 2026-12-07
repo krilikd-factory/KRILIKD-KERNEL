@@ -14,9 +14,12 @@
  *   - a gated task waits at most KXG_TIMEOUT_MS (killable) and then runs;
  *   - closing the device (including monitor death) disarms the gate, forgets
  *     the watch list and releases every held task;
- *   - more than KXG_SAFEMODE_MAX_GATED gated execs inside
+ *   - more than KXG_SAFEMODE_MAX_GATED counted execs inside
  *     KXG_SAFEMODE_WINDOW_MS trip a one-way safe mode for the rest of the
- *     boot: every held task is released and nothing is gated again;
+ *     boot: every held task is released and nothing is gated again.  An exec
+ *     counts when init (PID 1) started it - a Zygote (re)start - or when the
+ *     monitor let it hit the hold timeout; a watched binary run again by
+ *     another process and released in time by the monitor does not count;
  *   - an allocation, task_work or event-queue failure in the exec path means
  *     "do not gate": the process simply runs.
  *
@@ -49,6 +52,7 @@
 #include <linux/mutex.h>
 #include <linux/poll.h>
 #include <linux/printk.h>
+#include <linux/rcupdate.h>
 #include <linux/refcount.h>
 #include <linux/sched.h>
 #include <linux/slab.h>
@@ -85,6 +89,7 @@ struct kxg_rec {
 	struct completion done;
 	refcount_t refs;
 	pid_t pid;
+	bool charged;	/* already counted towards safe mode */
 };
 
 enum kxg_kind {
@@ -122,6 +127,44 @@ static unsigned int kxg_window_count;
 static unsigned long kxg_gated;
 static unsigned long kxg_timeouts;
 
+/*
+ * Safe-mode accounting.  Charge one exec at @now to the sliding window.
+ * Returns true, without recording it, when the window already holds
+ * KXG_SAFEMODE_MAX_GATED charges younger than KXG_SAFEMODE_WINDOW_MS: this
+ * charge is one too many and the caller trips safe mode.  Pure bookkeeping,
+ * no locking of its own: the caller holds kxg_lock.
+ */
+static bool kxg_charge_locked(unsigned long now)
+{
+	if (kxg_window_count == KXG_SAFEMODE_MAX_GATED &&
+	    time_before(now, kxg_window[kxg_window_pos] +
+			     msecs_to_jiffies(KXG_SAFEMODE_WINDOW_MS)))
+		return true;
+	kxg_window[kxg_window_pos] = now;
+	kxg_window_pos = (kxg_window_pos + 1) % KXG_SAFEMODE_MAX_GATED;
+	if (kxg_window_count < KXG_SAFEMODE_MAX_GATED)
+		kxg_window_count++;
+	return false;
+}
+
+/*
+ * Which gated execs count towards safe mode: one whose parent is init - the
+ * way Zygote is (re)started - is charged as soon as it is gated; any other is
+ * charged only if the monitor lets it run into the hold timeout.  A watched
+ * binary that another process runs again (a shell tool, a Zygisk helper) and
+ * that the monitor releases in time therefore never trips safe mode, while a
+ * Zygote crash loop or a monitor that stopped answering still does.
+ */
+static bool kxg_charge_at_exec(bool parent_is_init)
+{
+	return parent_is_init;
+}
+
+static bool kxg_charge_at_timeout(bool charged, bool timed_out)
+{
+	return timed_out && !charged;
+}
+
 static void kxg_put(struct kxg_rec *rec)
 {
 	if (refcount_dec_and_test(&rec->refs))
@@ -140,11 +183,28 @@ static void kxg_release_all_locked(void)
 	}
 }
 
+/* Caller holds kxg_lock: switch the gate off for the rest of the boot. */
+static void kxg_trip_locked(void)
+{
+	kxg_safemode = true;
+	kxg_armed = false;
+	kxg_safemode_notify = true;
+	kxg_release_all_locked();
+}
+
+static void kxg_tripped(void)
+{
+	pr_warn("more than %d counted gated execs within %d s: safe mode for the rest of this boot, all held tasks released\n",
+		KXG_SAFEMODE_MAX_GATED, KXG_SAFEMODE_WINDOW_MS / 1000);
+	wake_up_interruptible(&kxg_read_wq);
+}
+
 /* Runs in the exec'd task before it returns to user space; may sleep. */
 static void kxg_task_work(struct callback_head *head)
 {
 	struct kxg_rec *rec = container_of(head, struct kxg_rec, work);
 	bool timed_out = false;
+	bool tripped = false;
 	bool owned = false;
 	long left;
 
@@ -160,12 +220,20 @@ static void kxg_task_work(struct callback_head *head)
 			timed_out = true;
 			kxg_timeouts++;
 		}
+		/* The monitor did not answer: this exec counts after all. */
+		if (kxg_charge_at_timeout(rec->charged, timed_out) && !kxg_safemode &&
+		    kxg_charge_locked(jiffies)) {
+			kxg_trip_locked();
+			tripped = true;
+		}
 	}
 	spin_unlock(&kxg_lock);
 
 	if (timed_out)
 		pr_warn_ratelimited("pid %d not released within %d ms; continuing\n",
 				    rec->pid, KXG_TIMEOUT_MS);
+	if (tripped)
+		kxg_tripped();
 	if (owned)
 		kxg_put(rec);	/* the gate's reference */
 	kxg_put(rec);		/* the task_work's reference */
@@ -189,10 +257,15 @@ static int kxg_match_locked(const char *name)
 static void kxg_probe(void *data, struct task_struct *p, pid_t old_pid,
 		      struct linux_binprm *bprm)
 {
+	struct task_struct *parent;
+	char pcomm[TASK_COMM_LEN];
 	struct kxg_rec *rec;
 	const char *name;
 	bool queued = false;
 	bool tripped = false;
+	bool counted;
+	pid_t ppid;
+	pid_t pid;
 	int index;
 
 	if (!READ_ONCE(kxg_armed) || p != current || !bprm)
@@ -213,7 +286,17 @@ static void kxg_probe(void *data, struct task_struct *p, pid_t old_pid,
 	INIT_LIST_HEAD(&rec->node);
 	init_completion(&rec->done);
 	refcount_set(&rec->refs, 2);
-	rec->pid = task_pid_nr(p);
+	pid = task_pid_nr(p);
+	rec->pid = pid;
+
+	/* Who started it: init for a Zygote (re)start, anything else otherwise. */
+	rcu_read_lock();
+	parent = rcu_dereference(p->real_parent);
+	ppid = task_tgid_nr(parent);
+	strscpy(pcomm, parent->comm, sizeof(pcomm));
+	rcu_read_unlock();
+	counted = kxg_charge_at_exec(ppid == 1);
+
 	init_task_work(&rec->work, kxg_task_work);
 	if (task_work_add(p, &rec->work, TWA_RESUME)) {
 		kfree(rec);
@@ -229,21 +312,13 @@ static void kxg_probe(void *data, struct task_struct *p, pid_t old_pid,
 		/* Disarmed, closed or reconfigured meanwhile: do not gate. */
 	} else if (kxg_ev_count == KXG_MAX_EVENTS) {
 		/* Never hold a task the monitor cannot be told about. */
-	} else if (kxg_window_count == KXG_SAFEMODE_MAX_GATED &&
-		   time_before(jiffies, kxg_window[kxg_window_pos] +
-					msecs_to_jiffies(KXG_SAFEMODE_WINDOW_MS))) {
-		kxg_safemode = true;
-		kxg_armed = false;
-		kxg_safemode_notify = true;
-		kxg_release_all_locked();
+	} else if (counted && kxg_charge_locked(jiffies)) {
+		kxg_trip_locked();
 		tripped = true;
 	} else {
 		struct kxg_event *ev;
 
-		kxg_window[kxg_window_pos] = jiffies;
-		kxg_window_pos = (kxg_window_pos + 1) % KXG_SAFEMODE_MAX_GATED;
-		if (kxg_window_count < KXG_SAFEMODE_MAX_GATED)
-			kxg_window_count++;
+		rec->charged = counted;
 		kxg_gated++;
 		list_add_tail(&rec->node, &kxg_pending);
 		ev = &kxg_events[(kxg_ev_head + kxg_ev_count) % KXG_MAX_EVENTS];
@@ -259,11 +334,16 @@ static void kxg_probe(void *data, struct task_struct *p, pid_t old_pid,
 		complete_all(&rec->done);
 		kxg_put(rec);
 	}
-	if (tripped)
-		pr_warn("more than %d gated execs within %d s: safe mode for the rest of this boot, all held tasks released\n",
-			KXG_SAFEMODE_MAX_GATED, KXG_SAFEMODE_WINDOW_MS / 1000);
-	if (queued || tripped)
+	if (queued) {
+		pr_info_ratelimited("gated pid %d (%s), parent %d (%s), path %d, %s\n",
+				    pid, p->comm, ppid, pcomm, index,
+				    counted ? "counted" : "counted only on timeout");
 		wake_up_interruptible(&kxg_read_wq);
+	} else if (tripped) {
+		pr_info_ratelimited("safe mode tripped by pid %d (%s), parent %d (%s)\n",
+				    pid, p->comm, ppid, pcomm);
+		kxg_tripped();
+	}
 }
 
 static bool kxg_readable(void)

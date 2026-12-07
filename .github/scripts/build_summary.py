@@ -111,7 +111,7 @@ FEATURE_GUIDE = {
     "EXECGATE": (
         "Adds the built-in /dev/krilikd_exec_gate misc device (root, CAP_SYS_ADMIN, one opener) and a sched_process_exec probe; a connected monitor can hold a task that exec'd one of at most 8 exact paths until it releases it.",
         "No scheduler, frequency or power policy. While disarmed the exec path pays one flag check; a held task waits at most 3000 ms.",
-        "Fail-safe: nothing is gated without a connected, armed monitor; close or monitor death releases every held task; more than 5 gated execs within 60 s turn the gate off until reboot. Zygote/KriZygisk behavior requires on-device validation."),
+        "Fail-safe: nothing is gated without a connected, armed monitor; close or monitor death releases every held task; more than 5 counted gated execs (started by init, or not released in time) within 60 s turn the gate off until reboot. Zygote/KriZygisk behavior requires on-device validation."),
 }
 
 ASB_CONTROL_GUIDE = (
@@ -568,7 +568,7 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
     if gate_sha:
         lines += ["### 🚪 KRILIKD exec gate (opt-in)", "",
                   f"Built-in source SHA-256 `{md(gate_sha)}`; no exported symbols. `/dev/krilikd_exec_gate` starts disarmed with an empty watch list; "
-                  "3000 ms hold cap, release on close, safe mode after more than 5 gated execs in 60 s. Zygote/KriZygisk behavior is not attested by the build.", ""]
+                  "3000 ms hold cap, release on close, safe mode after more than 5 counted gated execs (started by init, or not released in time) in 60 s. Zygote/KriZygisk behavior is not attested by the build.", ""]
 
     sdp_sha = env.get("OPLUS_SDP_900MA_PATCH_SHA256")
     if sdp_sha:
