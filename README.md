@@ -44,12 +44,12 @@ The group workflow currently targets four **4 KB** builds, using KernelSU-Next b
 
 | Device | Kernel family and version | GKI patch level |
 |---|---|---|
-| **OnePlus 12 / OnePlus Ace 5** | `android14-6.1.157` | `2025-12` |
+| **OnePlus 12** | `android14-6.1.157` | `2025-12` |
 | **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` |
 | **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` |
 | **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12.38` | `2025-09` |
 
-The **Ace 5** uses the OnePlus 12 build. Check it against your firmware and hardware revision: sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches the kernel on your phone (see below). The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
+The 6.1 build is generic GKI built from AOSP common, not from OnePlus sources, and is not confirmed on any phone yet. It does **not** boot on the **Ace 5 / 13R** (bootloop at the ColorOS logo, report 07.12.2026), and its installer stops on those models; for root there use KernelSU-Next in LKM mode on the stock kernel. A device-source build for Ace 5 / 13R is being prepared. Sharing a GKI family alone does not guarantee a successful boot. The two 6.12 builds differ by sublevel: pick the one whose version matches the kernel on your phone (see below). The number after `android` in the kernel name identifies the GKI branch and can differ from your phone's Android version.
 
 Find the running kernel in device settings or with:
 

@@ -30,7 +30,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03) | 🧪 built in CI — the previous 6.12 build runs on the author's phone, this one is not flashed yet |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09) | 🧪 built in CI — check that it boots on yours |
 | **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 built in CI — check that it boots on yours |
-| **OnePlus 12 / Ace 5** | `6.1.157-android14` (2025-12) | 🧪 built in CI — check that it boots on yours |
+| **OnePlus 12** | `6.1.157-android14` (2025-12) | 🧪 built in CI, not confirmed on a device; does not boot on Ace 5 / 13R (07.12) |
 
 ### 🧩 What is inside
 
@@ -55,7 +55,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 | `6.12.69-…-KRILIKD-AnyKernel3.zip` | Kernel for OnePlus 15 / 15R |
 | `6.12.38-…-KRILIKD-AnyKernel3.zip` | Kernel for OnePlus 15R / Ace 6T (firmware on 6.12.38) |
 | `6.6.118-…-KRILIKD-AnyKernel3.zip` | Kernel for Ace 6 |
-| `6.1.157-…-KRILIKD-AnyKernel3.zip` | Kernel for OnePlus 12 / Ace 5 |
+| `6.1.157-…-KRILIKD-AnyKernel3.zip` | Kernel for OnePlus 12 |
 | `KernelSU_Next_v3.4.2-404-…_33759-release.apk` | KernelSU-Next manager, the same version code as the kernels |
 | `NoMount-Metamodule-v2.3.1-….zip` | NoMount metamodule (install in the manager) |
 | `VPNHide-Builtin-Module-v1.3.1-….zip` | Companion for the built-in VPN Hide (do **not** add `vpnhide-kmod` on top) |
@@ -92,7 +92,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03) | 🧪 собрано в CI — прошлая сборка 6.12 работает у автора, эту он ещё не прошивал |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09) | 🧪 собрано в CI — загрузку проверьте у себя |
 | **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 собрано в CI — загрузку проверьте у себя |
-| **OnePlus 12 / Ace 5** | `6.1.157-android14` (2025-12) | 🧪 собрано в CI — загрузку проверьте у себя |
+| **OnePlus 12** | `6.1.157-android14` (2025-12) | 🧪 собрано в CI, на устройстве не подтверждено; не загружается на Ace 5 / 13R (07.12) |
 
 ### 🧩 Что внутри
 
@@ -117,7 +117,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 | `6.12.69-…-KRILIKD-AnyKernel3.zip` | Ядро для OnePlus 15 / 15R |
 | `6.12.38-…-KRILIKD-AnyKernel3.zip` | Ядро для OnePlus 15R / Ace 6T (прошивка на 6.12.38) |
 | `6.6.118-…-KRILIKD-AnyKernel3.zip` | Ядро для Ace 6 |
-| `6.1.157-…-KRILIKD-AnyKernel3.zip` | Ядро для OnePlus 12 / Ace 5 |
+| `6.1.157-…-KRILIKD-AnyKernel3.zip` | Ядро для OnePlus 12 |
 | `KernelSU_Next_v3.4.2-404-…_33759-release.apk` | Менеджер KernelSU-Next, тот же version code, что у ядер |
 | `NoMount-Metamodule-v2.3.1-….zip` | Метамодуль NoMount (ставится через менеджер) |
 | `VPNHide-Builtin-Module-v1.3.1-….zip` | Компаньон встроенного VPN Hide (`vpnhide-kmod` поверх **не** ставить) |

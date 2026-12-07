@@ -15,7 +15,7 @@ GitHub release with the files and the "What changed since the previous release" 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
 - **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
 - **Ace 6**: `6.6.118-android15` (2026-01)
-- **OnePlus 12 / Ace 5**: `6.1.157-android14` (2025-12)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
 
 [Full notes](docs/releases/krilikd-2026.12.06.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.06)
 
@@ -28,7 +28,7 @@ GitHub release with the files and the "What changed since the previous release" 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
 - **OnePlus 15R / Ace 6T** 🆕: `6.12.38-android16` (2025-09)
 - **Ace 6**: `6.6.118-android15` (2026-01)
-- **OnePlus 12 / Ace 5**: `6.1.157-android14` (2025-12)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
 
 [Full notes](docs/releases/krilikd-2026.12.05.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.05)
 
@@ -38,7 +38,7 @@ GitHub release with the files and the "What changed since the previous release" 
 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
 - **Ace 6**: `6.6.118-android15` (2026-01)
-- **OnePlus 12 / Ace 5**: `6.1.157-android14` (2025-12)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
 
 [Full notes](docs/releases/krilikd-2026.12.04.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.04)
 
@@ -48,6 +48,6 @@ GitHub release with the files and the "What changed since the previous release" 
 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
 - **Ace 6**: `6.6.118-android15` (2026-01)
-- **OnePlus 12 / Ace 5**: `6.1.157-android14` (2025-12)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
 
 [Full notes](docs/releases/krilikd-2026.12.02.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.02)
