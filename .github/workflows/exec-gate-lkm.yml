@@ -120,7 +120,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the modules that were built and verified
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: exec-gate-lkm-*
           path: bundle
