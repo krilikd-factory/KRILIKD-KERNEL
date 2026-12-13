@@ -188,6 +188,37 @@ jobs:
             -f kernel_build_version=6.12.x-android16 -f oneplus_branch="$OP_BRANCH" "${build_args[@]}"
           echo "Started a kernel_source=oneplus candidate from \`$OP_BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
 
+      # Once per OnePlus tip (same gate as the candidate above): tell the owner in a
+      # Telegram DM, so a source drop for the phone's firmware is not missed.
+      - name: Tell the owner that OnePlus source is out
+        if: steps.opstart.outcome == 'success'
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.KRILIKD_TG_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+          TG_OWNER: ${{ secrets.KRILIKD_TG_OWNER }}
+          TG_GROUP: "@KRILIKD"
+        shell: bash
+        run: |
+          set -uo pipefail
+          [ -n "$TG_TOKEN" ] || { echo "::warning::No Telegram bot token; owner not notified."; exit 0; }
+          api="https://api.telegram.org/bot${TG_TOKEN}"
+          owner="$TG_OWNER"
+          if [ -z "$owner" ]; then
+            owner="$(curl -s --retry 3 --form-string chat_id="$TG_GROUP" "$api/getChatAdministrators" \
+              | jq -r '.result[]? | select(.status == "creator") | .user.id' | head -n 1)"
+          fi
+          if [ -z "$owner" ] || [ "$owner" = null ]; then
+            echo "::warning::No owner chat id (set KRILIKD_TG_OWNER)."; exit 0
+          fi
+          text="$(jq -r '"🟢 OnePlus выложил исходники ядра для прошивки телефона\nВетка: \(.oneplus.branch)\nЯдро: 6.12.\(.oneplus.sublevel)\nКандидат kernel_source=oneplus уже собирается — проверьте загрузку перед использованием."' update-summary.json)"
+          if curl -s --retry 3 --form-string chat_id="$owner" --form-string text="$text" \
+              --form-string reply_markup='{"inline_keyboard":[[{"text":"Открыть проверку","url":"'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"'"}]]}' \
+              "$api/sendMessage" | jq -e '.ok' >/dev/null; then
+            echo "Owner notified in Telegram about \`$(jq -r '.oneplus.branch' update-summary.json)\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Telegram DM about OnePlus source failed."
+          fi
+
       - name: Remember the OnePlus candidate
         if: steps.opstart.outcome == 'success'
         uses: actions/cache/save@v6
