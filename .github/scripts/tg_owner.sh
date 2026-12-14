@@ -5,6 +5,8 @@
 set -uo pipefail
 api="https://api.telegram.org/bot${TG_TOKEN}"
 owner="${TG_OWNER:-}"
+# The numeric part of the token is the bot's own id; getChat calls that a private chat too.
+[ "$owner" = "${TG_TOKEN%%:*}" ] && { echo "::warning::KRILIKD_TG_OWNER holds the bot's own id; using the creator of ${TG_GROUP}." >&2; owner=""; }
 if [ -n "$owner" ]; then
   type="$(curl -s --retry 3 --form-string chat_id="$owner" "$api/getChat" | jq -r '.result.type // empty' 2>/dev/null)"
   if [ "$type" != private ]; then

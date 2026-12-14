@@ -42,7 +42,7 @@ jobs:
             local method="$1" r; shift
             r="$(curl -s --retry 3 --form-string chat_id="$owner" --form-string parse_mode=HTML "$@" "$api/$method")"
             jq -e '.ok == true' >/dev/null 2>&1 <<< "$r" && return 0
-            echo "::warning::Telegram $method: $(jq -r '"\(.error_code // "?") \(.description // "?")"' <<< "$r" 2>/dev/null)"
+            echo "::warning::Telegram $method: $(jq -r '"\(.error_code // "?") \(.description // "?")"' <<< "$r" 2>/dev/null || printf '%.200s' "$r")"
             return 1
           }
           declare -A seen
