@@ -39,7 +39,7 @@ jobs:
         run: |
           case "$SOURCE_RUN" in ''|*[!0-9]*) exit 1;; esac
           gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,status --jq 'select(.workflowName == "KRILIKD · ASB group build" and .status == "completed")' | grep -q .
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: ${{ inputs.build_runs == '' }}
         with:
           github-token: ${{ github.token }}
