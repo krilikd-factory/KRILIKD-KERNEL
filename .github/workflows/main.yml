@@ -2662,11 +2662,7 @@ jobs:
         run: |
           set -uo pipefail
           api="https://api.telegram.org/bot${TG_TOKEN}"
-          owner="$TG_OWNER"
-          if [ -z "$owner" ]; then
-            owner="$(curl -s --retry 3 --form-string chat_id="$TG_GROUP" "$api/getChatAdministrators" \
-              | jq -r '.result[]? | select(.status == "creator") | .user.id' | head -n 1)"
-          fi
+          owner="$(bash .github/scripts/tg_owner.sh)"
           if [ -z "$owner" ] || [ "$owner" = null ]; then
             echo "::warning::No owner chat id (set KRILIKD_TG_OWNER, or make the bot an admin of $TG_GROUP)."
             exit 0
