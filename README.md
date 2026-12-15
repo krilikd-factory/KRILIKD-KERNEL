@@ -72,7 +72,7 @@ The group build makes six rooted kernels (KernelSU-Next by default) plus one One
 | **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` | CI-built; earlier 6.6.118 builds booted on an Ace 6 |
 | **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` | CI-built; earlier 6.12.69 builds run on a OnePlus 15 (boot-attested) |
 | **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12.38` | `2025-09` | CI-built, check that it boots |
-| **OnePlus 13R** (OnePlus source, file tag `OnePlus13R`) | `android14-6.1.157` | `2025-12` | CI-built, not confirmed on a phone |
+| **OnePlus 13R** (OnePlus source, file tag `OnePlus13R`) | `android14-6.1.157` | `2025-12` | CI-built; boots on a OnePlus 13R (user report) |
 | **OnePlus Ace 5** · new (OnePlus source, 13R branch, file tag `Ace5`) | `android14-6.1.157` | `2025-12` | CI-built, not confirmed on a phone |
 | **OnePlus 15R — No Root** (for Magisk, no manager) | `android16-6.12.69` | `2026-03` | CI-built |
 
