@@ -173,7 +173,7 @@ jobs:
       - name: Download Prefetched Stock Configs
         if: inputs.stock_config_artifact != ''
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.stock_config_artifact }}
           path: stock-configs
