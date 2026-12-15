@@ -1,0 +1,2879 @@
+name: Build Kernels
+run-name: ${{ startsWith(inputs.oneplus_branch, 'ASB-group-') && inputs.oneplus_branch || 'Build Kernels' }}
+
+permissions:
+  contents: write
+  actions: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: "Release Type (Modules = only selected companion artifacts, no kernel/release jobs)"
+        type: choice
+        options:
+          - CI
+          - Pre-Release
+          - Release
+          - Modules
+        default: CI
+      allow_version_mismatch:
+        description: "Force-load modules with mismatched symbol versions ( force check_version() to pass )"
+        type: boolean
+        default: false
+      kernel_build_version:
+        description: "Kernel Version"
+        type: choice
+        options:
+          - All
+          - 5.10.x-android12
+          - 5.10.x-android13
+          - 5.15.x-android13
+          - 5.15.x-android14
+          - 6.1.x-android14
+          - 6.6.x-android15
+          - 6.12.x-android16
+          - 6.18.x-android17
+        default: 6.12.x-android16
+      os_patch_level:
+        description: "Patch date (YYYY-MM), kernel sublevel, lts, or All (no filter)"
+        required: true
+        type: string
+        default: "2026-03"
+      page_size:
+        description: "ARM64 page size. 16k requires explicitly selecting Kernel Version 6.1.x-android14, 6.6.x-android15 or 6.12.x-android16 (All is rejected)"
+        type: choice
+        options:
+          - 4k
+          - 16k
+        default: 4k
+      brand_name:
+        description: "Kernel Branding (empty = stock version string)"
+        type: string
+        default: KRILIKD
+      keep_kmi:
+        description: "Keep stock KMI generation suffix in kernel version (fix #265)"
+        type: boolean
+        default: true
+      patch_channel:
+        description: "stable = enabled reviewed patches only; candidate = also test candidate patches scoped to this device (never auto-promoted)"
+        required: false
+        type: choice
+        options:
+          - stable
+          - candidate
+        default: stable
+      commit_mode:
+        description: "known-good = exact commits of your last build that booted (.github/known-good.json; falls back to latest when empty), latest = branch tips, verified = audited pins"
+        required: false
+        type: choice
+        options:
+          - known-good
+          - latest
+          - verified
+        default: latest
+      root_flavor:
+        description: "Root Flavor"
+        type: choice
+        options:
+          - KernelSU-Next
+          - KernelSU
+          - BakaSU
+          - SukiSU-Ultra
+          - KowSU
+          - FinaSU
+          - No Root
+          - All (KernelSU-Next + KernelSU + BakaSU)
+        default: KernelSU-Next
+      use_susfs:
+        description: "SUSFS"
+        type: boolean
+        default: true
+      use_nomount:
+        description: "NoMount"
+        type: boolean
+        default: true
+      use_bbg:
+        description: "Baseband Guard"
+        type: boolean
+        default: true
+      use_net:
+        description: "Networking"
+        type: boolean
+        default: true
+      use_ds:
+        description: "DroidSpaces"
+        type: boolean
+        default: true
+      use_ntsync:
+        description: "NTSync"
+        type: boolean
+        default: true
+      compatibility_patches:
+        description: "Compatibility patches: both, ptrace only, unicode only, or none; +exec-gate adds the opt-in KriZygisk exec gate (6.1/6.6/6.12)"
+        type: choice
+        options:
+          - both
+          - ptrace
+          - unicode
+          - none
+          - both+exec-gate
+          - ptrace+exec-gate
+          - unicode+exec-gate
+          - none+exec-gate
+        default: both+exec-gate
+      use_bpf:
+        description: "BPF Stack (BTF + eBPF + FUSE-BPF)"
+        type: boolean
+        default: true
+      kernel_source:
+        description: "Kernel source: auto = use a suitable OnePlus source (OnePlus 15, or the phone named in oneplus_branch) or fall back to AOSP with a recorded reason; aosp = Google common; oneplus = require suitable OnePlusOSS source (fail closed)"
+        type: choice
+        options:
+          - auto
+          - aosp
+          - oneplus
+        default: aosp
+      oneplus_branch:
+        description: "OnePlus phone and/or branch: empty = OnePlus 15 (6.12); oneplus_13r | ace_5 | oneplus_12 (6.1, newest branch of that phone); <phone>:<branch>; or a full oneplus/... branch"
+        required: false
+        type: string
+        default: ""
+      use_vpnhide:
+        description: "VPN Hide built into the kernel (CONFIG_VPNHIDE) + companion module"
+        type: boolean
+        default: true
+      use_usb_arsenal:
+        description: "USB Arsenal kernel side (ISO/DVD mass-storage mode; HID/NCM are already in stock GKI)"
+        type: boolean
+        default: true
+      use_perf:
+        description: "Performance: true = reviewed patches; bore = BORE only; bore_adios = BORE plus runtime-selectable ADIOS 3.3.0 (both experimental, android16-6.12 only); false = none"
+        type: choice
+        options:
+          - "true"
+          - "false"
+          - bore
+          - bore_adios
+        default: bore_adios
+      power_app_features:
+        description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (android16-6.12; all = three, both = first two)"
+        type: choice
+        options:
+          - all
+          - both
+          - rekernel
+          - wakeup-blocker
+          - sdp-900ma
+          - none
+        default: all
+      test_release_notes:
+        description: "Render release notes preview only (skip all builds + release)"
+        type: boolean
+        default: false
+  # schedule:  # nightly automatic builds disabled - user opt-in via workflow_dispatch only
+  #   - cron: "0 5 * * 1" # Monday 12am EST (5am UTC)
+
+jobs:
+  # Fork gate (#328): scheduled (cron) runs only proceed when the repo sets
+  # the Actions variable ENABLE_SCHEDULED_BUILDS=true. Forks don't copy
+  # variables, so their inherited nightly+sync crons skip (no minutes burned);
+  # workflow_dispatch is unaffected. Upstream sets the variable to 'true'.
+  resolve-sources:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      nomount_commit: ${{ steps.resolve.outputs.nomount_commit }}
+      kernelsu_commit: ${{ steps.resolve.outputs.kernelsu_commit }}
+      next_base_commit: ${{ steps.resolve.outputs.next_base_commit }}
+      kernelsu_branch: ${{ steps.resolve.outputs.kernelsu_branch }}
+      root_flavor: ${{ steps.resolve.outputs.root_flavor }}
+      root_commit: ${{ steps.resolve.outputs.root_commit }}
+      root_matrix: ${{ steps.resolve.outputs.root_matrix }}
+      susfs_commit_android12_5_10: ${{ steps.resolve.outputs.susfs_commit_android12_5_10 }}
+      susfs_commit_android13_5_10: ${{ steps.resolve.outputs.susfs_commit_android13_5_10 }}
+      susfs_commit_android13_5_15: ${{ steps.resolve.outputs.susfs_commit_android13_5_15 }}
+      susfs_commit_android14_5_15: ${{ steps.resolve.outputs.susfs_commit_android14_5_15 }}
+      susfs_commit_android14_6_1: ${{ steps.resolve.outputs.susfs_commit_android14_6_1 }}
+      susfs_commit_android15_6_6: ${{ steps.resolve.outputs.susfs_commit_android15_6_6 }}
+      susfs_commit_android16_6_12: ${{ steps.resolve.outputs.susfs_commit_android16_6_12 }}
+      susfs_commit_android12_5_10_bakasu: ${{ steps.resolve.outputs.susfs_commit_android12_5_10_bakasu }}
+      susfs_commit_android13_5_10_bakasu: ${{ steps.resolve.outputs.susfs_commit_android13_5_10_bakasu }}
+      susfs_commit_android13_5_15_bakasu: ${{ steps.resolve.outputs.susfs_commit_android13_5_15_bakasu }}
+      susfs_commit_android14_5_15_bakasu: ${{ steps.resolve.outputs.susfs_commit_android14_5_15_bakasu }}
+      susfs_commit_android14_6_1_bakasu: ${{ steps.resolve.outputs.susfs_commit_android14_6_1_bakasu }}
+      susfs_commit_android15_6_6_bakasu: ${{ steps.resolve.outputs.susfs_commit_android15_6_6_bakasu }}
+      susfs_commit_android16_6_12_bakasu: ${{ steps.resolve.outputs.susfs_commit_android16_6_12_bakasu }}
+      susfs_commit_android12_5_10_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android12_5_10_sukisu_ultra }}
+      susfs_commit_android13_5_10_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android13_5_10_sukisu_ultra }}
+      susfs_commit_android13_5_15_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android13_5_15_sukisu_ultra }}
+      susfs_commit_android14_5_15_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android14_5_15_sukisu_ultra }}
+      susfs_commit_android14_6_1_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android14_6_1_sukisu_ultra }}
+      susfs_commit_android15_6_6_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android15_6_6_sukisu_ultra }}
+      susfs_commit_android16_6_12_sukisu_ultra: ${{ steps.resolve.outputs.susfs_commit_android16_6_12_sukisu_ultra }}
+      ksu_commit: ${{ steps.resolve.outputs.ksu_commit }}
+      bakasu_commit: ${{ steps.resolve.outputs.bakasu_commit }}
+      sukisu_ultra_commit: ${{ steps.resolve.outputs.sukisu_ultra_commit }}
+      finasu_commit: ${{ steps.resolve.outputs.finasu_commit }}
+      kowsu_commit: ${{ steps.resolve.outputs.kowsu_commit }}
+      kernel_patches_commit: ${{ steps.resolve.outputs.kernel_patches_commit }}
+      anykernel3_commit: ${{ steps.resolve.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ steps.resolve.outputs.droidspaces_commit }}
+      vpnhide_commit: ${{ steps.resolve.outputs.vpnhide_commit }}
+      usb_arsenal_commit: ${{ steps.resolve.outputs.usb_arsenal_commit }}
+      extra_pins: ${{ steps.resolve.outputs.extra_pins }}
+      effective_os_patch_level: ${{ steps.resolve.outputs.effective_os_patch_level }}
+      # BORE is supported only by the android16-6.12 integration. Scheduled
+      # builds use feature_set for that family and feature_set_no_bore elsewhere.
+      feature_set: ${{ steps.features.outputs.feature_set }}
+      feature_set_no_bore: ${{ steps.features.outputs.feature_set_no_bore }}
+      pin_susfs_commit: ${{ steps.resolve.outputs.pin_susfs_commit }}
+      pin_kernel_common: ${{ steps.resolve.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ steps.resolve.outputs.pin_bbg_commit }}
+      known_good_key: ${{ steps.resolve.outputs.known_good_key }}
+      held_back: ${{ steps.resolve.outputs.held_back }}
+      commit_mode: ${{ steps.resolve.outputs.commit_mode }}
+      manager_list: ${{ steps.manager.outputs.manager_list }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate page size selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Scheduled (nightly) runs carry no inputs; default them the same
+          # as the workflow_dispatch defaults below.
+          PAGE_SIZE="${{ inputs.page_size || '4k' }}"
+          KVER="${{ inputs.kernel_build_version || 'All' }}"
+          [ "$PAGE_SIZE" = "16k" ] || exit 0
+          # Only these GKI families use a Kleaf build branch exposing
+          # --page_size (main-kernel-build-2023/2024, main-kernel-2025).
+          case "$KVER" in
+            6.1.x-android14|6.6.x-android15|6.12.x-android16) ;;
+            *)
+              echo "ERROR: page_size=16k requires kernel_build_version to be one of:" >&2
+              echo "  6.1.x-android14, 6.6.x-android15, 6.12.x-android16" >&2
+              echo "Got: '${KVER}'." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Resolve latest component commits
+        id: resolve
+        shell: bash
+        env:
+          IN_KERNEL_SOURCE: ${{ inputs.kernel_source || 'aosp' }}
+          IN_OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
+          IN_KVER: ${{ inputs.kernel_build_version }}
+          IN_ONEPLUS_BRANCH: ${{ inputs.oneplus_branch }}
+          IN_ROOT: ${{ inputs.root_flavor }}
+          IN_PATCH_CHANNEL: ${{ inputs.patch_channel || 'stable' }}
+          IN_RELEASE_TYPE: ${{ inputs.release_type }}
+          IN_BUILD_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+
+          # latest: branch tips; verified: audited pins; known-good: rollback.
+          # Never silently substitute known-good for compatible newer upstream.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            COMMIT_MODE="${{ inputs.commit_mode || 'latest' }}"
+          else
+            COMMIT_MODE="${{ inputs.commit_mode || 'verified' }}"
+          fi
+          echo "commit_mode=${COMMIT_MODE}"
+
+          # Kernel source (aosp|oneplus) + known-good set: see the script.
+          source "$GITHUB_WORKSPACE/.github/scripts/resolve_source_and_known_good.sh"
+
+          retry() {
+            local n=0
+            until [ "$n" -ge 5 ]; do
+              "$@" && return 0
+              n=$((n+1))
+              echo "retry $n/5 failed for: $*" >&2
+              sleep 5
+            done
+            return 1
+          }
+
+          resolve_sha() { # repo ref
+            retry git ls-remote "$1" "$2" | awk '{print $1; exit}'
+          }
+
+          emit() { # key value
+            if [ -z "$2" ] || ! [[ "$2" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "Failed to resolve $1 (got: ${2:-empty})" >&2
+              exit 1
+            fi
+            echo "$1=$2" >> "$GITHUB_OUTPUT"
+          }
+
+          # Audited pins. Used only when commit_mode=verified.
+          # Refreshed 2026-11-12 from reviewed Wild commit 243bb5a; this is a
+          # maintenance/security pin refresh, not a performance or battery patch.
+          # NoMount master; kernel integration and metamodule share this SHA.
+          PIN_NOMOUNT="7914458ca71dfa3a8c162fa97fdb69332db7a690"
+          # KernelSU: official main tip (dbb73665, 2026-11-12), including the
+          # profile-name path-traversal fix. KernelSU-Next has its own pin.
+          PIN_KERNELSU="dbb73665d103da40c7ecbd21ba3b5ac76eb95784"
+          # BakaSU: official main tip (516d3e87, 2026-10-31, "ksuinit: make lint
+          # check happy"). Still tracks latest despite the fa12ffd fake_state
+          # removal - the 5 older branches (12-5.10/13-5.10/13-5.15/14-5.15/
+          # 14-6.1) fs patches reference `fake_state` and will fail to link with
+          # latest BakaSU; 6.6/6.12/6.18 are unaffected. Watch those 5 families.
+          PIN_BAKASU="548d1dda060ca198823d8808804d01f5209ef4a9"
+          # SukiSU-Ultra: builtin tip (1cfa5734, 2026-10-31); defines fake_state
+          # itself and calls the susfs_def.h no_su API -> OK on tips. Note the
+          # repo's default branch (main, b8bd4b6c) is used only for SUSFS-off
+          # builds, which resolve it at run time rather than from this pin.
+          PIN_SUKISU_ULTRA="f9aa2fec23c3f4a06a935f69dc04cb85b261e7f3"
+          # FinaSU: susfs-integrated fork of the tiann restructure; pin tracks
+          # the susfs4ksu v2.3 ABI era its supercall dispatch is written against.
+          # master tip 2d5786b9 (2026-11-01, "susfs: Separate provider and
+          # operation state").
+          PIN_FINASU="14a71d953a09e0d706426a17be0f4b422893ab26"
+          # SUSFS (gitlab simonpunk/susfs4ksu): every gki-<family> branch moved
+          # one commit, "KernelSU: Fix compiler error" (2026-10-30) - a compile
+          # fix for newer KernelSU headers, no new config symbol, no ABI change.
+          # The previous refresh (2026-10-27) added the priority uid filter
+          # ("susfs: Add priority uid filter" + its "Fix UAF bugs and worker not
+          # able to run" follow-up), guarded by CONFIG_KSU_SUSFS only;
+          # susfs_is_priority_uid_filtered() lives in fs/susfs.c, so the config
+          # list still needs no change.
+          declare -A PIN_SUSFS=(
+            [susfs_commit_android12_5_10]="5436438b5cc77f146e04f71070da153dabe17a9d"
+            [susfs_commit_android13_5_10]="1bea9e8fb4a64920f068e5da43f9751dfe601199"
+            [susfs_commit_android13_5_15]="fe943d15ec6a1891f7a360bf210589bdffe4e318"
+            [susfs_commit_android14_5_15]="10751e3c83f6e63f886cd2af937fd0a34463824b"
+            [susfs_commit_android14_6_1]="69b8e734920b8f9ed885ab8d112969719698e242"
+            [susfs_commit_android15_6_6]="ec03d0c73b821afa1d5037d6d493216f59744fcb"
+            [susfs_commit_android16_6_12]="395a8c0c88d348e9fe7c14f66a456fde4653287c"
+          )
+          # BakaSU keeps its own SUSFS pin set (kept separate so it can diverge
+          # again). Values = the same verified branch tips as PIN_SUSFS.
+          declare -A PIN_SUSFS_BAKASU=(
+            [susfs_commit_android12_5_10]="5436438b5cc77f146e04f71070da153dabe17a9d"
+            [susfs_commit_android13_5_10]="1bea9e8fb4a64920f068e5da43f9751dfe601199"
+            [susfs_commit_android13_5_15]="fe943d15ec6a1891f7a360bf210589bdffe4e318"
+            [susfs_commit_android14_5_15]="10751e3c83f6e63f886cd2af937fd0a34463824b"
+            [susfs_commit_android14_6_1]="69b8e734920b8f9ed885ab8d112969719698e242"
+            [susfs_commit_android15_6_6]="ec03d0c73b821afa1d5037d6d493216f59744fcb"
+            [susfs_commit_android16_6_12]="395a8c0c88d348e9fe7c14f66a456fde4653287c"
+          )
+          # SukiSU-Ultra keeps its own SUSFS pin set too (same starting values).
+          declare -A PIN_SUSFS_SUKISU_ULTRA=(
+            [susfs_commit_android12_5_10]="5436438b5cc77f146e04f71070da153dabe17a9d"
+            [susfs_commit_android13_5_10]="1bea9e8fb4a64920f068e5da43f9751dfe601199"
+            [susfs_commit_android13_5_15]="fe943d15ec6a1891f7a360bf210589bdffe4e318"
+            [susfs_commit_android14_5_15]="10751e3c83f6e63f886cd2af937fd0a34463824b"
+            [susfs_commit_android14_6_1]="69b8e734920b8f9ed885ab8d112969719698e242"
+            [susfs_commit_android15_6_6]="ec03d0c73b821afa1d5037d6d493216f59744fcb"
+            [susfs_commit_android16_6_12]="395a8c0c88d348e9fe7c14f66a456fde4653287c"
+          )
+
+          pick() { # pinned repo ref  -> pinned when verified, else latest
+            local pinned="$1" repo="$2" ref="$3"
+            if [ "$COMMIT_MODE" = "verified" ] && [ -n "$pinned" ]; then
+              echo "$pinned"
+            else
+              resolve_sha "$repo" "$ref"
+            fi
+          }
+
+          # NoMount: known-good rollback, audited master pin, or current master.
+          # Never mix the kernel driver and companion module from dev/master.
+          emit nomount_commit "${KG_NOMOUNT:-$(pick "$PIN_NOMOUNT" https://github.com/maxsteeel/nomount.git refs/heads/master)}"
+          echo "nomount_branch=master" >> "$GITHUB_OUTPUT"
+
+          # KernelSU-Next manager - always built from the official repo's dev branch.
+          # pershoot's fork is used only for the kernel SUSFS integration (root_commit below),
+          # never for the manager. Manager always builds at latest.
+          emit kernelsu_commit "$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
+          echo "kernelsu_branch=dev" >> "$GITHUB_OUTPUT"
+
+          # Selected root implementation(s). Maps the human-facing choice
+          # (KernelSU-Next / KernelSU / BakaSU / SukiSU-Ultra / KowSU /
+          # No Root / All) to internal root-setup flavors (next / kernelsu /
+          # bakasu / sukisu-ultra / kowsu / none). 'All' emits a matrix of
+          # the three core root flavors plus each pinned commit; SukiSU-Ultra,
+          # KowSU, and No Root are opt-in only and never part of 'All'.
+          #
+          # kernelsu, bakasu, and sukisu-ultra pin in verified mode;
+          # KernelSU-Next (next) always builds at latest.
+          # With SUSFS off, every root tracks latest instead of pins:
+          # SukiSU-Ultra follows main (builtin only matters for SUSFS builds).
+          # Scheduled runs default SUSFS on (all features on, see the
+          # feature_set computation) - a nightly is a full-featured build.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SCHED_SUSFS=true
+          else
+            SCHED_SUSFS="${{ inputs.use_susfs }}"
+          fi
+          if [ "$SCHED_SUSFS" = "true" ]; then
+            KERNELSU_COMMIT="$(pick "$PIN_KERNELSU" https://github.com/tiann/KernelSU.git refs/heads/main)"
+            BAKASU_COMMIT="$(pick "$PIN_BAKASU" https://github.com/Baka-SU/BakaSU.git refs/heads/main)"
+            SUKISU_ULTRA_COMMIT="$(pick "$PIN_SUKISU_ULTRA" https://github.com/SukiSU-Ultra/SukiSU-Ultra.git refs/heads/builtin)"
+            FINASU_COMMIT="$(pick "$PIN_FINASU" https://github.com/LyraVoid/FinaSU.git refs/heads/master)"
+          else
+            KERNELSU_COMMIT="$(resolve_sha https://github.com/tiann/KernelSU.git refs/heads/main)"
+            BAKASU_COMMIT="$(resolve_sha https://github.com/Baka-SU/BakaSU.git refs/heads/main)"
+            SUKISU_ULTRA_COMMIT="$(resolve_sha https://github.com/SukiSU-Ultra/SukiSU-Ultra.git refs/heads/main)"
+            FINASU_COMMIT="$(resolve_sha https://github.com/LyraVoid/FinaSU.git refs/heads/master)"
+          fi
+          emit ksu_commit "$KERNELSU_COMMIT"
+          emit bakasu_commit "$BAKASU_COMMIT"
+          emit sukisu_ultra_commit "$SUKISU_ULTRA_COMMIT"
+          # FinaSU ships susfs kernel-side and hard-depends on it (unguarded
+          # linux/susfs.h includes), so it is only valid with SUSFS on;
+          # susfs-off finasu builds are rejected in build.yml.
+          emit finasu_commit "$FINASU_COMMIT"
+          # KowSU has no SUSFS support, so it always tracks latest on master
+          # (it can only ever run with SUSFS off — enforced below).
+          KOWSU_COMMIT="$(resolve_sha https://github.com/KOWX712/KernelSU.git refs/heads/master)"
+          emit kowsu_commit "$KOWSU_COMMIT"
+          if [ "$SCHED_SUSFS" = "true" ]; then
+            NEXT_COMMIT="$(resolve_sha https://github.com/pershoot/KernelSU-Next.git refs/heads/dev-susfs)"
+          else
+            NEXT_COMMIT="$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
+          fi
+          # known-good: the exact KernelSU-Next commit that booted.
+          if [ -n "$KG_ROOT" ] && [ "${{ inputs.root_flavor }}" = "KernelSU-Next" ]; then
+            NEXT_COMMIT="$KG_ROOT"
+            echo "[+] KernelSU-Next pinned to known-good ${NEXT_COMMIT:0:12}"
+          fi
+          # KernelSU-Next vs SUSFS API check (and known-good fallback): see the script.
+          source "$GITHUB_WORKSPACE/.github/scripts/next_susfs_api_guard.sh"
+
+          # The kernel reports 30000 + count(merge-base(KSU HEAD, upstream dev))
+          # -- see .github/actions/root-setup. The manager has to be resolved at
+          # that same upstream commit, not at the fork tip: the fork tip is a
+          # fork-only SHA with no manager CI behind it, and pairing a manager
+          # from a different commit is what let a kernel reporting 33405 sit
+          # next to a manager reporting 33442.
+          if [ "$SCHED_SUSFS" = "true" ]; then
+            # Compare within the fork first: pershoot mirrors upstream dev, and
+            # the path needs no owner:branch colon. Across-repo compare is the
+            # fallback. curl with an explicit token on purpose -- `gh` is not
+            # authenticated inside this job, which silently yielded an empty
+            # base on run 41005208268 and left the pairing to the fallback.
+            NEXT_BASE=""
+            for cmp_url in \
+              "https://api.github.com/repos/pershoot/KernelSU-Next/compare/dev...${NEXT_COMMIT}" \
+              "https://api.github.com/repos/KernelSU-Next/KernelSU-Next/compare/dev...pershoot:${NEXT_COMMIT}"; do
+              NEXT_BASE="$(curl -fsSL --max-time 30 --retry 3 \
+                -H "Authorization: Bearer ${{ github.token }}" \
+                -H "Accept: application/vnd.github+json" \
+                "$cmp_url" 2>/dev/null | jq -r '.merge_base_commit.sha // empty' 2>/dev/null || true)"
+              [[ "${NEXT_BASE:-}" =~ ^[0-9a-f]{40}$ ]] && break
+              NEXT_BASE=""
+            done
+            if [ -z "$NEXT_BASE" ]; then
+              echo "WARNING: could not resolve the pershoot dev-susfs merge base; manager tracks the fork tip" >&2
+              NEXT_BASE="$NEXT_COMMIT"
+            else
+              echo "[+] KernelSU-Next manager base ${NEXT_BASE:0:12} (merge-base with upstream dev)"
+            fi
+          else
+            NEXT_BASE="$NEXT_COMMIT"
+          fi
+          emit next_base_commit "$NEXT_BASE"
+
+          mk_entry() { # flavor variant commit produce
+            printf '{"root_flavor":"%s","variant":"%s","root_commit":"%s","produce":%s}' "$1" "$2" "$3" "$4"
+          }
+
+          # On 'schedule' there are no inputs, so the default must be the exact
+          # label the "All" arm matches below — a bare 'All' fell through to *)
+          # and failed the whole job, yet the manager step's All* glob still
+          # matched, so the two steps disagreed. Keep these in sync.
+          case "${{ inputs.root_flavor || 'All (KernelSU-Next + KernelSU + BakaSU)' }}" in
+            KernelSU)
+              echo "root_flavor=kernelsu" >> "$GITHUB_OUTPUT"
+              emit root_commit "$KERNELSU_COMMIT"
+              ROOT_MATRIX="[$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT" true)]"
+              ;;
+            KernelSU-Next)
+              echo "root_flavor=next" >> "$GITHUB_OUTPUT"
+              emit root_commit "$NEXT_COMMIT"
+              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT" true)]"
+              ;;
+            BakaSU)
+              echo "root_flavor=bakasu" >> "$GITHUB_OUTPUT"
+              emit root_commit "$BAKASU_COMMIT"
+              ROOT_MATRIX="[$(mk_entry bakasu BakaSU "$BAKASU_COMMIT" true)]"
+              ;;
+            SukiSU-Ultra)
+              echo "root_flavor=sukisu-ultra" >> "$GITHUB_OUTPUT"
+              emit root_commit "$SUKISU_ULTRA_COMMIT"
+              ROOT_MATRIX="[$(mk_entry sukisu-ultra SukiSU-Ultra "$SUKISU_ULTRA_COMMIT" true)]"
+              ;;
+            FinaSU)
+              if [ "${{ inputs.use_susfs }}" = "false" ]; then
+                echo "ERROR: FinaSU requires SUSFS — re-run with SUSFS on." >&2
+                exit 1
+              fi
+              echo "root_flavor=finasu" >> "$GITHUB_OUTPUT"
+              emit root_commit "$FINASU_COMMIT"
+              ROOT_MATRIX="[$(mk_entry finasu FinaSU "$FINASU_COMMIT" true)]"
+              ;;
+            KowSU)
+              if [ "${{ inputs.use_susfs }}" = "true" ]; then
+                echo "ERROR: KowSU does not work together with SUSFS — re-run with SUSFS off." >&2
+                exit 1
+              fi
+              echo "root_flavor=kowsu" >> "$GITHUB_OUTPUT"
+              emit root_commit "$KOWSU_COMMIT"
+              ROOT_MATRIX="[$(mk_entry kowsu KowSU "$KOWSU_COMMIT" true)]"
+              ;;
+            "No Root")
+              echo "root_flavor=none" >> "$GITHUB_OUTPUT"
+              echo "root_commit=" >> "$GITHUB_OUTPUT"
+              ROOT_MATRIX='[{"root_flavor":"none","variant":"NoRoot","root_commit":""}]'
+              ROOT_MATRIX="[$(mk_entry none NoRoot "" true)]"
+              ;;
+            "All (KernelSU-Next + KernelSU + BakaSU)")
+              # Fan out to all three root variants, each with its pinned commit.
+              ROOT_MATRIX="[$(mk_entry next KernelSU-Next "$NEXT_COMMIT" true),$(mk_entry kernelsu KernelSU "$KERNELSU_COMMIT" false),$(mk_entry bakasu BakaSU "$BAKASU_COMMIT" false)]"
+              echo "root_flavor=" >> "$GITHUB_OUTPUT"
+              echo "root_commit=" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "ERROR: unknown root_flavor '${{ inputs.root_flavor }}'" >&2
+              exit 1
+              ;;
+          esac
+          echo "root_matrix=$ROOT_MATRIX" >> "$GITHUB_OUTPUT"
+
+          # SUSFS per supported Android/kernel branch (gitlab simonpunk/susfs4ksu).
+          # Always emit the verified pinned SHA here; build.yml overrides to the
+          # latest branch tip per-variant when the root flavor is KernelSU-Next.
+          declare -A SUSFS_BRANCHES=(
+            [susfs_commit_android12_5_10]="gki-android12-5.10"
+            [susfs_commit_android13_5_10]="gki-android13-5.10"
+            [susfs_commit_android13_5_15]="gki-android13-5.15"
+            [susfs_commit_android14_5_15]="gki-android14-5.15"
+            [susfs_commit_android14_6_1]="gki-android14-6.1"
+            [susfs_commit_android15_6_6]="gki-android15-6.6"
+            [susfs_commit_android16_6_12]="gki-android16-6.12"
+          )
+          for key in "${!SUSFS_BRANCHES[@]}"; do
+            emit "$key" "$(pick "${PIN_SUSFS[$key]}" https://gitlab.com/simonpunk/susfs4ksu.git refs/heads/"${SUSFS_BRANCHES[$key]}")"
+            # Per-flavor BakaSU SUSFS pin (same branch, own pin set).
+            emit "${key}_bakasu" "$(pick "${PIN_SUSFS_BAKASU[$key]}" https://gitlab.com/simonpunk/susfs4ksu.git refs/heads/"${SUSFS_BRANCHES[$key]}")"
+            # Per-flavor SukiSU-Ultra SUSFS pin (same branch, own pin set).
+            emit "${key}_sukisu_ultra" "$(pick "${PIN_SUSFS_SUKISU_ULTRA[$key]}" https://gitlab.com/simonpunk/susfs4ksu.git refs/heads/"${SUSFS_BRANCHES[$key]}")"
+          done
+
+          # Tracked build helpers (resolved automatically, before the run)
+          emit kernel_patches_commit "${KG_KP:-$(resolve_sha https://github.com/WildKernels/kernel_patches.git refs/heads/main)}"
+          emit anykernel3_commit   "${KG_AK3:-$(resolve_sha https://github.com/WildKernels/AnyKernel3.git refs/heads/gki-2.0)}"
+          emit droidspaces_commit  "${KG_DS:-$(resolve_sha https://github.com/ravindu644/Droidspaces-OSS.git refs/heads/main)}"
+
+          # vpnhide: the newest *release* tag (the VPN Hide app ships per
+          # release; the builtin driver and its companion module must come from
+          # the same commit). Peeled (^{}) sha for annotated tags.
+          latest_tag_sha() { # repo
+            local refs tag
+            refs="$(retry git ls-remote --tags "$1")"
+            tag="$(printf '%s\n' "$refs" | sed -n 's#.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -n1)"
+            [ -n "$tag" ] || return 0
+            printf '%s\n' "$refs" | awk -v t="refs/tags/${tag}^{}" '$2==t{print $1; f=1} END{}' | head -n1 | grep . \
+              || printf '%s\n' "$refs" | awk -v t="refs/tags/${tag}" '$2==t{print $1}' | head -n1
+          }
+          VPN_SHA="${KG_VPN:-$(latest_tag_sha https://github.com/okhsunrog/vpnhide)}"
+          USB_SHA="${KG_USB:-$(resolve_sha https://github.com/ravindu644/USB-Arsenal.git refs/heads/main)}"
+          RK_SHA="${KG_RK:-$(resolve_sha https://github.com/Sakion-Team/Re-Kernel refs/heads/main)}"
+          emit vpnhide_commit     "$VPN_SHA"
+          emit usb_arsenal_commit "$USB_SHA"
+          emit rekernel_commit    "$RK_SHA"
+
+          # OEM_COMMIT (OnePlus tree: known-good or tip) and OEM_MANIFEST_PINS come from the resolver.
+          # Pins for components added after the reusable workflows' input
+          # lists were laid out travel as one JSON input (extra_pins).
+          EXTRA="$(jq -cn \
+            --arg vpnhide_commit "$VPN_SHA" \
+            --arg usb_arsenal_commit "$USB_SHA" \
+            --arg rekernel_commit "$RK_SHA" \
+            --arg kernel_source "$KERNEL_SOURCE" \
+            --arg kernel_source_requested "$REQUESTED_KERNEL_SOURCE" \
+            --arg kernel_source_fallback_reason "$KERNEL_SOURCE_FALLBACK_REASON" \
+            --arg oem_repo "$OEM_REPO" \
+            --arg oem_branch "$OEM_BRANCH" \
+            --arg oem_commit "$OEM_COMMIT" \
+            --arg oem_device "$OEM_DEVICE" --arg oem_device_explicit "$OEM_DEVICE_EXPLICIT" \
+            --arg oem_sublevel "$OEM_SUBLEVEL" --arg device "$TARGET_MODEL" --arg soc "$TARGET_SOC" \
+            --argjson oem_manifest "$OEM_MANIFEST_PINS" '$ARGS.named | del(.oem_manifest) + $oem_manifest')"
+          echo "extra_pins=${EXTRA}" >> "$GITHUB_OUTPUT"
+          echo "extra_pins: ${EXTRA}"
+
+          echo "Resolved:"
+          env | grep -E '^(nomount_commit|kernelsu_commit|kernelsu_branch|root_commit|susfs_commit_|kernel_patches_commit|anykernel3_commit|droidspaces_commit)' | sort || true
+
+      - name: Resolve manager builds for selected root flavor(s)
+        id: manager
+        # Shared implementation for both the build pipeline (main.yml) and the
+        # APK pipeline (managers.yml): .github/actions/resolve-managers.
+        uses: ./.github/actions/resolve-managers
+        with:
+          root_flavor: ${{ inputs.root_flavor }}
+          all_flavors: next,kernelsu,bakasu
+          allow_fallback: 'true'
+          root_matrix: ${{ steps.resolve.outputs.root_matrix }}
+          next_commit: ${{ steps.resolve.outputs.next_base_commit }}
+          finasu_commit: ${{ steps.resolve.outputs.finasu_commit }}
+
+      - name: Compose requested feature set
+        id: features
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Root is optional now ('No Root' builds ship no root implementation),
+          # so SUSFS on a No Root build applies kernel-side only.
+
+          # A Release/Pre-Release ships whichever manger build(s) were resolved
+          # in the manager step above (exact match per root flavor). No root
+          # restriction applies here anymore -- KernelSU-Next, KernelSU, BakaSU,
+          # SukiSU-Ultra, KowSU, FinaSU, or 'All' are all valid release targets ('No Root'
+          # ships no manager).
+
+          # Scheduled (nightly) runs carry NO inputs - the use_* booleans are
+          # empty strings, not true - so read them with schedule defaults.
+          # BORE is requested for the scheduled android16-6.12 family only:
+          # feature_set_no_bore below prevents its propagation to other families.
+          # This is a build-policy choice, not a battery/performance guarantee.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            F_SUSFS=true;  F_NOMOUNT=true; F_BBG=true;  F_NET=true
+            F_DS=true;     F_NTSYNC=true;  F_PTRACE=true; F_UNICODE=true
+            F_BPF=true;    F_PERF=true;    F_VPN=true;    F_USB=true; F_RK=true; F_AWL=true; F_SDP=true
+            F_BORE=true;   F_ADIOS=true
+            # The exec gate is opt-in only: never part of a scheduled build.
+            F_EXECGATE=false
+          else
+            F_SUSFS="${{ inputs.use_susfs }}";   F_NOMOUNT="${{ inputs.use_nomount }}"
+            F_BBG="${{ inputs.use_bbg }}";        F_NET="${{ inputs.use_net }}"
+            F_DS="${{ inputs.use_ds }}";          F_NTSYNC="${{ inputs.use_ntsync }}"
+            # The dispatch form is at GitHub's 25-input limit, so the opt-in
+            # KriZygisk exec gate rides on this choice as a "+exec-gate" suffix.
+            case "${{ inputs.compatibility_patches }}" in
+              both)    F_PTRACE=true;  F_UNICODE=true;  F_EXECGATE=false ;;
+              ptrace)  F_PTRACE=true;  F_UNICODE=false; F_EXECGATE=false ;;
+              unicode) F_PTRACE=false; F_UNICODE=true;  F_EXECGATE=false ;;
+              none)    F_PTRACE=false; F_UNICODE=false; F_EXECGATE=false ;;
+              both+exec-gate)    F_PTRACE=true;  F_UNICODE=true;  F_EXECGATE=true ;;
+              ptrace+exec-gate)  F_PTRACE=true;  F_UNICODE=false; F_EXECGATE=true ;;
+              unicode+exec-gate) F_PTRACE=false; F_UNICODE=true;  F_EXECGATE=true ;;
+              none+exec-gate)    F_PTRACE=false; F_UNICODE=false; F_EXECGATE=true ;;
+              *) echo "Unsupported compatibility_patches selection" >&2; exit 2 ;;
+            esac
+            F_BPF="${{ inputs.use_bpf }}"
+            case "${{ inputs.use_perf }}" in
+              true)  F_PERF=true;  F_BORE=false; F_ADIOS=false ;;
+              false) F_PERF=false; F_BORE=false; F_ADIOS=false ;;
+              bore)  F_PERF=true;  F_BORE=true; F_ADIOS=false ;;
+              bore_adios) F_PERF=true; F_BORE=true; F_ADIOS=true ;;
+              *) echo "Unsupported use_perf selection" >&2; exit 2 ;;
+            esac
+            # The dispatch default is bore_adios (the OP15 line), so another kernel version left on
+            # the default falls back to the reviewed perf patches instead of failing the run.
+            if [ "$F_BORE" = "true" ] && [ "${{ inputs.kernel_build_version }}" != "6.12.x-android16" ]; then
+              echo "::warning::use_perf=${{ inputs.use_perf }} is wired for Kernel Version 6.12.x-android16 only (selected: ${{ inputs.kernel_build_version }}); building with use_perf=true"
+              F_BORE=false; F_ADIOS=false
+            fi
+            F_VPN="${{ inputs.use_vpnhide }}";    F_USB="${{ inputs.use_usb_arsenal }}"
+            case "${{ inputs.power_app_features }}" in
+              all)            F_RK=true;  F_AWL=true;  F_SDP=true ;;
+              both)           F_RK=true;  F_AWL=true;  F_SDP=false ;;
+              rekernel)       F_RK=true;  F_AWL=false; F_SDP=false ;;
+              wakeup-blocker) F_RK=false; F_AWL=true;  F_SDP=false ;;
+              sdp-900ma)      F_RK=false; F_AWL=false; F_SDP=true ;;
+              none)           F_RK=false; F_AWL=false; F_SDP=false ;;
+              *) echo "Unsupported power_app_features selection" >&2; exit 2 ;;
+            esac
+          fi
+
+          # SUSFS is configured through KernelSU's Kconfig (CONFIG_KSU_SUSFS*) and driven
+          # only by KernelSU supercalls: on a No Root build (e.g. for Magisk) it compiles out
+          # and would only label the build with a feature it does not have.
+          if [ "$F_SUSFS" = "true" ] && [ "${{ inputs.root_flavor }}" = "No Root" ]; then
+            echo "::notice::SUSFS needs a KernelSU root: dropped from this No Root build"
+            F_SUSFS=false
+          fi
+
+          FEATURES=""
+          [ "$F_SUSFS" = "true" ] && FEATURES="${FEATURES}SUSFS+"
+          [ "$F_NOMOUNT" = "true" ] && FEATURES="${FEATURES}NoMount+"
+          [ "$F_BBG" = "true" ] && FEATURES="${FEATURES}BBG+"
+          [ "$F_NET" = "true" ] && FEATURES="${FEATURES}NET+"
+          [ "$F_DS" = "true" ] && FEATURES="${FEATURES}DS+"
+          [ "$F_NTSYNC" = "true" ] && FEATURES="${FEATURES}NTSync+"
+          [ "$F_PTRACE" = "true" ] && FEATURES="${FEATURES}Ptrace+"
+          [ "$F_UNICODE" = "true" ] && FEATURES="${FEATURES}Unicode+"
+          [ "$F_BPF" = "true" ] && FEATURES="${FEATURES}BPF+"
+          [ "$F_PERF" = "true" ] && FEATURES="${FEATURES}Perf+"
+          [ "$F_BORE" = "true" ] && FEATURES="${FEATURES}BORE+"
+          [ "$F_ADIOS" = "true" ] && FEATURES="${FEATURES}ADIOS+"
+          [ "$F_VPN" = "true" ] && FEATURES="${FEATURES}VPN+"
+          [ "$F_USB" = "true" ] && FEATURES="${FEATURES}USB+"
+          [ "$F_RK" = "true" ] && FEATURES="${FEATURES}RK+"
+          [ "$F_AWL" = "true" ] && FEATURES="${FEATURES}AWL+"
+          [ "$F_SDP" = "true" ] && FEATURES="${FEATURES}SDP900+"
+          [ "$F_EXECGATE" = "true" ] && FEATURES="${FEATURES}EXECGATE+"
+          FEATURES_NO_BORE="${FEATURES//BORE+/}"
+          FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
+          echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
+          echo "feature_set_no_bore=${FEATURES_NO_BORE%+}" >> "$GITHUB_OUTPUT"
+
+          # known-good pins commits, not features: say so when this dispatch
+          # turns on something the booted build did not have. Note the old
+          # 6.12 BBRv3 step was a no-op, so any NET build now carries real
+          # BBRv3 that the pre-fix known-good builds never had.
+          KG_KEY="${{ steps.resolve.outputs.known_good_key }}"
+          if [ -n "$KG_KEY" ] && [ -f .github/known-good.json ]; then
+            KG_FEATURES="$(jq -r --arg k "$KG_KEY" '.[$k].feature_set // empty' .github/known-good.json)"
+            if [ -n "$KG_FEATURES" ] && [ "$KG_FEATURES" != "${FEATURES%+}" ]; then
+              echo "::warning::Features differ from the known-good build ($KG_FEATURES -> ${FEATURES%+}). Same commits, but this is a new variant: test-boot it, then mark it known-good."
+            fi
+          fi
+
+      - name: Clone shared source repos once
+        if: inputs.use_nomount && !inputs.test_release_notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sources
+
+          # NoMount kernel sources at the resolved commit (pinned or dev tip)
+          git clone --no-checkout https://github.com/maxsteeel/nomount.git sources/nomount
+          git -C sources/nomount fetch --depth=1 origin "${{ steps.resolve.outputs.nomount_commit }}"
+          git -C sources/nomount checkout --detach "${{ steps.resolve.outputs.nomount_commit }}"
+          [ "$(git -C sources/nomount rev-parse HEAD)" = "${{ steps.resolve.outputs.nomount_commit }}" ] || \
+            { echo "NoMount clone HEAD mismatch" >&2; exit 1; }
+
+  list-manager-apks:
+    needs: resolve-sources
+    if: "github.event_name == 'workflow_dispatch' && inputs.release_type != 'Modules' && !inputs.test_release_notes && needs.resolve-sources.outputs.manager_list != ''"
+    runs-on: ubuntu-latest
+    outputs:
+      apk_list: ${{ steps.scan.outputs.apk_list }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download and scan all manager APKs
+        id: scan
+        uses: ./.github/actions/list-manager-apks
+        with:
+          manager_list: ${{ needs.resolve-sources.outputs.manager_list }}
+
+      - name: Upload all manager APKs as one cross-blob
+        uses: actions/upload-artifact@v7
+        with:
+          name: manager-apks
+          path: manager_apks/
+          if-no-files-found: warn
+
+  publish-manager-artifacts:
+    needs: list-manager-apks
+    if: "github.event_name == 'workflow_dispatch' && inputs.release_type != 'Modules' && !inputs.test_release_notes && needs.list-manager-apks.outputs.apk_list != '[]'"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJson(needs.list-manager-apks.outputs.apk_list) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download manager cross-blob
+        uses: actions/download-artifact@v8
+        with:
+          name: manager-apks
+          path: manager_apks
+          merge-multiple: true
+
+      - name: Upload ${{ matrix.item.apk }} as its own artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.item.apk }}
+          path: manager_apks/${{ matrix.item.apk }}
+          if-no-files-found: error
+
+  build-nomount-module:
+    needs: resolve-sources
+    # Scheduled (nightly) runs carry NO inputs at all - inputs.use_nomount is
+    # empty, not true - so the inner steps' `if: inputs.use_nomount` gates
+    # would skip everything and produce no metamodule artifact. Compute the
+    # effective flag once here and have the steps key off the job-level
+    # env instead of the raw input.
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes"
+    env:
+      NOMOUNT_WANTED: ${{ inputs.use_nomount || (github.event_name == 'schedule' && true) || false }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        if: env.NOMOUNT_WANTED == 'true'
+
+      - name: Clone NoMount source at pinned commit
+        id: clone
+        if: env.NOMOUNT_WANTED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMIT="${{ needs.resolve-sources.outputs.nomount_commit }}"
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "NoMount commit must be a full 40-character SHA." >&2
+            exit 2
+          fi
+          echo "NoMount commit: ${COMMIT}"
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
+
+      - name: Build NoMount metamodule (nm only, no .ko)
+        if: env.NOMOUNT_WANTED == 'true'
+        id: buildmod
+        uses: ./.github/actions/nomount-metamodule
+        with:
+          commit: ${{ steps.clone.outputs.commit }}
+
+      # NoMount's own version scheme: versionCode = commit count of the pinned history (the
+      # number upstream publishes in update.json), version "vX.Y.Z (count)". It is applied here,
+      # in the workflow, from the pinned commit itself, whatever the composite action wrote: a
+      # stale copy of the action in the repository forced versionCode=1 (the root manager then
+      # offered upstream 720 as an "update" after the first reboot), and the dev56 check that
+      # caught it failed this job - and with it every kernel build that needs it (run
+      # 43656353821). Only a real inconsistency of the pinned source still fails here.
+      - name: Apply NoMount metamodule version
+        if: env.NOMOUNT_WANTED == 'true'
+        id: nmver
+        shell: bash
+        env:
+          NOMOUNT_MODULE_DIR: ${{ steps.buildmod.outputs.module_dir }}
+          NOMOUNT_MODULE_ZIP: ${{ steps.buildmod.outputs.module_path }}
+          NOMOUNT_COMMIT: ${{ steps.clone.outputs.commit }}
+          NOMOUNT_REPO: https://github.com/maxsteeel/nomount.git
+        run: |
+          set -euo pipefail
+          prop="$NOMOUNT_MODULE_DIR/module.prop"
+          fail() { echo "::error::NoMount metamodule version: $*" >&2; exit 1; }
+          [ -f "$prop" ] || fail "module.prop is missing from the packaged metamodule"
+          [[ "$NOMOUNT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "the pinned commit is not a full SHA"
+          hist="${RUNNER_TEMP:-/tmp}/nomount-history.git"
+          rm -rf "$hist"
+          git clone --quiet --bare --filter=tree:0 "$NOMOUNT_REPO" "$hist"
+          if ! git -C "$hist" cat-file -e "${NOMOUNT_COMMIT}^{commit}" 2>/dev/null; then
+            git -C "$hist" fetch --quiet origin "$NOMOUNT_COMMIT"
+          fi
+          count="$(git -C "$hist" rev-list --count "$NOMOUNT_COMMIT")"
+          base="$(git -C "$hist" show "${NOMOUNT_COMMIT}:module/module.prop" | sed -n 's/^version=//p' | head -n 1 | tr -d '\r ')"
+          meta="$(git -C "$hist" show "${NOMOUNT_COMMIT}:update.json" | python3 -I -c 'import json, sys
+          d = json.load(sys.stdin); c = d.get("versionCode")
+          print("%s|%s" % (d.get("version", ""), c if type(c) is int else ""))')"
+          IFS='|' read -r up_ver up_code <<< "$meta" || true
+          [[ "$count" =~ ^[1-9][0-9]*$ ]] || fail "commit count '${count}' is not a positive integer"
+          [[ "$base" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "unsupported base version '${base}' in module/module.prop"
+          [[ "${up_code:-}" =~ ^[1-9][0-9]*$ ]] || fail "update.json has no positive versionCode"
+          [ "${up_ver:-}" = "$base" ] || fail "module.prop (${base}) and update.json (${up_ver:-none}) base versions differ"
+          [ "$count" -ge "$up_code" ] || fail "the pinned history (${count}) is older than its update metadata (${up_code})"
+          [ "$(grep -c '^version=' "$prop")" = 1 ] || fail "expected exactly one version= line in the packaged module.prop"
+          if [ "$(grep -c '^versionCode=' "$prop")" = 0 ]; then printf 'versionCode=\n' >> "$prop"; fi
+          [ "$(grep -c '^versionCode=' "$prop")" = 1 ] || fail "expected exactly one versionCode= line in the packaged module.prop"
+          before="$(grep -E '^(version|versionCode)=' "$prop" | tr '\n' ' ')"
+          sed -i -e "s/^version=.*/version=${base} (${count})/" -e "s/^versionCode=.*/versionCode=${count}/" "$prop"
+          code="$(sed -n 's/^versionCode=//p' "$prop" | head -n 1 | tr -d '\r')"
+          ver="$(sed -n 's/^version=//p' "$prop" | head -n 1 | tr -d '\r')"
+          [ "$code" = "$count" ] && [ "$ver" = "${base} (${count})" ] || fail "module.prop still reads version='${ver}' versionCode='${code}'"
+          if [ -n "${NOMOUNT_MODULE_ZIP:-}" ] && [ -f "$NOMOUNT_MODULE_ZIP" ]; then
+            rm -f "$NOMOUNT_MODULE_ZIP"
+            ( cd "$NOMOUNT_MODULE_DIR" && zip -qr "$NOMOUNT_MODULE_ZIP" . )
+            sha256sum "$NOMOUNT_MODULE_ZIP" > "${NOMOUNT_MODULE_ZIP}.sha256"
+          fi
+          echo "NoMount metamodule: ${before}-> version=${ver} versionCode=${code}"
+          echo "artifact=NoMount-Metamodule-${base}-${code}-${NOMOUNT_COMMIT:0:7}" >> "${GITHUB_OUTPUT:-/dev/null}"
+          if [ "${before}" != "version=${ver} versionCode=${code} " ]; then
+            echo "::notice::NoMount version applied by the workflow (the packaging action left: ${before% })"
+          fi
+          {
+            echo "### NoMount metamodule"
+            echo "\`${ver}\` · versionCode ${code} · commit \`${NOMOUNT_COMMIT:0:12}\`"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Upload NoMount metamodule
+        if: env.NOMOUNT_WANTED == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          # The artifact (and the release zip made from it) names the NoMount it carries.
+          name: ${{ steps.nmver.outputs.artifact || 'NoMount-Metamodule' }}
+          path: ${{ steps.buildmod.outputs.module_dir }}
+          if-no-files-found: error
+          compression-level: 0
+
+  build-vpnhide-module:
+    # Companion for kernels built with CONFIG_VPNHIDE=y: the VPN Hide app's
+    # userspace activator (no .ko - the driver is compiled into the kernel),
+    # built from the SAME vpnhide commit the kernel integrated. Does not gate
+    # the kernel builds or the release.
+    needs: resolve-sources
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.test_release_notes"
+    env:
+      VPNHIDE_WANTED: ${{ inputs.use_vpnhide || (github.event_name == 'schedule' && true) || false }}
+      VPNHIDE_COMMIT: ${{ needs.resolve-sources.outputs.vpnhide_commit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Fetch vpnhide at the kernel's commit
+        if: env.VPNHIDE_WANTED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VPNHIDE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "vpnhide commit must be a full SHA, got '$VPNHIDE_COMMIT'" >&2; exit 2; }
+          git init -q vpnhide
+          git -C vpnhide fetch -q --depth=1 https://github.com/okhsunrog/vpnhide "$VPNHIDE_COMMIT"
+          git -C vpnhide checkout -q --detach FETCH_HEAD
+          echo "vpnhide $(cat vpnhide/VERSION) at $VPNHIDE_COMMIT"
+
+      - name: Rust + cargo-ndk for aarch64-linux-android
+        if: env.VPNHIDE_WANTED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+          echo "NDK: ${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-none}}"
+
+      - name: Build vpnhide-builtin companion module
+        if: env.VPNHIDE_WANTED == 'true'
+        shell: bash
+        working-directory: vpnhide
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          export VPNHIDE_BUILD_VERSION="$(cat VERSION)"
+          mkdir -p "$RUNNER_TEMP/vpnhide-out"
+          python3 builtin/build.py --out "$RUNNER_TEMP/vpnhide-out/vpnhide-builtin.zip"
+          rm -rf "$RUNNER_TEMP/vpnhide-module" && mkdir -p "$RUNNER_TEMP/vpnhide-module"
+          unzip -q "$RUNNER_TEMP/vpnhide-out/vpnhide-builtin.zip" -d "$RUNNER_TEMP/vpnhide-module"
+          grep -E '^(id|version)=' "$RUNNER_TEMP/vpnhide-module/module.prop"
+          test -x "$RUNNER_TEMP/vpnhide-module/activator"
+
+      # The run summary names every companion module the run packaged, with the version the
+      # root manager will show, like the NoMount job does. Reporting only: a mismatch between
+      # the module and the fetched VERSION is a warning, never a reason to drop the module.
+      - name: Report VPN Hide module version
+        if: env.VPNHIDE_WANTED == 'true'
+        id: vhver
+        shell: bash
+        env:
+          VPNHIDE_MODULE_DIR: ${{ runner.temp }}/vpnhide-module
+        run: |
+          set -euo pipefail
+          prop="$VPNHIDE_MODULE_DIR/module.prop"
+          kv() { sed -n "s/^$1=//p" "$prop" | head -n 1 | tr -d '\r'; }
+          id="$(kv id)"; name="$(kv name)"; ver="$(kv version)"; code="$(kv versionCode)"
+          want="v$(tr -d ' \r\n' < vpnhide/VERSION 2>/dev/null || true)"
+          echo "VPN Hide module: id=${id} version=${ver} versionCode=${code} commit=${VPNHIDE_COMMIT}"
+          [ "$ver" = "$want" ] || echo "::warning::VPN Hide module.prop says version '${ver}', the fetched source says '${want}'."
+          [[ "$code" =~ ^[1-9][0-9]*$ ]] || echo "::warning::VPN Hide module.prop has no positive versionCode ('${code}')."
+          slug="$(printf '%s' "$ver" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-\+/-/g; s/^-//; s/-$//')"
+          echo "artifact=VPNHide-Builtin-Module${slug:+-$slug}-${VPNHIDE_COMMIT:0:7}" >> "${GITHUB_OUTPUT:-/dev/null}"
+          {
+            echo "### VPN Hide built-in module"
+            echo "\`${ver}\` · versionCode ${code:-none} · commit \`${VPNHIDE_COMMIT:0:12}\` · id \`${id}\` (${name})"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Upload VPN Hide built-in companion module
+        if: env.VPNHIDE_WANTED == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          # The downloaded artifact zip IS the flashable module (files at root).
+          name: ${{ steps.vhver.outputs.artifact || 'VPNHide-Builtin-Module' }}
+          path: ${{ runner.temp }}/vpnhide-module
+          if-no-files-found: error
+          compression-level: 0
+
+  build-android12-5-10:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android12')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android12-5.10.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android12_5_10_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android12_5_10_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android12_5_10) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android13-5-10:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.10.x-android13')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android13-5.10.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android13_5_10_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android13_5_10_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android13_5_10) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android13-5-15:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android13')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android13-5.15.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android13_5_15_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android13_5_15_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android13_5_15) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android14-5-15:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '5.15.x-android14')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android14-5.15.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android14_5_15_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android14_5_15_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android14_5_15) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android14-6-1:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.1.x-android14')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android14-6.1.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android14_6_1_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android14_6_1_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android14_6_1) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android15-6-6:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.6.x-android15')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android15-6.6.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android15_6_6_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android15_6_6_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android15_6_6) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android16-6-12:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.12.x-android16')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android16-6.12.json
+      # The only family with a reviewed BORE integration.
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
+      susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  build-android17-6-18:
+    needs:
+      - resolve-sources
+      - build-nomount-module
+    if: "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && inputs.release_type != 'Modules' && !inputs.test_release_notes && ((github.event_name == 'schedule' && inputs.kernel_build_version == '') || inputs.kernel_build_version == 'All' || inputs.kernel_build_version == '6.18.x-android17')"
+    strategy:
+      fail-fast: false
+      matrix:
+        root: ${{ fromJson(needs.resolve-sources.outputs.root_matrix) }}
+    uses: ./.github/workflows/prepare.yml
+    with:
+      config_file: .github/config/android17-6.18.json
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      # simonpunk/susfs4ksu has no gki-android17-6.18 branch (19 branches, newest
+      # is gki-android16-6.12), so no SUSFS pin is emitted for this family. A
+      # SUSFS-enabled 6.18 dispatch therefore fails loudly in the SUSFS resolve
+      # step rather than quietly building without the patches. KernelSU-Next
+      # only for now: the 6.18 config is still marked a placeholder family.
+      susfs_commit: ''
+      nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      root_flavor: ${{ matrix.root.root_flavor }}
+      produce_stock_configs: ${{ matrix.root.produce }}
+      root_commit: ${{ matrix.root.root_commit }}
+      variant: ${{ matrix.root.variant }}
+      ksu_branch: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+      anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+      droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      brand_name: ${{ inputs.brand_name || 'KRILIKD' }}
+      keep_kmi: ${{ inputs.keep_kmi || false }}
+      os_patch_level: ${{ needs.resolve-sources.outputs.effective_os_patch_level || inputs.os_patch_level || 'All' }}
+      allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
+      page_size: ${{ inputs.page_size || '4k' }}
+      pin_susfs_commit: ${{ matrix.root.root_flavor == 'next' && needs.resolve-sources.outputs.pin_susfs_commit || '' }}
+      pin_kernel_common: ${{ needs.resolve-sources.outputs.pin_kernel_common }}
+      pin_bbg_commit: ${{ needs.resolve-sources.outputs.pin_bbg_commit }}
+      extra_pins: ${{ needs.resolve-sources.outputs.extra_pins }}
+      patch_channel: ${{ inputs.patch_channel || 'stable' }}
+    secrets: inherit
+
+  telegram-announce:
+    # Per-family mini-release digests posted into the Wild Kernels Testing
+    # forum topics (one topic per kernel branch). Skipped families (gated
+    # off by a single-family dispatch) are dropped; ran families post even
+    # when some jobs failed - the counts carry the bad news. Non-fatal by
+    # design: a Telegram outage must never fail a build.
+    #
+    # PATCH-DATE GATE (user request 2026-10-27): announce ONLY when the
+    # dispatch's Patch date is "All" (the no-filter default) or blank
+    # (schedule runs have no inputs). Any narrowed patch date - a single
+    # YYYY-MM, a kernel sublevel, an lts string - is a targeted/test build
+    # and posts nothing, in either group. GitHub string comparison is
+    # case-insensitive, so "All" here also matches all/ALL.
+    name: Telegram Announce
+    if: ${{ !cancelled() && inputs.release_type != 'Modules' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true')) && (github.event_name != 'workflow_dispatch' || inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
+    needs:
+      - resolve-sources
+      - build-android12-5-10
+      - build-android13-5-10
+      - build-android13-5-15
+      - build-android14-5-15
+      - build-android14-6-1
+      - build-android15-6-6
+      - build-android16-6-12
+      - build-android17-6-18
+    runs-on: ubuntu-latest
+    env:
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # T7: per-family cards go into a topic only in the KRILIKD FACTORY group, and there into
+      # the Kernel/Ядро topic (t.me/KRILIKD/3042). Any other chat gets no message_thread_id
+      # (topic 3 of the group is Bugs, the old Wild Kernels table must never reach it).
+      TG_GROUP: "@KRILIKD"
+      TG_KERNEL_TOPIC: "3042"
+      # Release-only group: gets one combined "new release" card, ONLY on
+      # real Release dispatches (user request 2026-10-15) - testing/CI/
+      # nightly builds no longer post here. Chat id + forum topic id -
+      # edit here to re-route.
+      TG_TEST_CHAT: "-1002358137390"
+      TG_TEST_TOPIC: "245705"
+      # Component pins for the card's Root/Features block (release-notes
+      # parity). Empty on a failed resolve-sources - the digest degrades.
+      NOMOUNT_COMMIT: ${{ needs.resolve-sources.outputs.nomount_commit }}
+      KERNEL_PATCHES_COMMIT: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+      DROIDSPACES_COMMIT: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      SUSFS_ANDROID12_5_10: ${{ needs.resolve-sources.outputs.susfs_commit_android12_5_10 }}
+      SUSFS_ANDROID13_5_10: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_10 }}
+      SUSFS_ANDROID13_5_15: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_15 }}
+      SUSFS_ANDROID14_5_15: ${{ needs.resolve-sources.outputs.susfs_commit_android14_5_15 }}
+      SUSFS_ANDROID14_6_1: ${{ needs.resolve-sources.outputs.susfs_commit_android14_6_1 }}
+      SUSFS_ANDROID15_6_6: ${{ needs.resolve-sources.outputs.susfs_commit_android15_6_6 }}
+      SUSFS_ANDROID16_6_12: ${{ needs.resolve-sources.outputs.susfs_commit_android16_6_12 }}
+      # The run's ACTUAL feature set (resolve-sources composes it from the
+      # dispatch toggles, or all-on for nightlies) - the card lists exactly
+      # what was built, one line per feature. Empty on resolve failure =
+      # the features section is skipped, cards still post.
+      DIGEST_FEATURES: ${{ needs.resolve-sources.outputs.feature_set }}
+      # release_type dispatch input ("CI"/"Nightly"/"Pre-Release"/"Release";
+      # empty on schedule): the digest cards carry the testing/flash
+      # warning unless this is "Release".
+      RELEASE_TYPE: ${{ inputs.release_type }}
+      # Local Bot API 10.x server (rich cards: real tables, styled button
+      # rows, expandable quotes). Optional - without these secrets the job
+      # falls back to the cloud API and the plain HTML cards.
+      TG_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TG_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start local Telegram Bot API server (rich messages)
+        if: ${{ env.TG_API_ID != '' && env.TG_API_HASH != '' }}
+        run: |
+          # A bot token can be logged into only ONE bot-api server at a
+          # time. Once this container logs the bot in, every send in this
+          # job MUST go through it (cloud api.telegram.org would 401).
+          docker run -d --name tg-bot-api -p 8081:8081 \
+            -e TELEGRAM_API_ID="${TG_API_ID}" \
+            -e TELEGRAM_API_HASH="${TG_API_HASH}" \
+            -e TELEGRAM_LOCAL=true \
+            aiogram/telegram-bot-api:latest > /dev/null 2>&1 || true
+          for _attempt in $(seq 1 20); do
+            if curl -sf --max-time 5 "http://localhost:8081/bot${TG_TOKEN}/getMe" > /dev/null 2>&1; then
+              echo "TG_API=http://localhost:8081" >> "$GITHUB_ENV"
+              echo "Local Bot API server up - rich sendRichMessage cards enabled."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "WARN: local Bot API server did not come up; falling back to the cloud API (plain HTML cards)."
+
+      # --- BuildInfo-first digest input --------------------------------------
+      # The BuildInfo artifacts every successful leg ALREADY uploads carry
+      # everything the digest needs (kmi, root id/commit, kernel artifact
+      # id inside artifact_url). The announce downloads them with
+      # actions/download-artifact (runtime artifact service - not the REST
+      # jobs listing, which 502/504s on 600+ job runs) and assembles the
+      # digest input from them. Zero new artifacts. If a family failed /
+      # was cancelled (or no BuildInfo exists), the assembler exits 3 and
+      # the Post step falls back to the old REST fetch for the full
+      # picture with per-leg failure marks.
+      - name: Download BuildInfo artifacts
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*-BuildInfo'
+          path: /tmp/buildinfo
+
+      - name: Assemble digest input from BuildInfo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FR_1: ${{ needs.build-android12-5-10.result }}
+          FR_2: ${{ needs.build-android13-5-10.result }}
+          FR_3: ${{ needs.build-android13-5-15.result }}
+          FR_4: ${{ needs.build-android14-5-15.result }}
+          FR_5: ${{ needs.build-android14-6-1.result }}
+          FR_6: ${{ needs.build-android15-6-6.result }}
+          FR_7: ${{ needs.build-android16-6-12.result }}
+          FR_8: ${{ needs.build-android17-6-18.result }}
+        run: |
+          set -uo pipefail
+          results="build-android12-5-10=$FR_1,build-android13-5-10=$FR_2,build-android13-5-15=$FR_3,build-android14-5-15=$FR_4,build-android14-6-1=$FR_5,build-android15-6-6=$FR_6,build-android16-6-12=$FR_7,build-android17-6-18=$FR_8"
+          if python3 .github/scripts/assemble_digest_input.py \
+              --buildinfo-dir /tmp/buildinfo \
+              --family-results "$results" \
+              --jobs-out /tmp/jobs.json \
+              --artifacts-out /tmp/artifacts.json; then
+            echo "DIGEST_SOURCE=buildinfo" >> "$GITHUB_ENV"
+            echo "Digest input assembled from BuildInfo artifacts (no jobs API calls)."
+            # Manager deep-links: manager APK artifacts are parent-run
+            # artifacts uploaded last, so one LIGHT listing page holds
+            # them. Failure here only drops manager buttons, not the post.
+            if gh api \
+              "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100&page=1" \
+              > /tmp/artifacts_p1.json 2>/dev/null; then
+              jq -s '[.[0].artifacts[]? | {name, id}]' /tmp/artifacts_p1.json > /tmp/mgr.json
+              if [ -s /tmp/mgr.json ] && [ "$(jq length /tmp/mgr.json)" -gt 0 ]; then
+                jq -s '.[0] + .[1] | unique_by(.name)' \
+                  /tmp/artifacts.json /tmp/mgr.json > /tmp/artifacts.merged.json \
+                  && mv /tmp/artifacts.merged.json /tmp/artifacts.json \
+                  && echo "merged $(jq length /tmp/mgr.json) listing-page artifacts (manager links)."
+              fi
+            else
+              echo "WARN: manager artifacts page fetch failed; posting without manager deep-links."
+            fi
+          else
+            echo "DIGEST_SOURCE=api" >> "$GITHUB_ENV"
+            echo "BuildInfo input unusable; will fall back to the jobs API fetch."
+          fi
+
+      - name: Post per-family digests to Telegram topics
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Dispatch "Patch date" input (blank on schedule runs). The job-level
+          # if: already gates non-All values; this re-checks so a future edit to
+          # that gate can never leak a targeted patch-date build into the groups.
+          PATCH_LEVEL: ${{ inputs.os_patch_level }}
+        run: |
+          set -uo pipefail
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then
+            echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set; skipping announce."
+            exit 0
+          fi
+          # Patch-date gate: announce only for the no-filter build (Patch date
+          # "All", any casing, or blank). Narrowed patch dates are test builds.
+          case "$(printf '%s' "${PATCH_LEVEL:-All}" | tr '[:upper:]' '[:lower:]')" in
+            all|"") : ;;
+            *)
+              echo "Patch date '${PATCH_LEVEL}' is not All - targeted build, skipping Telegram announce."
+              exit 0
+              ;;
+          esac
+          RUN_ID="${{ github.run_id }}"
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${RUN_ID}"
+          NIGHTLY_URL="https://nightly.link/${{ github.repository }}/actions/runs/${RUN_ID}"
+          if [ "${DIGEST_SOURCE:-api}" != "buildinfo" ]; then
+          # Collect every page of the run's jobs (large runs exceed one page).
+          # Page-by-page with per-page retries: a monolithic `gh api
+          # --paginate` 504s on 600+ job runs and used to exit 0 silently -
+          # run 38376968944 posted NOTHING despite green families. Keep the
+          # concatenated-pages format the digest parser already tolerates.
+          : > /tmp/jobs.json
+          for page in $(seq 1 12); do
+            got=""
+            for try in 1 2 3 4 5 6 7 8; do
+              if gh api \
+                "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs?per_page=100&page=${page}" \
+                > /tmp/jobs_page.json; then got=1; break; fi
+              echo "WARN: jobs page ${page} fetch attempt ${try} failed; retrying in $((try*30))s"
+              sleep $((try*30))
+            done
+            if [ -z "$got" ]; then
+              if [ "$page" -gt 1 ]; then
+                echo "jobs fetch still failing at page ${page}; posting with partial job data (pages 1-$((page-1)))"
+                break
+              fi
+              echo "jobs fetch failed; no job data at all; skipping announce"
+              exit 0
+            fi
+            cat /tmp/jobs_page.json >> /tmp/jobs.json
+            n=$(jq '.jobs | length' /tmp/jobs_page.json)
+            [ "$n" -lt 100 ] && break
+          done
+          gh api --paginate \
+            "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+            > /tmp/artifacts.json || true
+          fi
+          # No kernels built -> nothing to announce. The gate is the
+          # artifact list: zero AnyKernel3 zips means every build failed
+          # (or nothing ran), and a card that only says "it all failed"
+          # is noise. A missing/unparseable artifact list still announces
+          # (old behavior) rather than silently dropping good builds.
+          # Accepts both shapes: gh api --paginate page objects
+          # ([{artifacts: [...]}, ...]) and the records-assembled flat
+          # array of artifact dicts ([{name, id}, ...]).
+          if [ -s /tmp/artifacts.json ] \
+             && AK3_COUNT=$(jq -s '[.[] | if type == "object" and has("artifacts") then .artifacts[]? elif type == "array" then .[] else . end | select(((.name // "") | contains("AnyKernel3")))] | length' /tmp/artifacts.json 2>/dev/null) \
+             && [ "${AK3_COUNT:-0}" -eq 0 ]; then
+            echo "No AnyKernel3 artifacts in this run - no kernels built; skipping Telegram announce."
+            exit 0
+          fi
+          # TELEGRAM_CHAT_ID may be a numeric id: ask Telegram for the chat's public username so
+          # the digest can tell whether it is the KRILIKD group (empty on any error: no topic).
+          TG_CHAT_USERNAME=""
+          case "$TG_CHAT" in
+            @*) TG_CHAT_USERNAME="$TG_CHAT" ;;
+            *) TG_CHAT_USERNAME=$(curl -s --max-time 20 --form-string "chat_id=${TG_CHAT}" \
+                 "https://api.telegram.org/bot${TG_TOKEN}/getChat" \
+                 | jq -r '.result.username // empty' 2>/dev/null || true) ;;
+          esac
+          python3 .github/scripts/telegram_digest.py \
+            --run-id "$RUN_ID" \
+            --branch "${{ github.ref_name }}" \
+            --event "${{ github.event_name }}" \
+            --run-url "$RUN_URL" \
+            --nightly-url "$NIGHTLY_URL" \
+            --chat-id "$TG_CHAT" \
+            --chat-username "$TG_CHAT_USERNAME" \
+            --group "$TG_GROUP" \
+            --kernel-topic "$TG_KERNEL_TOPIC" \
+            --test-chat "$TG_TEST_CHAT" \
+            --test-topic "$TG_TEST_TOPIC" \
+            --artifacts-file /tmp/artifacts.json \
+            < /tmp/jobs.json > /tmp/digest.out
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "digest build failed (rc=$rc); skipping announce"
+            exit 0
+          fi
+          sent=0
+          FAMILY_LINKS=""
+          FAMILY_BTN_ROWS=""
+          RICH_BTN_ROWS=""
+          while IFS= read -r -d $'\x1e' rec; do
+            [ -z "$rec" ] && continue
+            chat="${rec%%$'\t'*}"; rest="${rec#*$'\t'}"
+            topic="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+            famname="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+            rich_md="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+            html_msg="${rest%%$'\t'*}"
+            buttons="${rest#*$'\t'}"
+            RESP=""
+            if [ -n "${TG_API:-}" ]; then
+              # Rich path (Bot API 10.x sendRichMessage on the local server):
+              # tables, styled button rows, expandable quotes.
+              BODY=$(jq -nc --arg chat "$chat" --arg topic "$topic" --arg md "$rich_md" \
+                '{chat_id: ($chat|tonumber? // $chat),
+                  rich_message: {markdown: $md}}
+                 + (if $topic == "" then {} else {message_thread_id: ($topic|tonumber? // $topic)} end)')
+              RESP=$(curl -s --max-time 60 \
+                "${TG_API}/bot${TG_TOKEN}/sendRichMessage" \
+                -H 'Content-Type: application/json' -d "$BODY")
+              if ! printf '%s' "$RESP" | jq -e '.ok' > /dev/null 2>&1; then
+                echo "WARN: sendRichMessage to chat ${chat} topic ${topic} failed: $(printf '%s' "$RESP" | head -c 300)"
+                RESP=""
+              fi
+            fi
+            if [ -z "$RESP" ]; then
+              # Cloud fallback: plain HTML card + inline keyboard.
+              MK=( )
+              [ -n "$buttons" ] && MK=(--data-urlencode "reply_markup=${buttons}")
+              TH=( )
+              [ -n "$topic" ] && TH=(--data-urlencode "message_thread_id=${topic}")
+              RESP=$(curl -sf --max-time 30 \
+                "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+                --data-urlencode "chat_id=${chat}" \
+                "${TH[@]}" \
+                --data-urlencode "parse_mode=HTML" \
+                --data-urlencode "disable_web_page_preview=true" \
+                --data-urlencode "text=${html_msg}" \
+                "${MK[@]}") \
+                || { echo "WARN: telegram send to chat ${chat} topic ${topic} failed: $(printf '%s' "${RESP:-}" | head -c 300)"; continue; }
+            fi
+            sent=$((sent + 1))
+            MID=$(printf '%s' "$RESP" | jq -r '.result.message_id // empty' 2>/dev/null)
+            # Remember the in-group t.me link for the combined testing card
+            TME_USER=$(printf '%s' "$RESP" | jq -r '.result.chat.username // empty' 2>/dev/null)
+            if [ -n "$MID" ] && [ -n "$TME_USER" ]; then
+              TME_URL="https://t.me/${TME_USER}/${topic:+${topic}/}${MID}"
+              FAMILY_LINKS="${FAMILY_LINKS}<li><a href=\"${TME_URL}\">${famname}</a></li>"
+              # One button row per family card, for the combined card
+              # (JSON for the cloud path, rich markup for the rich path).
+              ROW=$(jq -nc --arg t "🔨 ${famname}" --arg u "${TME_URL}" \
+                '[{text:$t,url:$u}]' 2>/dev/null || true)
+              [ -n "$ROW" ] && FAMILY_BTN_ROWS="${FAMILY_BTN_ROWS}${ROW},"
+              RICH_BTN_ROWS="${RICH_BTN_ROWS}<tg-button-row><tg-button type=\"url\" style=\"primary\" url=\"${TME_URL}\">🔨 ${famname}</tg-button></tg-button-row>"$'\n'
+            fi
+            # Pin the digest in its topic so the latest build stays on top.
+            if [ -n "$MID" ]; then
+              curl -sf --max-time 30 \
+                "${TG_API:-https://api.telegram.org}/bot${TG_TOKEN}/pinChatMessage" \
+                -d "chat_id=${chat}" -d "message_id=${MID}" \
+                -d "disable_notification=true" > /dev/null \
+                || echo "WARN: could not pin in chat ${chat} topic ${topic} (needs pin permission)"
+            fi
+          done < /tmp/digest.out
+
+          # Combined release card: one message in the release group
+          # linking each family's digest post in the announcement group,
+          # with a t.me button row per family + the all-artifacts button.
+          # RELEASE-ONLY (user request 2026-10-15): this group hears about
+          # a build only when release_type == "Release" - testing, CI,
+          # pre-release and nightly builds post nothing here (the per-family
+          # topic cards in the announcement group still post every run).
+          if [ "${RELEASE_TYPE}" = "Release" ] && [ -n "$TG_TEST_CHAT" ] && [ -n "$TG_TEST_TOPIC" ] && [ -n "$FAMILY_LINKS" ]; then
+            # Release-only card: no testing warning is ever shown here.
+            ALL_ROW=$(jq -nc --arg u "${NIGHTLY_URL}" \
+              '[{text:"📦 All artifacts",url:$u}]' 2>/dev/null || true)
+            TEST_BTN_ROWS="${FAMILY_BTN_ROWS}${ALL_ROW}"
+            TRESP=""
+            if [ -n "${TG_API:-}" ]; then
+              # Rich combined card (same dialect as the family cards).
+              RICH_ALL="<tg-button-row><tg-button type=\"url\" style=\"success\" url=\"${NIGHTLY_URL}\">📦 All artifacts</tg-button></tg-button-row>"
+              RICH_MSG=$(printf '# 👋 New Release\n\n**Wild Kernels** — %s\n\nRun: [#%s](%s)\n\n%s\n\n%s' \
+                "${{ github.ref_name }}" "${RUN_ID}" "${RUN_URL}" \
+                "${RICH_BTN_ROWS}" "${RICH_ALL}")
+              TBODY=$(jq -nc --arg chat "$TG_TEST_CHAT" --arg topic "$TG_TEST_TOPIC" --arg md "$RICH_MSG" \
+                '{chat_id: ($chat|tonumber? // $chat),
+                  message_thread_id: ($topic|tonumber? // $topic),
+                  rich_message: {markdown: $md}}')
+              TRESP=$(curl -s --max-time 60 \
+                "${TG_API}/bot${TG_TOKEN}/sendRichMessage" \
+                -H 'Content-Type: application/json' -d "$TBODY")
+              if ! printf '%s' "$TRESP" | jq -e '.ok' > /dev/null 2>&1; then
+                echo "WARN: rich combined card failed: $(printf '%s' "$TRESP" | head -c 300)"
+                TRESP=""
+              fi
+            fi
+            if [ -z "$TRESP" ]; then
+              COMBINED=$(printf '%s' \
+                "👋 <b>Hello, new release here:</b><br>🔨 <b>Wild Kernels</b> — <code>${{ github.ref_name }}</code><br><b>Run</b>: <a href=\"${RUN_URL}\">#${RUN_ID}</a><br><ul>${FAMILY_LINKS}</ul>")
+              MK=( )
+              if [ -n "$TEST_BTN_ROWS" ]; then
+                TEST_BUTTONS=$(jq -nc --argjson rows "[${TEST_BTN_ROWS%,}]" \
+                  '{inline_keyboard:$rows}' 2>/dev/null || true)
+                [ -n "$TEST_BUTTONS" ] && MK=(--data-urlencode "reply_markup=${TEST_BUTTONS}")
+              fi
+              TRESP=$(curl -sf --max-time 30 \
+                "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+                --data-urlencode "chat_id=${TG_TEST_CHAT}" \
+                --data-urlencode "message_thread_id=${TG_TEST_TOPIC}" \
+                --data-urlencode "parse_mode=HTML" \
+                --data-urlencode "disable_web_page_preview=true" \
+                --data-urlencode "text=${COMBINED}" \
+                "${MK[@]}") \
+                || echo "WARN: combined testing card send failed"
+            fi
+            TMID=$(printf '%s' "${TRESP:-}" | jq -r '.result.message_id // empty' 2>/dev/null)
+            if [ -n "$TMID" ]; then
+              curl -sf --max-time 30 \
+                "${TG_API:-https://api.telegram.org}/bot${TG_TOKEN}/pinChatMessage" \
+                -d "chat_id=${TG_TEST_CHAT}" -d "message_id=${TMID}" \
+                -d "disable_notification=true" > /dev/null \
+                || echo "WARN: could not pin in the release group (needs pin permission)"
+            fi
+            sent=$((sent + 1))
+          else
+            echo "combined release card skipped (RELEASE_TYPE='${RELEASE_TYPE:-}' - release-only group)"
+          fi
+          echo "announced ${sent} message(s)"
+
+  held-back-issue:
+    # One GitHub issue lists every component a guard swapped for an older commit
+    # in this run (see resolve_source_and_known_good.sh: held_back). GitHub
+    # notifies the owner of a new issue and of each new comment, so a newer
+    # upstream that the build quietly did not take can no longer go unnoticed.
+    # A run with nothing held back closes the issue. Known-good rollbacks and
+    # audited verified pins are deliberate and are not reported.
+    name: Held-back components
+    if: ${{ !cancelled() && needs.resolve-sources.result == 'success' && needs.resolve-sources.outputs.commit_mode == 'latest' && inputs.release_type != 'Modules' }}
+    needs: resolve-sources
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HELD_BACK: ${{ needs.resolve-sources.outputs.held_back }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the held-back issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE="Held back: newer upstream components not taken by the build"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues 2>/dev/null || echo false)" != true ]; then
+            echo "::warning::Issues are disabled in this repository, so the owner is not notified. Enable them in Settings -> General -> Features -> Issues."
+            exit 0
+          fi
+          gh label create held-back --repo "$GITHUB_REPOSITORY" --color d93f0b \
+            --description "A guard swapped a newer upstream commit for an older one" >/dev/null 2>&1 || true
+          ghr() {
+            local i
+            for i in 1 2 3 4; do
+              if "$@"; then return 0; fi
+              sleep $((i * 15))
+            done
+            echo "::warning::GitHub API kept failing for: $*. The report is in this run's summary; the next run retries."
+            cat body.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            exit 0
+          }
+          ghr gh issue list --repo "$GITHUB_REPOSITORY" --label held-back --state open --json number --jq '.[0].number // empty' > issue_num.txt
+          NUM="$(cat issue_num.txt)"
+          if [ -z "${HELD_BACK//[[:space:]]/}" ]; then
+            if [ -n "$NUM" ]; then
+              ghr gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body "Run $RUN_URL took every component at its upstream tip. Closing."
+              ghr gh issue close "$NUM" --repo "$GITHUB_REPOSITORY"
+            fi
+            echo "Nothing held back." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "Run: $RUN_URL"
+            echo
+            echo "| Component | Upstream wanted | Built with | Reason |"
+            echo "|---|---|---|---|"
+            printf '%s\n' "$HELD_BACK" | while IFS=$'\t' read -r c w u r; do
+              [ -n "$c" ] || continue
+              echo "| $c | \`${w:0:12}\` | \`${u:0:12}\` | $r |"
+            done
+            echo
+            echo "The build stayed green because a guard chose an older commit. Check the guard against the new upstream; a wrong verdict here is how KernelSU-Next stayed on an old commit unnoticed."
+          } > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+          SIG="$(printf '%s' "$HELD_BACK" | sha256sum | cut -c1-16)"
+          printf '\n<!-- held-back-signature:%s -->\n' "$SIG" >> body.md
+          if [ -z "$NUM" ]; then
+            ghr gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label held-back --body-file body.md
+          else
+            OLD="$(ghr gh issue view "$NUM" --repo "$GITHUB_REPOSITORY" --json body --jq .body | sed -n 's/.*held-back-signature:\([0-9a-f]*\).*/\1/p' | head -n1)"
+            ghr gh issue edit "$NUM" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            if [ "$OLD" != "$SIG" ]; then
+              ghr gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            fi
+          fi
+
+  rej:
+    if: "github.event_name == 'workflow_dispatch' && inputs.release_type != 'Modules' && !inputs.test_release_notes && always()"
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    needs:
+      - build-android12-5-10
+      - build-android13-5-10
+      - build-android13-5-15
+      - build-android14-5-15
+      - build-android14-6-1
+      - build-android15-6-6
+      - build-android16-6-12
+      - build-android17-6-18
+
+    steps:
+      - name: Download Misc Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: ./downloaded-artifacts
+          pattern: "*-Rejects"
+          merge-multiple: false
+
+      - name: Process Reject Artifacts
+        run: |
+          mkdir -p aio-rejects
+
+          # Iterate over Rejects artifacts in downloaded-artifacts
+          for dir in ./downloaded-artifacts/*-Rejects; do
+              [ -d "$dir" ] || continue
+
+              dirname=$(basename "$dir")
+              original_name=${dirname%-Rejects}
+              source_dir="$dir"
+
+              if [ -d "$dir/patch-rejects" ]; then
+                source_dir="$dir/patch-rejects"
+              fi
+
+              mapfile -t rej_files < <(find "$source_dir" -type f -name '*.rej' | sort)
+              filtered_rej_files=()
+              for rej_file in "${rej_files[@]}"; do
+                rel_rej="${rej_file#"$source_dir"/}"
+                rel_name="$(basename "$rel_rej")"
+                if [ "$rel_rej" = "common/mm/rmap.c.rej" ] || [ "$rel_name" = "i2c-nomadik.c.rej" ]; then
+                  echo "Skipping $rel_rej because it is an ignored reject file"
+                  continue
+                fi
+                filtered_rej_files+=("$rej_file")
+              done
+
+              if [ "${#filtered_rej_files[@]}" -eq 0 ]; then
+                echo "Skipping $dirname because it only contains ignored reject files"
+                continue
+              fi
+
+              mkdir -p "aio-rejects/$original_name"
+
+              if [ -d "$dir/patch-rejects" ]; then
+                cp -r "$dir/patch-rejects/." "aio-rejects/$original_name/"
+              else
+                cp -r "$dir/." "aio-rejects/$original_name/"
+              fi
+
+              find "aio-rejects/$original_name" -type f -name 'i2c-nomadik.c.rej' -delete
+          done
+
+          if [ -n "$(find aio-rejects -mindepth 1 -print -quit)" ]; then
+              cd aio-rejects
+              zip -r -q -9 ../AIO-REJ.zip .
+              cd ..
+          else
+              echo "No rejects found to upload."
+          fi
+
+      - name: Rejects Summary
+        run: |
+          echo "Reject artifacts were collected locally only and are not uploaded." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload AIO-REJ Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: AIO-REJ
+          path: AIO-REJ.zip
+
+  release:
+    runs-on: ubuntu-latest
+    # always() so a skipped sibling doesn't cascade: on a single-family
+    # dispatch the other six build jobs skip, and a skipped need skips
+    # this job too, making Pre-Release/Release unreachable outside a
+    # full 7-family run. The contains() checks keep a genuinely failed
+    # or cancelled build from publishing. needs.* rather than a per-job
+    # list so a new family doesn't need editing here.
+    if: >-
+      always() && !cancelled() &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.release_type != 'Modules' &&
+      !inputs.test_release_notes &&
+      (inputs.release_type == 'Pre-Release' || inputs.release_type == 'Release') &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    permissions:
+      contents: write
+    needs:
+      - resolve-sources
+      - build-android12-5-10
+      - build-android13-5-10
+      - build-android13-5-15
+      - build-android14-5-15
+      - build-android14-6-1
+      - build-android15-6-6
+      - build-android16-6-12
+      - build-android17-6-18
+      - build-nomount-module
+      - publish-manager-artifacts
+      - notes-preview
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      new_tag: ${{ steps.tag.outputs.new_tag }}
+    steps:
+      - name: Validate Selected Builds
+        run: |
+          set -euo pipefail
+
+          failed=0
+          current_type="${{ inputs.kernel_build_version }}"
+
+          check_selected() {
+            local target="$1"
+            local job_name="$2"
+            local result="$3"
+            
+            if [[ "$current_type" == "all" || "$current_type" == "$target" ]]; then
+              if [[ "$result" != "success" ]]; then
+                echo "Required job $job_name did not succeed (result: $result)"
+                failed=1
+              fi
+            fi
+          }
+
+          check_selected "5.10.x-android12" "build-android12-5-10" "${{ needs.build-android12-5-10.result }}"
+          check_selected "5.10.x-android13" "build-android13-5-10" "${{ needs.build-android13-5-10.result }}"
+          check_selected "5.15.x-android13" "build-android13-5-15" "${{ needs.build-android13-5-15.result }}"
+          check_selected "5.15.x-android14" "build-android14-5-15" "${{ needs.build-android14-5-15.result }}"
+          check_selected "6.1.x-android14" "build-android14-6-1" "${{ needs.build-android14-6-1.result }}"
+          check_selected "6.6.x-android15" "build-android15-6-6" "${{ needs.build-android15-6-6.result }}"
+          check_selected "6.12.x-android16" "build-android16-6-12" "${{ needs.build-android16-6-12.result }}"
+          check_selected "6.18.x-android17" "build-android17-6-18" "${{ needs.build-android17-6-18.result }}"
+
+          if [[ "$failed" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Free Disk Space
+        uses: endersonmenezes/free-disk-space@v4 # Use @main for latest, @v3 for stable
+        with:
+          remove_android: true
+          remove_dotnet: true
+          remove_haskell: true
+          remove_tool_cache: true
+          remove_swap: true
+          remove_packages: "azure-cli google-cloud-cli microsoft-edge-stable google-chrome-stable firefox postgresql* temurin-* *llvm* mysql* dotnet-sdk-*"
+          remove_packages_one_command: true
+          remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia /usr/local/aws-cli /usr/local/aws-sam-cli /usr/share/gradle"
+          rm_cmd: "rmz" # Use 'rmz' for faster deletion (default: 'rm')
+          rmz_version: "3.1.1" # Required when rm_cmd is 'rmz'
+          testing: false
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Generate New Tag
+        id: tag
+        if: inputs.release_type != 'CI'
+        run: |
+          mapfile -t RELEASE_TAGS < <(gh api --paginate "repos/${{ github.repository }}/tags?per_page=100" --jq '.[].name' 2>/dev/null | grep -E '^r[0-9]+$' || true)
+
+          LATEST_REV=0
+          for TAG in "${RELEASE_TAGS[@]}"; do
+            REV="${TAG#r}"
+            if [[ "$REV" =~ ^[0-9]+$ && "$REV" -gt "$LATEST_REV" ]]; then
+              LATEST_REV="$REV"
+            fi
+          done
+
+          if [[ "$LATEST_REV" -gt 0 ]]; then
+            NEW_TAG="r$((LATEST_REV + 1))"
+          else
+            NEW_TAG="r1"
+          fi
+
+          if [[ ${#RELEASE_TAGS[@]} -gt 0 ]]; then
+            echo "Latest r-tag: r${LATEST_REV}"
+          else
+            echo "No existing r-tags found; starting at r1"
+          fi
+          echo "New tag: $NEW_TAG"
+          echo "NEW_TAG=${NEW_TAG}" >> "$GITHUB_ENV"
+          echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Set Release Title
+        id: release_meta
+        run: |
+          set -euo pipefail
+
+          # Format release title: convert rN -> Release N
+          if [[ "${NEW_TAG}" =~ ^r([0-9]+)$ ]]; then
+            REV_NUM="${BASH_REMATCH[1]}"
+            release_title="Release ${REV_NUM}"
+          else
+            release_title="Release ${NEW_TAG}"
+          fi
+
+          echo "release_title=$release_title" >> "$GITHUB_OUTPUT"
+
+      - name: Extract KernelSU Version Info
+        id: ksu_version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
+          KSU_INPUT="dev-susfs"
+
+          # Try as branch first, fall back to commit
+          if git ls-remote --heads "$KSU_REPO" "$KSU_INPUT" | grep -q .; then
+            echo "Cloning KernelSU-Next from branch: $KSU_INPUT"
+            git clone --branch "$KSU_INPUT" "$KSU_REPO" /tmp/kernelsu-next
+            cd /tmp/kernelsu-next
+            KSUN_COMMIT=$(git rev-parse HEAD)
+          else
+            echo "Cloning KernelSU-Next from dev-susfs branch, then checking out commit: $KSU_INPUT"
+            git clone --branch dev-susfs "$KSU_REPO" /tmp/kernelsu-next
+            cd /tmp/kernelsu-next
+            git fetch --depth=50 origin "$KSU_INPUT"
+            git checkout "$KSU_INPUT"
+            KSUN_COMMIT="$KSU_INPUT"
+          fi
+
+          # The manager is built on the OFFICIAL KernelSU-Next repo
+          # (pershoot's workflows are all disabled). Find the official dev
+          # commit this fork's branch is synced with (merge-base of our
+          # branch vs official dev), then link the manager build run for
+          # that commit. pershoot's own dev branch is intentionally ignored.
+          retry() {
+            local n=0
+            until [ "$n" -ge 5 ]; do
+              "$@" && return 0
+              n=$((n+1))
+              echo "retry $n/5 failed for: $*" >&2
+              sleep 5
+            done
+            return 1
+          }
+
+          OFFICIAL_KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
+          retry git fetch "$OFFICIAL_KSU_REPO" dev
+          STOCK_COMMIT=$(git merge-base HEAD FETCH_HEAD)
+          echo "KSU Stock Commit (official sync point): $STOCK_COMMIT"
+
+          # Extract version info - anchored to the official sync point
+          # (STOCK_COMMIT), i.e. the commit the linked manager is built from.
+          # Mirrors pershoot c0a2c5fd: count the merge-base with origin, not
+          # the fork's extra commits, so the version shown in the release
+          # notes matches what the kernel reports and the manager displays.
+          COMMITS_COUNT=$(git rev-list --count "$STOCK_COMMIT")
+          BASE_VERSION=30000
+          KSU_VERSION=$((COMMITS_COUNT + BASE_VERSION))
+
+          # Extract git tag at the sync point
+          KSU_GIT_TAG=$(git describe --tags --abbrev=0 "$STOCK_COMMIT" 2>/dev/null || echo "no-tag")
+
+          MANAGER_RUN_ID=$(gh api "repos/KernelSU-Next/KernelSU-Next/actions/workflows/build-manager-ci.yml/runs?head_sha=${STOCK_COMMIT}" --jq '.workflow_runs[0].id // empty')
+          if [[ -n "${MANAGER_RUN_ID:-}" ]]; then
+            KSU_MANAGER="https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/${MANAGER_RUN_ID}"
+            KSU_MANAGER_NOTE="built from stock dev commit ${STOCK_COMMIT:0:12} (exact match)"
+          else
+            # Validated up-front in resolve-sources; a release cannot proceed without
+            # the exact manager run. Fail rather than link a mismatched manager.
+            echo "ERROR: exact manager build no longer available for ${STOCK_COMMIT}" >&2
+            exit 1
+          fi
+
+          echo "Commits count: $COMMITS_COUNT"
+          echo "KSU Version: $KSU_VERSION"
+          echo "KSU Git Tag: $KSU_GIT_TAG"
+          echo "KSU Manager: $KSU_MANAGER"
+
+          # Exported for the release record; the notes themselves now come
+          # from the single release-notes-preview artifact (built by the
+          # notes-preview job from resolve-sources outputs).
+          {
+            echo "KSUN_BRANCH=$KSU_INPUT"
+            echo "KSUN_COMMIT=$KSUN_COMMIT"
+            echo "KSU_COMMITS_COUNT=$COMMITS_COUNT"
+            echo "KSU_VERSION=$KSU_VERSION"
+            echo "KSU_GIT_TAG=$KSU_GIT_TAG"
+            echo "KSU_MANAGER=$KSU_MANAGER"
+            echo "KSU_MANAGER_NOTE=${KSU_MANAGER_NOTE:-}"
+            echo "MANAGER_RUN_ID=$MANAGER_RUN_ID"
+          } >> "$GITHUB_ENV"
+
+      - name: Download release notes (single source)
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes-preview
+          path: .
+
+      - name: Verify release body is populated
+        run: |
+          set -euo pipefail
+          # resolve-sources outputs silently expand to empty when the job
+          # lacks it in `needs` (r20 shipped with _n/a_ everywhere). Fail
+          # fast instead of publishing thin notes.
+          if grep -q '_n/a_' release_body.md; then
+            echo "ERROR: release_body.md contains unresolved _n/a_ entries:" >&2
+            grep '_n/a_' release_body.md >&2
+            exit 1
+          fi
+          if ! grep -qE "\[\`[0-9a-f]{7}\`\]" release_body.md; then
+            echo "ERROR: release_body.md has no commit links" >&2
+            exit 1
+          fi
+          echo "Release body OK ($(wc -l < release_body.md) lines)"
+
+      - name: Download Manager APK zips
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets/manager
+          pattern: "*.apk"
+          merge-multiple: true
+
+      # NOTE: one download-artifact step per kernel family. A single
+      # pattern ('*-AnyKernel3') silently truncates: run 34015449465
+      # downloaded only 495/591 artifacts, so r20 shipped 500/596 assets.
+      - name: Download AnyKernel3 (5.10 android12)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "5.10.*-android12-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.10 android13)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "5.10.*-android13-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.15 android13)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "5.15.*-android13-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.15 android14)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "5.15.*-android14-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.1 android14)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "6.1.*-android14-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.6 android15)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "6.6.*-android15-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.12 android16)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "6.12.*-android16-*-AnyKernel3"
+          merge-multiple: false
+
+      - name: Verify all AnyKernel3 artifacts downloaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # Page the artifact list explicitly rather than with --paginate. On a
+          # run this large --paginate has been observed to stop early (1129 of
+          # 1229 artifacts), which silently undercounts the target.
+          names=$(mktemp)
+          for page in $(seq 1 50); do
+            batch=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100&page=${page}" \
+              --jq '.artifacts[].name' || true)
+            [ -z "$batch" ] && break
+            printf '%s\n' "$batch" >> "$names"
+            count=$(printf '%s\n' "$batch" | grep -c . || true)
+            [ "$count" -lt 100 ] && break
+          done
+
+          expected=$(grep -c '\-AnyKernel3$' "$names" || true)
+
+          # download-artifact matches patterns server-side and, on a run with
+          # ~1200 artifacts, silently skipped some while still reporting success
+          # (run 36828639322: 496 of 609). Re-fetch anything it missed straight
+          # from the API so a pattern-matching miss cannot produce a short
+          # release.
+          missing=0
+          while IFS= read -r name; do
+            [ -z "$name" ] && continue
+            if [ ! -d "release-assets/${name}" ]; then
+              echo "Re-fetching missed artifact: $name"
+              # The artifacts endpoint returns {"total_count":N,"artifacts":[...]},
+              # NOT a bare array: '.[0]' threw "expected an array but got: object"
+              # on every call, which is what made run 40835740313 record 139
+              # re-fetch failures and abort the release with 482 of 621 downloaded.
+              # Download through gh (not bare curl): the archive URL needs auth.
+              artifact_id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=${name}" \
+                --jq '.artifacts[0].id // empty' || true)
+              if [ -z "$artifact_id" ] \
+                || ! gh api "repos/${{ github.repository }}/actions/artifacts/${artifact_id}/zip" > "release-assets/${name}.zip" 2>/dev/null; then
+                echo "ERROR: failed to re-fetch $name" >&2
+                missing=$((missing + 1))
+              else
+                mkdir -p "release-assets/${name}" && unzip -q -o "release-assets/${name}.zip" -d "release-assets/${name}"
+                rm -f "release-assets/${name}.zip"
+              fi
+            fi
+          done < <(grep '\-AnyKernel3$' "$names" || true)
+          rm -f "$names"
+
+          got=$(find release-assets -maxdepth 1 -type d -name "*-AnyKernel3" 2>/dev/null | wc -l)
+          echo "AnyKernel3 artifacts in run: $expected, downloaded: $got, unrecoverable: $missing"
+          if [ "$missing" -ne 0 ]; then
+            echo "ERROR: $missing AnyKernel3 artifacts could not be downloaded" >&2
+            exit 1
+          fi
+          if [ "$got" -ne "$expected" ]; then
+            echo "ERROR: downloaded $got of $expected AnyKernel3 artifacts" >&2
+            exit 1
+          fi
+
+      - name: Download NoMount metamodule
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "*NoMount-Metamodule*"
+          merge-multiple: false
+
+      - name: Zip AnyKernel3 for Release
+        run: |
+          set -e
+          shopt -s nullglob
+
+          for dir in release-assets/*-AnyKernel3; do
+            zip_name="${dir}.zip"
+            rm -f "$zip_name"
+            cd "$dir"
+            zip -r -q -9 "../$(basename "$zip_name")" .
+            cd - >/dev/null
+          done
+
+      - name: Zip NoMount Metamodule for Release
+        run: |
+          set -e
+          shopt -s nullglob
+
+          for dir in release-assets/*NoMount-Metamodule*/; do
+            dir="${dir%/}"
+            zip_name="${dir}.zip"
+            rm -f "$zip_name"
+            cd "$dir"
+            zip -r -q -9 "../$(basename "$zip_name")" .
+            cd - >/dev/null
+          done
+
+      - name: Verify NoMount metamodule zip
+        if: inputs.use_nomount
+        run: |
+          set -euo pipefail
+          # The metamodule silently missed r20 (artifact built fine, no zip
+          # on the release). Fail loud instead of shipping without it.
+          if ! ls release-assets/NoMount-Metamodule*.zip >/dev/null 2>&1; then
+            echo "ERROR: use_nomount is true but no release-assets/NoMount-Metamodule*.zip is present" >&2
+            ls release-assets/ >&2
+            exit 1
+          fi
+          echo "NoMount metamodule zip OK"
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.tag.outputs.new_tag }}
+          RELEASE_TITLE: ${{ steps.release_meta.outputs.release_title }}
+          IS_PRERELEASE: ${{ inputs.release_type == 'Pre-Release' }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob globstar
+
+          # Collect assets first so a glob miss fails fast instead of mid-release.
+          files=(release-assets/**/*.zip release-assets/**/*.apk release-assets/**/*-boot*.img)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No release assets found" >&2
+            exit 1
+          fi
+          echo "Uploading ${#files[@]} assets one at a time..."
+
+          # The release may already exist (partial upload from a retried run,
+          # or a concurrent run that computed the same tag). Refresh its notes
+          # so a re-run heals stale bodies instead of leaving them behind.
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists — refreshing notes and uploading into it."
+            gh release edit "$TAG_NAME" --notes-file release_body.md
+          else
+            create_args=(--title "$RELEASE_TITLE" --notes-file release_body.md)
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              create_args+=(--prerelease)
+            fi
+            gh release create "$TAG_NAME" "${create_args[@]}"
+          fi
+
+          # Sequential uploads: one asset at a time with per-file retries.
+          # (The previous single-step bulk upload fired ~500 concurrent
+          # uploads and got the runner killed twice at the same point.)
+          failed=0
+          for f in "${files[@]}"; do
+            ok=false
+            for attempt in 1 2 3; do
+              if gh release upload "$TAG_NAME" "$f" --clobber; then
+                ok=true
+                break
+              fi
+              echo "Attempt $attempt/3 failed for: $f" >&2
+              if [ "$attempt" -lt 3 ]; then
+                sleep 10
+              fi
+            done
+            if [ "$ok" = false ]; then
+              echo "ERROR: giving up on $f" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  notes-preview:
+    if: always() && inputs.release_type != 'Modules' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_SCHEDULED_BUILDS == 'true'))
+    needs: [resolve-sources, build-android12-5-10, build-android13-5-10, build-android13-5-15, build-android14-5-15, build-android14-6-1, build-android15-6-6, build-android16-6-12, build-android17-6-18, build-nomount-module, build-vpnhide-module]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Versions the notes show (root version code, kernel release string,
+      # companion module versions) come from what the builds actually produced.
+      # A failed or skipped build simply leaves them out.
+      - name: Download build pins for the notes
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          path: notes-input/pins
+          pattern: '*-Pins'
+          merge-multiple: false
+      - name: Download NoMount module for the notes
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          # Separate paths: a single matching artifact is extracted straight
+          # into its path, so two of them in one path overwrite module.prop.
+          path: notes-input/modules/nomount
+          pattern: '*NoMount-Metamodule*'
+          merge-multiple: false
+      - name: Download VPN Hide module for the notes
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          path: notes-input/modules/vpnhide
+          pattern: 'VPNHide-Builtin-Module*'
+          merge-multiple: false
+      - name: Render release notes preview (always)
+        # Renderer lives in .github/scripts (extracted out of this workflow).
+        uses: ./.github/actions/release-notes-preview
+        with:
+          mode: kernel
+        env:
+          PINS_DIR: notes-input/pins
+          MODULES_DIR: notes-input/modules
+          BRAND_NAME: ${{ inputs.brand_name || 'KRILIKD' }}
+          VPNHIDE_COMMIT: ${{ needs.resolve-sources.outputs.vpnhide_commit }}
+          USB_ARSENAL_COMMIT: ${{ needs.resolve-sources.outputs.usb_arsenal_commit }}
+          ROOT_FLAVOR: ${{ inputs.root_flavor }}
+          FEATURE_SET: ${{ needs.resolve-sources.outputs.feature_set }}
+          MANAGER_LIST: ${{ needs.resolve-sources.outputs.manager_list }}
+          ROOT_MATRIX: ${{ needs.resolve-sources.outputs.root_matrix }}
+          IS_SCHEDULE: ${{ github.event_name == 'schedule' }}
+          USE_SUSFS: ${{ inputs.use_susfs || (github.event_name == 'schedule' && true) || false }}
+          USE_NOMOUNT: ${{ inputs.use_nomount || (github.event_name == 'schedule' && true) || false }}
+          USE_BBG: ${{ inputs.use_bbg || (github.event_name == 'schedule' && true) || false }}
+          USE_DS: ${{ inputs.use_ds || (github.event_name == 'schedule' && true) || false }}
+          USE_NET: ${{ inputs.use_net || (github.event_name == 'schedule' && true) || false }}
+          USE_NTSYNC: ${{ inputs.use_ntsync || (github.event_name == 'schedule' && true) || false }}
+          USE_PTRACE: ${{ github.event_name == 'schedule' || startsWith(inputs.compatibility_patches, 'both') || startsWith(inputs.compatibility_patches, 'ptrace') }}
+          USE_UNICODE: ${{ github.event_name == 'schedule' || startsWith(inputs.compatibility_patches, 'both') || startsWith(inputs.compatibility_patches, 'unicode') }}
+          USE_BPF: ${{ inputs.use_bpf || (github.event_name == 'schedule' && true) || false }}
+          # Resolve the preview from the same composed feature set as the builds;
+          # scheduled runs have no inputs.use_perf value.
+          USE_PERF: ${{ contains(needs.resolve-sources.outputs.feature_set, 'Perf') }}
+          USE_BORE: ${{ contains(needs.resolve-sources.outputs.feature_set, 'BORE') }}
+          USE_ADIOS: ${{ contains(needs.resolve-sources.outputs.feature_set, 'ADIOS') }}
+          PAGE_SIZE: ${{ inputs.page_size || '4k' }}
+          KERNEL_BUILD_VERSION: ${{ inputs.kernel_build_version || 'All' }}
+          NOMOUNT_COMMIT: ${{ needs.resolve-sources.outputs.nomount_commit }}
+          KSU_COMMIT: ${{ needs.resolve-sources.outputs.ksu_commit }}
+          BAKASU_COMMIT: ${{ needs.resolve-sources.outputs.bakasu_commit }}
+          SUKISU_ULTRA_COMMIT: ${{ needs.resolve-sources.outputs.sukisu_ultra_commit }}
+          FINASU_COMMIT: ${{ needs.resolve-sources.outputs.finasu_commit }}
+          KOWSU_COMMIT: ${{ needs.resolve-sources.outputs.kowsu_commit }}
+          KERNELSU_COMMIT: ${{ needs.resolve-sources.outputs.kernelsu_commit }}
+          KERNEL_PATCHES_COMMIT: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
+          ANYKERNEL3_COMMIT: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
+          DROIDSPACES_COMMIT: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+          SUSFS_ANDROID12_5_10: ${{ needs.resolve-sources.outputs.susfs_commit_android12_5_10 }}
+          SUSFS_ANDROID13_5_10: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_10 }}
+          SUSFS_ANDROID13_5_15: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_15 }}
+          SUSFS_ANDROID14_5_15: ${{ needs.resolve-sources.outputs.susfs_commit_android14_5_15 }}
+          SUSFS_ANDROID14_6_1: ${{ needs.resolve-sources.outputs.susfs_commit_android14_6_1 }}
+          SUSFS_ANDROID15_6_6: ${{ needs.resolve-sources.outputs.susfs_commit_android15_6_6 }}
+          SUSFS_ANDROID16_6_12: ${{ needs.resolve-sources.outputs.susfs_commit_android16_6_12 }}
+          SUSFS_ANDROID12_5_10_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android12_5_10_bakasu }}
+          SUSFS_ANDROID13_5_10_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_10_bakasu }}
+          SUSFS_ANDROID13_5_15_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_15_bakasu }}
+          SUSFS_ANDROID14_5_15_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android14_5_15_bakasu }}
+          SUSFS_ANDROID14_6_1_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android14_6_1_bakasu }}
+          SUSFS_ANDROID15_6_6_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android15_6_6_bakasu }}
+          SUSFS_ANDROID16_6_12_BAKASU: ${{ needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu }}
+          SUSFS_ANDROID12_5_10_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android12_5_10_sukisu_ultra }}
+          SUSFS_ANDROID13_5_10_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_10_sukisu_ultra }}
+          SUSFS_ANDROID13_5_15_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android13_5_15_sukisu_ultra }}
+          SUSFS_ANDROID14_5_15_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android14_5_15_sukisu_ultra }}
+          SUSFS_ANDROID14_6_1_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android14_6_1_sukisu_ultra }}
+          SUSFS_ANDROID15_6_6_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android15_6_6_sukisu_ultra }}
+          SUSFS_ANDROID16_6_12_SUKISU_ULTRA: ${{ needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra }}
+      - name: Upload release notes preview artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes-preview
+          path: release_body.md
+          retention-days: 7
+          if-no-files-found: warn
+
+  nightly-release:
+    # Do not recreate `nightly` from a failed run. `notes-preview` is
+    # if: always() so a build failure still renders notes; without the
+    # result check below that meant a failed resolve-sources would
+    # delete the existing nightly tag and republish it from a body
+    # rendered off empty/absent inputs.
+    if: >-
+      always() &&
+      needs.resolve-sources.result == 'success' &&
+      needs.notes-preview.result == 'success' &&
+      (github.event_name == 'schedule' || inputs.release_type == 'Nightly')
+    needs: [notes-preview, resolve-sources]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download release notes preview
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes-preview
+          path: nightly
+
+      - name: Append nightly.link URL
+        run: |
+          {
+            echo ""
+            echo "- **Nightly artifacts:** https://nightly.link/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- **Note:** kernels that built successfully this run are attached below; failed families are simply absent. The link above lists everything this run produced."
+          } >> nightly/release_body.md
+          cat nightly/release_body.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Publish-everything-that-built: download each family's AnyKernel3
+      # artifacts and attach them to the nightly release. A family whose
+      # builds all failed (or that was skipped) simply contributes nothing -
+      # the release still publishes with whatever succeeded. One
+      # download-artifact step per family, same as the release job: a single
+      # broad pattern silently truncates on runs this large
+      # (run 34015449465: 495/591 artifacts).
+      - name: Download AnyKernel3 (5.10 android12)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '5.10.*-android12-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.10 android13)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '5.10.*-android13-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.15 android13)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '5.15.*-android13-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (5.15 android14)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '5.15.*-android14-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.1 android14)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '6.1.*-android14-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.6 android15)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '6.6.*-android15-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download AnyKernel3 (6.12 android16)
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '6.12.*-android16-*-AnyKernel3'
+          merge-multiple: false
+
+      - name: Download NoMount metamodule
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: '*NoMount-Metamodule*'
+          merge-multiple: false
+
+      - name: Zip artifacts for Release
+        run: |
+          set -e
+          shopt -s nullglob
+          for dir in release-assets/*-AnyKernel3/ release-assets/*NoMount-Metamodule*/; do
+            dir="${dir%/}"
+            zip_name="${dir}.zip"
+            rm -f "$zip_name"
+            (cd "$dir" && zip -r -q -9 "../$(basename "$zip_name")" .)
+          done
+          find release-assets -maxdepth 1 -name "*.zip" 2>/dev/null | wc -l | xargs -I{} echo "{} zips ready"
+
+      - name: Replace nightly prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release delete nightly --cleanup-tag -y || true
+          if git ls-remote --tags origin nightly | grep -q 'refs/tags/nightly'; then
+            git push --delete origin nightly || true
+          fi
+          gh release create nightly \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Nightly (${{ github.ref_name }} $(date -u +%Y-%m-%d))" \
+            --notes-file nightly/release_body.md
+
+      # Sequential uploads with per-file retries, non-fatal per file: a
+      # single failed asset must not unpublish the nightly (the kernels it
+      # shipped are still valid for testers). Missing/failed counts land
+      # in the step summary instead. This runs AFTER the release exists.
+      - name: Upload kernel assets to nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(release-assets/*.zip)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No kernel artifacts this run; nightly published with notes only." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Uploading ${#files[@]} kernel assets..." >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for f in "${files[@]}"; do
+            ok=false
+            for attempt in 1 2 3; do
+              if gh release upload nightly "$f" --clobber; then
+                ok=true
+                break
+              fi
+              echo "Attempt $attempt/3 failed for: $(basename "$f")" >&2
+              if [ "$attempt" -lt 3 ]; then sleep 10; fi
+            done
+            if [ "$ok" = false ]; then
+              echo "ERROR: giving up on $(basename "$f")" >&2
+              failed=$((failed + 1))
+            fi
+          done
+          {
+            echo ""
+            echo "### Nightly assets"
+            echo "- uploaded: $(( ${#files[@]} - failed )) / ${#files[@]}"
+            if [ "$failed" -ne 0 ]; then
+              echo "- failed uploads: $failed (see job log)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The owner's own copy: send the build result and available kernel or module
+  # artifacts to the owner as private Telegram messages (files up to the
+  # Bot API's 50 MB, a link for anything larger). Kernel images, NoMount and
+  # VPN Hide modules and manager APKs; build info, pins and review reports are
+  # left in the run. Needs the bot token (KRILIKD_TG_TOKEN, or the existing
+  # TELEGRAM_BOT_TOKEN) and the owner having pressed Start in a private chat
+  # with that bot; the owner id comes from KRILIKD_TG_OWNER or, without it, is
+  # the creator of the KRILIKD FACTORY group (@KRILIKD). Never fails a build.
+  notify-owner:
+    name: Notify the owner about the build
+    if: ${{ !cancelled() && !inputs.test_release_notes }}
+    needs:
+      - resolve-sources
+      - build-nomount-module
+      - build-vpnhide-module
+      - list-manager-apks
+      - publish-manager-artifacts
+      - build-android12-5-10
+      - build-android13-5-10
+      - build-android13-5-15
+      - build-android14-5-15
+      - build-android14-6-1
+      - build-android15-6-6
+      - build-android16-6-12
+      - build-android17-6-18
+      - notes-preview
+      - release
+      - nightly-release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: telegram-owner-delivery-${{ github.ref }}
+      queue: max
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF_NAME: ${{ github.ref_name }}
+      TG_TOKEN: ${{ secrets.KRILIKD_TG_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+      TG_OWNER: ${{ secrets.KRILIKD_TG_OWNER }}
+      TG_GROUP: "@KRILIKD"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RELEASE_TYPE: ${{ github.event_name == 'schedule' && 'Nightly' || inputs.release_type }}
+      COMMIT_MODE: ${{ needs.resolve-sources.outputs.commit_mode }}
+      NEEDS_JSON: ${{ toJSON(needs) }}
+    steps:
+      - name: Check out the change report script
+        if: ${{ env.TG_TOKEN != '' }}
+        uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Download artifacts
+        if: ${{ env.TG_TOKEN != '' }}
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: art
+
+      - name: Restore last delivered artifact fingerprints
+        if: ${{ env.TG_TOKEN != '' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=telegram-owner-delivery&per_page=100" |
+            jq -rs --arg branch "$REF_NAME" '
+              [.[].artifacts[] | select(.expired == false and
+                .workflow_run.head_branch == $branch)]
+              | max_by(.id) | .id // empty
+            ' > previous-delivery-id
+          previous="$(cat previous-delivery-id)"
+          if [[ -n "$previous" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$previous/zip" > previous-delivery.zip
+            unzip -p previous-delivery.zip delivery.json > previous-delivery.json
+            jq -e 'type == "object"' previous-delivery.json > /dev/null
+            # What the owner got last time (pins, patches, manager and module versions); older
+            # deliveries do not have it and are compared with the previous release instead.
+            if ! unzip -p previous-delivery.zip owner-pins.json > previous-pins.json 2>/dev/null; then
+              rm -f previous-pins.json
+            fi
+          fi
+          touch delivery-ready
+
+      - name: Resolve direct artifact links
+        if: ${{ env.TG_TOKEN != '' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
+            jq -s '[.[].artifacts[] | {key: .name, value: .id}] | from_entries' > artifact-ids.json
+
+      # What changed since the previous delivery: component pins with their upstream commits,
+      # kernel version, patch level, features, applied patches, manager and module versions.
+      - name: Describe changes since the previous delivery
+        if: ${{ env.TG_TOKEN != '' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          DELIVERY_DATE="$(TZ=Europe/Moscow date +%d.%m.%Y)" python3 -I .github/scripts/release_changes.py \
+            --owner-art art --owner-prev previous-pins.json --owner-out changes.html \
+            --owner-snapshot owner-pins-new.json --run-number "${GITHUB_RUN_NUMBER:-}" \
+            || { echo "::warning::No change report for this delivery."; rm -f changes.html owner-pins-new.json; }
+
+      - name: Send to the owner
+        if: ${{ env.TG_TOKEN != '' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          api="https://api.telegram.org/bot${TG_TOKEN}"
+          owner="$(bash .github/scripts/tg_owner.sh)"
+          if [ -z "$owner" ] || [ "$owner" = null ]; then
+            echo "::warning::No owner chat id (set KRILIKD_TG_OWNER, or make the bot an admin of $TG_GROUP)."
+            exit 0
+          fi
+          mkdir -p out
+          if ! jq -e 'type == "object"' previous-delivery.json >/dev/null 2>&1; then
+            printf '{}\n' > previous-delivery.json
+          fi
+          if [ -f delivery-ready ]; then
+            cp previous-delivery.json delivery.json
+          fi
+          declare -A artifact_names fingerprints previous_fingerprints
+          unchanged=0
+          shopt -s nullglob
+          for d in art/*/; do
+            n="$(basename "$d")"
+            case "$n" in
+              *BuildInfo*|*Pins*|*review*|*stock-configs*|release-notes*|manager-apks|*rej*|update-report) continue ;;
+            esac
+            case "$n" in
+              *AnyKernel3*|NoMount*|VPNHide*|*.apk) ;;
+              *) continue ;;
+            esac
+            # Hash paths, modes and contents before ZIP creation so ZIP metadata
+            # from a fresh runner cannot create a false update.
+            digest="$(cd "$d" && tar --sort=name --format=gnu --mtime=@0 \
+              --owner=0 --group=0 --numeric-owner -cf - . | sha256sum)" || continue
+            digest="${digest%% *}"
+            previous="$(jq -r --arg name "$n" '.[$name] // empty' previous-delivery.json)"
+            if [ "$digest" = "$previous" ]; then
+              unchanged=$((unchanged + 1))
+              continue
+            fi
+            files=("$d"*)
+            if [ "${#files[@]}" -eq 1 ] && [ -f "${files[0]}" ]; then
+              output="out/$(basename "${files[0]}")"
+              cp "${files[0]}" "$output" || continue
+            else
+              output="out/$n.zip"
+              (cd "$d" && zip -qr9 "$GITHUB_WORKSPACE/$output" .) || continue
+            fi
+            artifact_names["$output"]="$n"
+            fingerprints["$output"]="$digest"
+            previous_fingerprints["$output"]="$previous"
+          done
+          set -- out/*
+
+          telegram() {
+            local method="$1" response
+            shift
+            response="$(curl -s --retry 3 --form-string chat_id="$owner" \
+              --form-string parse_mode=HTML "$@" "$api/$method")" || { echo "::warning::Telegram $method: no answer"; return 1; }
+            jq -e '.ok == true' >/dev/null 2>&1 <<< "$response" && return 0
+            # Telegram's own reason (Unauthorized, Not Found, chat not found, bot can't initiate ...);
+            # it never carries the token
+            echo "::warning::Telegram $method: $(jq -r '"\(.error_code // "?") \(.description // "unreadable answer")"' <<< "$response" 2>/dev/null || echo 'unreadable answer')"
+            return 1
+          }
+
+          case "${RELEASE_TYPE:-CI}" in
+            Modules) title='Сборка модулей' ;;
+            Release) title='Релизная сборка' ;;
+            Pre-Release) title='Предрелизная сборка' ;;
+            Nightly) title='Ночная сборка' ;;
+            *) title='Сборка CI' ;;
+          esac
+          case "$COMMIT_MODE" in
+            latest) mode='Свежие исходники' ;;
+            known-good) mode='Последняя рабочая конфигурация' ;;
+            verified) mode='Проверенные ревизии' ;;
+            *) mode='' ;;
+          esac
+          if ! results="$(jq -r '
+            to_entries[] | select(.value.result != "skipped")
+            | select(.value.result != "success" or (.key != "list-manager-apks" and .key != "notes-preview"))
+            | .key as $job
+            | ({
+                "resolve-sources": "Исходники",
+                "build-nomount-module": "NoMount",
+                "build-vpnhide-module": "VPN Hide",
+                "list-manager-apks": "Подготовка APK менеджеров",
+                "notes-preview": "Подготовка заметок к релизу",
+                "publish-manager-artifacts": "APK менеджеров",
+                "release": "Публикация релиза",
+                "nightly-release": "Публикация nightly"
+              }[$job] // ($job | sub("^build-android(?<os>[0-9]+)-(?<major>[0-9]+)-(?<minor>[0-9]+)$";
+                                     "Ядро Android \(.os) · \(.major).\(.minor)"))) as $label
+            | ({"success": "✅", "failure": "❌", "cancelled": "🚫"}[.value.result] // "⚪️") as $icon
+            | "\($icon) \($label | @html)"
+          ' <<< "$NEEDS_JSON")"; then
+            results=''
+          fi
+          if jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' \
+              >/dev/null 2>&1 <<< "$NEEDS_JSON"; then
+            if [ "$#" -gt 0 ]; then
+              status='⚠️ Есть ошибки · часть файлов доступна'
+            else
+              status='❌ Есть ошибки · файлов для отправки нет'
+            fi
+          elif [ "$#" -eq 0 ]; then
+            if [ "$unchanged" -gt 0 ]; then
+              status='ℹ️ Уже отправленные файлы совпадают'
+            else
+              status='ℹ️ Файлов для отправки нет'
+            fi
+          else
+            status='✅ Сборка завершена'
+          fi
+          printf -v summary '<b>📦 KRILIKD · %s</b>\n%s\nЗапуск #%s · Файлов: %s' \
+            "$title" "$status" "${GITHUB_RUN_NUMBER:-${RUN_URL##*/}}" "$#"
+          if [ "$unchanged" -gt 0 ]; then
+            summary+=$'\n'"Совпало с ранее отправленными: $unchanged"
+          fi
+          for f in "$@"; do
+            [ -n "${fingerprints[$f]:-}" ] || continue
+            name_html="$(jq -rn --arg name "${f##*/}" '$name | @html')"
+            previous="${previous_fingerprints[$f]}"
+            if [ -n "$previous" ]; then
+              change="${previous:0:12} → ${fingerprints[$f]:0:12}"
+            else
+              change="${fingerprints[$f]:0:12} · впервые в списке отправок"
+            fi
+            line=$'\n'"• <code>$name_html</code> · SHA-256 $change"
+            if (( ${#summary} + ${#line} > 2900 )); then
+              summary+=$'\n'"+ остальные файлы в артефактах запуска"
+              break
+            fi
+            summary+="$line"
+          done
+          if [ -n "$mode" ]; then
+            summary+=$'\n'"${mode}"
+          fi
+          if [ -n "$results" ]; then
+            summary+=$'\n\n'"$results"
+          fi
+          run_button="$(jq -cn --arg url "$RUN_URL" \
+            '{inline_keyboard: [[{text: "Открыть сборку на GitHub", url: $url}]]}')"
+          artifact_button="$(jq -cn --arg url "${RUN_URL}#artifacts" \
+            '{inline_keyboard: [[{text: "Открыть артефакты на GitHub", url: $url}]]}')"
+          telegram sendMessage --form-string text="$summary" --form-string reply_markup="$run_button" \
+            || echo '::warning::Telegram rejected the build summary.'
+          if [ "$#" -gt 0 ] && [ -s changes.html ]; then
+            telegram sendMessage --form-string text="$(cat changes.html)" \
+              --form-string link_preview_options='{"is_disabled":true}' \
+              || echo '::warning::Telegram rejected the change report.'
+          fi
+
+          record_delivery() {
+            [ -f delivery-ready ] || return 0
+            jq --arg name "$1" --arg digest "$2" '.[$name] = $digest' delivery.json \
+              > delivery.tmp && mv delivery.tmp delivery.json
+          }
+          sent=0
+          linked=0
+          for f in "$@"; do
+            [ -n "${fingerprints[$f]:-}" ] || continue
+            name="${f##*/}"
+            artifact_name="${artifact_names[$f]}"
+            artifact_id="$(jq -r --arg name "$artifact_name" '.[$name] // empty' artifact-ids.json 2>/dev/null)"
+            file_button="$artifact_button"
+            if [[ "$artifact_id" =~ ^[0-9]+$ ]]; then
+              file_button="$(jq -cn --arg url "$RUN_URL/artifacts/$artifact_id" \
+                '{inline_keyboard: [[{text: "Скачать артефакт", url: $url}]]}')"
+            fi
+            case "$name" in
+              *AnyKernel3*) caption='📦 Ядро · AnyKernel3' ;;
+              NoMount*) caption='🧩 Модуль · NoMount' ;;
+              VPNHide*) caption='🧩 Модуль · VPN Hide' ;;
+              *spoofed*.apk) caption='📱 Менеджер · APK (spoofed)' ;;
+              *.apk) caption='📱 Менеджер · APK' ;;
+              *) caption='📎 Файл сборки' ;;
+            esac
+            sz="$(stat -c %s "$f")"
+            reason='Файл превышает лимит загрузки Telegram.'
+            if [ "$sz" -le 49000000 ]; then
+              if telegram sendDocument --form "document=@\"$f\"" \
+                  --form-string caption="<b>$caption</b>" --form-string reply_markup="$file_button"; then
+                record_delivery "$artifact_name" "${fingerprints[$f]}"
+                sent=$((sent + 1))
+                continue
+              fi
+              reason='Telegram не принял вложение.'
+              echo "::warning::Telegram rejected attachment: $name"
+            fi
+            name_html="$(jq -rn --arg name "$name" '$name | @html')"
+            printf -v fallback '<b>%s</b>\n<code>%s</code>\n%s' "$caption" "$name_html" "$reason"
+            if telegram sendMessage --form-string text="$fallback" --form-string reply_markup="$file_button"; then
+              record_delivery "$artifact_name" "${fingerprints[$f]}"
+              linked=$((linked + 1))
+            else
+              echo "::warning::Telegram rejected the download link for: $name"
+            fi
+          done
+          echo "Telegram delivery: $sent attachment(s), $linked download link(s), $(( $# - sent - linked )) undelivered."
+          # Keep what the owner now has for the next change report.
+          if [ -f delivery-ready ]; then
+            if [ $((sent + linked)) -gt 0 ] && [ -s owner-pins-new.json ]; then
+              cp owner-pins-new.json owner-pins.json
+            elif [ -s previous-pins.json ]; then
+              cp previous-pins.json owner-pins.json
+            fi
+          fi
+
+      - name: Record successfully delivered files
+        if: ${{ env.TG_TOKEN != '' && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: telegram-owner-delivery
+          path: |
+            delivery.json
+            owner-pins.json
+          if-no-files-found: ignore
+          overwrite: true

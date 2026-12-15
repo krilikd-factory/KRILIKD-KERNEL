@@ -1,0 +1,87 @@
+name: KRILIKD · Send finished builds to the owner
+
+# Sends the kernels, managers and modules of finished Build Kernels runs to the owner's private
+# chat once more, for runs whose own delivery failed (e.g. a wrong KRILIKD_TG_OWNER).
+on:
+  workflow_dispatch:
+    inputs:
+      run_ids:
+        description: 'Build Kernels run IDs, comma-separated'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TG_TOKEN: ${{ secrets.KRILIKD_TG_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+      TG_OWNER: ${{ secrets.KRILIKD_TG_OWNER }}
+      TG_GROUP: "@KRILIKD"
+      RUN_IDS: ${{ inputs.run_ids }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Send
+        shell: bash
+        run: |
+          set -uo pipefail
+          [ -n "$TG_TOKEN" ] || { echo "::error::No Telegram bot token."; exit 1; }
+          api="https://api.telegram.org/bot${TG_TOKEN}"
+          owner="$(bash .github/scripts/tg_owner.sh)"
+          [ -n "$owner" ] || { echo "::error::No owner chat id."; exit 1; }
+          tg() {
+            local method="$1" r; shift
+            r="$(curl -s --retry 3 --form-string chat_id="$owner" --form-string parse_mode=HTML "$@" "$api/$method")"
+            jq -e '.ok == true' >/dev/null 2>&1 <<< "$r" && return 0
+            echo "::warning::Telegram $method: $(jq -r '"\(.error_code // "?") \(.description // "?")"' <<< "$r" 2>/dev/null || printf '%.200s' "$r")"
+            return 1
+          }
+          declare -A seen
+          mkdir -p out
+          IFS=',' read -ra ids <<< "$RUN_IDS"
+          for id in "${ids[@]}"; do
+            id="${id// /}"
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::bad run id $id"; exit 1; }
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .path)" = .github/workflows/main.yml ] \
+              || { echo "::error::run $id is not a Build Kernels run"; exit 1; }
+            while IFS=$'\t' read -r aid name; do
+              case "$name" in *AnyKernel3*|NoMount*|VPNHide*|*.apk) ;; *) continue ;; esac
+              [ -z "${seen[$name]:-}" ] || continue
+              seen[$name]=1
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" > a.zip || continue
+              rm -rf x && mkdir x && unzip -q a.zip -d x
+              files=(x/*)
+              if [ "${#files[@]}" -eq 1 ] && [ -f "${files[0]}" ]; then mv "${files[0]}" "out/${files[0]##*/}"
+              else (cd x && zip -qr9 "../out/$name.zip" .); fi
+            done < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" \
+                       --jq '.artifacts[] | select(.expired | not) | [.id, .name] | @tsv')
+          done
+          shopt -s nullglob
+          set -- out/*
+          [ "$#" -gt 0 ] || { echo "::error::No kernel, manager or module files in these runs."; exit 1; }
+          tg sendMessage --form-string text="<b>📦 KRILIKD · повторная отправка</b>
+          Запуски: $RUN_IDS · Файлов: $#" || exit 1
+          sent=0
+          for f in "$@"; do
+            case "${f##*/}" in
+              *AnyKernel3*) c='📦 Ядро · AnyKernel3' ;; NoMount*) c='🧩 Модуль · NoMount' ;;
+              VPNHide*) c='🧩 Модуль · VPN Hide' ;; *spoofed*.apk) c='📱 Менеджер · APK (spoofed)' ;;
+              *.apk) c='📱 Менеджер · APK' ;; *) c='📎 Файл сборки' ;;
+            esac
+            if [ "$(stat -c %s "$f")" -le 49000000 ] && tg sendDocument --form "document=@\"$f\"" --form-string caption="<b>$c</b>"; then
+              sent=$((sent + 1))
+            else
+              echo "::warning::not sent: ${f##*/}"
+            fi
+          done
+          echo "Private Telegram delivery confirmed: $sent of $# file(s)."
+          [ "$sent" -eq "$#" ]

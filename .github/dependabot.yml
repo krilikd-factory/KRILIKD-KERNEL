@@ -1,0 +1,17 @@
+# Weekly check of the GitHub Actions this repository uses (O6): the workflows and the composite
+# actions under .github/actions. One grouped pull request at a time keeps the queue small.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"

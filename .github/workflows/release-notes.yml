@@ -1,0 +1,50 @@
+name: Release · notes only
+
+# Replaces the text of an existing release with a notes file from this repository. Nothing
+# else changes: no files, no title, no tag. Used to correct a published release text, e.g.
+# the device warnings in docs/releases/published/<tag>.md (the text as published on GitHub,
+# with its "What changed" section and footer). The file is used as is.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag, e.g. krilikd-2026.12.02'
+        required: true
+        type: string
+      notes_path:
+        description: 'Notes file in this repository, e.g. docs/releases/published/krilikd-2026.12.02.md'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-notes-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Replace the release text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          NOTES: ${{ inputs.notes_path }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^krilikd-[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]] || { echo "::error::bad tag $TAG"; exit 1; }
+          case "$NOTES" in
+            docs/releases/*.md) ;;
+            *) echo "::error::notes must be a file under docs/releases/"; exit 1 ;;
+          esac
+          case "$NOTES" in *..*) echo "::error::bad notes path"; exit 1 ;; esac
+          [ -s "$NOTES" ] || { echo "::error::notes file $NOTES not found or empty"; exit 1; }
+          gh release view "$TAG" >/dev/null || { echo "::error::release $TAG not found"; exit 1; }
+          gh release edit "$TAG" --notes-file "$NOTES"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .body | tr -d '\r' > "$RUNNER_TEMP/body.md"
+          diff -B <(tr -d '\r' < "$NOTES") "$RUNNER_TEMP/body.md" && echo "Release $TAG text updated from $NOTES"

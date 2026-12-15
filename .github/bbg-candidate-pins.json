@@ -1,0 +1,10 @@
+{
+  "_doc": "Baseband-guard revisions reviewed for a boot check, newer than the boot-attested set. Used only by the update-check candidate: a Build Kernels run dispatched by github-actions[bot] with release_type=CI, commit_mode=latest and patch_channel=stable. The owner's own builds (group builds included), releases, known-good and verified builds keep the boot-attested BBG. Without this, stable latest builds retained the attested BBG, so the candidate for a BBG update never contained it and the review queue could not clear. Promote by flashing the candidate and running Mark build as known-good; then this entry is redundant and may be removed.",
+  "android16-6.12": {
+    "bbg_commit": "48d9fdea643bcb41d204541400e9d8656b97a54f",
+    "replaces": "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082",
+    "reviewed": "2026-12-04",
+    "setup_sh_changed": false,
+    "review": "028ff7f..48d9fde: on 6.12 only adds #include \"blk.h\" (block/ is already on the include path); the 6.15 blkdev_get_no_open arity and the 6.19 LSM id are behind version checks; setup.sh unchanged; bbg_618_compat.py anchor still present once."
+  }
+}

@@ -1,0 +1,335 @@
+name: 'Setup Build Environment'
+description: 'Clones dependencies and exports mkbootimg/avbtool paths'
+
+inputs:
+  version:
+    description: 'Kernel config version (e.g., android12-5.10)'
+    required: true
+  sublevel:
+    description: 'Kernel sublevel'
+    required: true
+  kernel_patches_commit:
+    description: 'Pinned kernel_patches commit (empty = main tip)'
+    required: false
+    default: ''
+  anykernel3_commit:
+    description: 'Pinned AnyKernel3 commit (empty = gki-2.0 tip)'
+    required: false
+    default: ''
+  feature_set:
+    description: 'Feature flags shown by the installer'
+    required: false
+    default: ''
+  page_size:
+    description: 'ARM64 page size shown by the installer'
+    required: false
+    default: '4k'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+        mkdir -p "${{ github.workspace }}/kernel"
+        mkdir -p "${{ github.workspace }}/git-repo"
+        # Retry transient network errors (up to 5 attempts, 5s backoff).
+        retry() {
+          local n=0
+          until [ "$n" -ge 5 ]; do
+            "$@" && return 0
+            n=$((n+1))
+            echo "retry $n/5 failed for: $*"
+            sleep 5
+          done
+          return 1
+        }
+        retry curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "${{ github.workspace }}/git-repo/repo"
+        chmod +x "${{ github.workspace }}/git-repo/repo"
+        echo "${{ github.workspace }}/git-repo" >> "$GITHUB_PATH"
+
+        if [ -d "${{ github.workspace }}/kernel_patches" ]; then rm -rf "${{ github.workspace }}/kernel_patches"; fi
+        retry git clone https://github.com/WildKernels/kernel_patches.git "${{ github.workspace }}/kernel_patches"
+        if [ -n "${{ inputs.kernel_patches_commit }}" ]; then
+          # Same retry as the clone above: fetching a specific SHA is the call
+          # most likely to need a second round trip, since upstreams that don't
+          # have the SHA at a branch tip reject the first shallow fetch.
+          retry git -C "${{ github.workspace }}/kernel_patches" fetch --depth=1 origin "${{ inputs.kernel_patches_commit }}"
+          git -C "${{ github.workspace }}/kernel_patches" checkout "${{ inputs.kernel_patches_commit }}"
+          [ "$(git -C "${{ github.workspace }}/kernel_patches" rev-parse HEAD)" = "${{ inputs.kernel_patches_commit }}" ] || { echo "kernel_patches pin mismatch" >&2; exit 1; }
+        fi
+
+        if [ -d "${{ github.workspace }}/AnyKernel3" ]; then rm -rf "${{ github.workspace }}/AnyKernel3"; fi
+        retry git clone https://github.com/WildKernels/AnyKernel3.git -b gki-2.0 "${{ github.workspace }}/AnyKernel3"
+        if [ -n "${{ inputs.anykernel3_commit }}" ]; then
+          # Same retry as the clone above.
+          retry git -C "${{ github.workspace }}/AnyKernel3" fetch --depth=1 origin "${{ inputs.anykernel3_commit }}"
+          git -C "${{ github.workspace }}/AnyKernel3" checkout "${{ inputs.anykernel3_commit }}"
+          [ "$(git -C "${{ github.workspace }}/AnyKernel3" rev-parse HEAD)" = "${{ inputs.anykernel3_commit }}" ] || { echo "AnyKernel3 pin mismatch" >&2; exit 1; }
+        fi
+
+        # Keep upstream's installer logic and AnyKernel3 attribution, but replace
+        # its Wild banner/community promotion with this build's own factual card.
+        # The transform fails on unknown upstream layouts instead of leaving a
+        # partly rebranded ZIP. No repository, support or donation link is invented.
+        # Embedded deliberately: a presentation update must not depend on a
+        # separately uploaded helper being present in the user's Git checkout.
+        python3 -I - \
+          --root "${{ github.workspace }}/AnyKernel3" \
+          --release "${{ inputs.version }}.${{ inputs.sublevel }}" \
+          --feature-set "${{ inputs.feature_set }}" \
+          --source "${KERNEL_SOURCE:-aosp}" \
+          --page-size "${{ inputs.page_size }}" \
+          --device-json "${KRILIKD_DEVICE_JSON:-${{ github.workspace }}/.github/device.json}" \
+          --config-json "${{ github.workspace }}/.github/config/${{ inputs.version }}.json" <<'PY'
+        # KRILIKD_REBRAND_BEGIN
+        #!/usr/bin/env python3
+        """Replace upstream AnyKernel3 promotional output with KRILIKD build information.
+
+        The installer logic remains upstream AnyKernel3. This pass changes only its banner,
+        kernel display name and human-readable ui_print blocks. Unknown upstream layouts
+        fail loudly instead of silently shipping another project's community promotion.
+        """
+        from __future__ import annotations
+
+        import argparse
+        import re
+        from pathlib import Path
+
+        PROMO_BEGIN = 'ui_print "WildKernels Telegram Channel:"'
+        PROMO_END = 'ui_print "Thank you for using Wild Kernels! - TheWildJames"'
+        RULE = "  " + "-" * 34
+        # Upstream compares an unset $magisk_patched with -eq when no_magisk_check=1 and the
+        # boot image has no ramdisk (flash_boot path), which busybox ash prints as
+        # "ash: bad number". A string compare keeps the same branch without the error.
+        CORE_FIXES = (
+            ('if [ "$magisk_patched" -eq 1 ]; then', 'if [ "$magisk_patched" = 1 ]; then'),
+            ('[ "$magisk_patched" -eq 1 ] && magiskboot', '[ "$magisk_patched" = 1 ] && magiskboot'),
+        )
+
+
+        def shell_text(value: str) -> str:
+            """Escape a value placed inside an installer's double-quoted ui_print string."""
+            return value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
+
+
+        def plain(value: str) -> str:
+            """Keep a value printable in a property line and a recovery banner."""
+            return re.sub(r"[^A-Za-z0-9._+/ -]", "", value).strip() or "-"
+
+
+        GKI_ABORT = '$ksu_supported || abort "  -> Non-GKI device, abort."'
+
+
+        def install_guard(release: str, source: str, models: list[str],
+                          blocked: list[str] | None = None, blocked_reason: str = "") -> str:
+            """N3: refuse a kernel the phone cannot boot, before anything is written.
+
+            Always: the Linux family (6.12 / 6.6 / ...) must match the running kernel's.
+            $kernel_version comes from upstream AnyKernel3 (/proc/version). SUSFS spoof_uname
+            only rewrites the uname() syscall result (kernel/sys.c newuname), not /proc/version,
+            but a module can still fake that file. So the firmware decides when the two disagree:
+            the vendor modules' vermagic names the kernel the firmware was built for. A running
+            version of another family with firmware of this build's family is reported as a
+            possibly faked version and only warned; a matching running version with firmware of
+            another family is warned too (stale modules are possible, so no stop on that alone).
+            Firmware: a newer sublevel than this build can need KMI symbols this build lacks (the
+            6.12.92 boot-logo hang). A stop on device builds (source=oneplus), a warning on generic
+            GKI. Device builds also check the model. Generic GKI builds stop on a model the target
+            config lists as known not to boot (gki_boot_blocked). A ZIP whose name contains "force",
+            or a file /sdcard/krilikd-force, turns every stop into a warning.
+            """
+            m = re.search(r"(\d+)\.(\d+)(?:\.(\d+)|\.[A-Za-z]+)?$", release)
+            if not m:
+                raise ValueError(f"release has no x.y kernel version: {release}")
+            family, sub = f"{m.group(1)}.{m.group(2)}", m.group(3)
+            built = f"{family}.{sub}" if sub else family
+            strict = "1" if source == "oneplus" else "0"
+
+            def words(items: list[str]) -> str:
+                clean = (re.sub(r"[^A-Za-z0-9_-]", "", x) for x in items)
+                return " ".join(x for x in clean if x)
+
+            mods = words(models)
+            bad = words(blocked or []) if source != "oneplus" else ""
+            why = re.sub(r"[^A-Za-z0-9 ./,:()-]", "", blocked_reason).strip() or "reported not to boot"
+            seen = '"$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null) $(getprop ro.product.odm.model 2>/dev/null)"'
+            lines = [
+                "# KRILIKD install guard (N3): family, firmware kernel, model. Nothing is flashed on a stop.",
+                "krk_force=0",
+                'case "${ZIPFILE##*/}" in *[Ff][Oo][Rr][Cc][Ee]*) krk_force=1 ;; esac',
+                "[ -e /sdcard/krilikd-force ] && krk_force=1",
+                f"krk_strict={strict}",
+                "krk_stop() {",
+                '  ui_print "  [STOP] $1" "         $2"',
+                '  [ "$krk_force" = 1 ] && { ui_print "         forced: installing anyway"; return 0; }',
+                '  abort "  -> Nothing was flashed. To install anyway, rename the ZIP to contain the word force."',
+                "}",
+                'krk_vm=""',
+                "for krk_k in /vendor_dlkm/lib/modules/*.ko /vendor/lib/modules/*.ko; do",
+                '  [ -f "$krk_k" ] || continue',
+                """  krk_vm=$(tr -c '[:print:]' '\\n' < "$krk_k" 2>/dev/null | sed -n 's/^vermagic=\\([0-9]*\\.[0-9]*\\.[0-9]*\\).*/\\1/p' | head -n 1)""",
+                '  [ -n "$krk_vm" ] && break',
+                "done",
+                'krk_vmfam="$' + '{krk_vm%.*}"',
+                'krk_fam=$(echo "$kernel_version" | cut -d. -f1-2)',
+                'if [ "$krk_fam" != "' + family + '" ]; then',
+                '  if [ -n "$krk_vm" ] && [ "$krk_vmfam" = "' + family + '" ]; then',
+                f'    ui_print "  [WARN] The phone reports $kernel_version, its firmware is built for $krk_vm." "         The reported version may be faked; the firmware matches this Linux {family} build."',
+                "  else",
+                f'    krk_stop "This build is Linux {family}, the phone runs $kernel_version." "A kernel of another family does not boot with this firmware."',
+                "  fi",
+                'elif [ -n "$krk_vm" ] && [ "$krk_vmfam" != "' + family + '" ]; then',
+                f'  ui_print "  [WARN] The phone reports $kernel_version, its firmware modules are built for $krk_vm." "         If that is the firmware kernel, this Linux {family} build will not boot."',
+                "fi",
+                # No numeric sublevel in the release (an "X" build): the firmware compare is skipped.
+                'if [ -n "$krk_vm" ] && [ "$krk_vmfam" = "' + family + '" ] && [ "$' + '{krk_vm##*.}" -gt ' + str(sub or 999999) + ' ] 2>/dev/null; then',
+                '  if [ "$krk_strict" = 1 ]; then',
+                f'    krk_stop "The firmware is built for $krk_vm, this kernel is {built}." "Its vendor modules can need symbols {built} lacks: the phone may hang at the logo."',
+                "  else",
+                f'    ui_print "  [WARN] The firmware is built for $krk_vm, this kernel is {built}."',
+                "  fi",
+                "fi",
+                f'krk_models="{mods}"',
+                'if [ -n "$krk_models" ]; then',
+                f"  krk_seen={seen}",
+                "  krk_ok=0",
+                '  for krk_w in $krk_seen; do case " $krk_models " in *" $krk_w "*) krk_ok=1 ;; esac; done',
+                '  case "$krk_seen" in *[A-Za-z0-9]*) ;; *) krk_ok=1 ;; esac',
+                '  [ "$krk_ok" = 1 ] || krk_stop "This build is for $krk_models, the phone is $krk_seen." "Device kernels carry another phone\'s configuration."',
+                "fi",
+            ]
+            if bad:
+                lines += [
+                    f'krk_bad="{bad}"',
+                    f"krk_seen={seen}",
+                    "for krk_w in $krk_seen; do",
+                    '  case " $krk_bad " in *" $krk_w "*)',
+                    f'    krk_stop "This GKI build is known not to boot on $krk_w ({why})." "For root use KernelSU-Next LKM on the stock kernel, or a device build."',
+                    "    break ;;",
+                    "  esac",
+                    "done",
+                ]
+            return "\n".join(lines)
+
+
+        def rebrand(root: Path, release: str, feature_set: str, source: str, page_size: str,
+                    models: list[str] | None = None, blocked: list[str] | None = None,
+                    blocked_reason: str = "") -> None:
+            script_path = root / "anykernel.sh"
+            banner_path = root / "banner"
+            text = script_path.read_text(encoding="utf-8")
+            for marker in (PROMO_BEGIN, PROMO_END, "kernel.string=", ". tools/ak3-core.sh", GKI_ABORT):
+                if marker not in text:
+                    raise ValueError(f"AnyKernel3 layout changed; required marker is absent: {marker}")
+
+            rel, feat, src, pages = plain(release), plain(feature_set), plain(source), plain(page_size)
+            text, count = re.subn(r"(?m)^kernel\.string=.*$", f"kernel.string=KRILIKD TOP | {rel}", text)
+            if count != 1:
+                raise ValueError("AnyKernel3 must contain exactly one kernel.string property")
+            text, count = re.subn(
+                r'(?m)^ui_print " " "  -> Wild Kernels Supported: \$ksu_supported"$',
+                '$ksu_supported && ui_print " " "  [ OK ] GKI check passed, running kernel: $kernel_version"',
+                text,
+            )
+            if count != 1:
+                raise ValueError("AnyKernel3 GKI compatibility message was not found")
+
+            if text.count(GKI_ABORT) != 1:
+                raise ValueError("AnyKernel3 must contain exactly one GKI abort line")
+            text = text.replace(GKI_ABORT, GKI_ABORT + "\n\n" + install_guard(release, source, models or [], blocked, blocked_reason), 1)
+
+            start = text.index(PROMO_BEGIN)
+            end = text.index(PROMO_END, start) + len(PROMO_END)
+            replacement = "\n".join([
+                f'ui_print "{RULE}"',
+                'ui_print "  [ OK ] KRILIKD TOP is installed"',
+                f'ui_print "         Kernel : {shell_text(rel)}"',
+                f'ui_print "         Build  : {shell_text(feat)}"',
+                f'ui_print "         Source : {shell_text(src)}, {shell_text(pages)} pages"',
+                f'ui_print "{RULE}"',
+                'ui_print "  Next: reboot and check boot, Wi-Fi,"',
+                'ui_print "  calls, camera and root access."',
+                'ui_print "  Build verified only, not boot-tested"',
+                'ui_print "  on every device. Patches and pins:"',
+                'ui_print "  BuildInfo artifact."',
+                f'ui_print "{RULE}"',
+            ])
+            text = text[:start] + replacement + text[end:]
+            script_path.write_text(text, encoding="utf-8")
+
+            core_path = root / "tools" / "ak3-core.sh"
+            if core_path.is_file():
+                core = core_path.read_text(encoding="utf-8")
+                for old, fixed in CORE_FIXES:
+                    core = core.replace(old, fixed)
+                core_path.write_text(core, encoding="utf-8")
+
+            banner_path.write_text(
+                "\n"
+                f"{RULE}\n"
+                "     K R I L I K D   //   T O P\n"
+                f"{RULE}\n"
+                f"     GKI | {rel}\n"
+                f"     {feat}\n"
+                f"{RULE}\n",
+                encoding="utf-8",
+            )
+
+
+        def load_blocked(config_json: str, source: str) -> tuple[list[str], str]:
+            """Models a generic GKI build of this target is known not to boot on.
+
+            Read from the target config (.github/config/<version>.json, key gki_boot_blocked:
+            {"models": [...], "reason": "..."}); device builds have their own model allowlist.
+            """
+            if source == "oneplus" or not config_json or not Path(config_json).is_file():
+                return [], ""
+            import json
+            entry = json.loads(Path(config_json).read_text(encoding="utf-8")).get("gki_boot_blocked") or {}
+            if not isinstance(entry, dict):
+                raise ValueError("gki_boot_blocked must be an object with models and reason")
+            models = entry.get("models") or []
+            if not isinstance(models, list) or not all(isinstance(x, str) for x in models):
+                raise ValueError("gki_boot_blocked.models must be a list of model codes")
+            return models, str(entry.get("reason", ""))
+
+
+        def main() -> int:
+            ap = argparse.ArgumentParser()
+            ap.add_argument("--root", required=True)
+            ap.add_argument("--release", required=True)
+            ap.add_argument("--feature-set", required=True)
+            ap.add_argument("--source", default="aosp")
+            ap.add_argument("--page-size", default="4k")
+            ap.add_argument("--device-json", default="")
+            ap.add_argument("--config-json", default="")
+            args = ap.parse_args()
+            models: list[str] = []
+            if args.source == "oneplus" and args.device_json and Path(args.device_json).is_file():
+                import json
+                dev = json.loads(Path(args.device_json).read_text(encoding="utf-8"))
+                models = [str(dev.get("model", ""))] + [str(x) for x in dev.get("models_also", [])]
+                models = [x for x in models if x]
+            blocked, blocked_reason = load_blocked(args.config_json, args.source)
+            rebrand(Path(args.root), args.release, args.feature_set, args.source, args.page_size, models,
+                    blocked, blocked_reason)
+            print(f"AnyKernel3 presentation: KRILIKD, {args.release}, {args.page_size}")
+            return 0
+
+
+        if __name__ == "__main__":
+            raise SystemExit(main())
+        # KRILIKD_REBRAND_END
+        PY
+
+    # NOTE: the old 'Install build deps for BTF generation (android12-5.10)'
+    # step (apt-get dwarves + libelf-dev) was removed. It was a leftover
+    # duplicate: the btf action installs its own build deps and builds
+    # pahole 1.31 from source, which shadows anything apt provides. Its only
+    # effect was a second apt call that once shipped broken on a runner
+    # image ('dpkg was interrupted', run 37814552622) and killed a job.
