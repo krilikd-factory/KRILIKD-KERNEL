@@ -29,7 +29,7 @@ KernelSU · SUSFS · современные планировщики · инте
 <a href="https://github.com/krilikd-factory/KriZygisk/blob/main/docs/README.ru.md"><img src="https://img.shields.io/badge/KriZygisk-0b3b30?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMDBGMEI0Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDA3QzYzIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiMwMDAiLz48cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIHJ4PSIxMyIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxMGMwIDE0IDIyIDExIDIyIDIycy0yMiA4LTIyIDIyIi8+PHBhdGggZD0iTTQzIDEwYzAgMTQtMjIgMTEtMjIgMjJzMjIgOCAyMiAyMiIvPjxwYXRoIGQ9Ik0yNiAxOS41aDEyIi8+PHBhdGggZD0iTTI2IDQ0LjVoMTIiLz48L2c+PC9zdmc+Cg==" alt="KriZygisk — Zygisk для ASB"></a>
 <a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="https://img.shields.io/badge/AutoSystemBoost-0b3b30?style=for-the-badge&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEVip52d5%2BEXa1gnnJISlHJo4NdSZGCUqaVg07Uy0bIKExDW3%2BhhhnyMxrfRoPXp2KD9cZcrQz0AVVX%2B12mopdLkiKE%2Fw8CDh28AAAALKiQONCz2%2BPcJKyTk6%2BkKIx3O2dVu18oAVQC4x8IJGRRSysMNMyswuLiouLNMWFSL5NUVQTgnpqgIJB6JlpLT4dzX5%2BQIZkw0WFKu6%2BUqOTN4iYWxwrvHycgzhXBRtK1ndnGx19AzSERWaGNHxLiYp6OS2M8%2B2Tc%2FAAAAQHRSTlP%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F8D%2F%2F%2F%2F%2F%2F8A%2Fv7%2Fu%2F%2F%2B%2F%2F8D%2F%2F%2F%2Fu%2F%2F%2F%2F%2F%2F%2B%2F7v%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FjDxDrwAABBZJREFUeNrtl%2Bl2ozgQhUusXrCTdJKZBgZBQxKWBGPM4gUM7%2F9WXQLbGBvndM%2FyZ07uObFkVPdTSciSAt%2F%2FoeAL8L8E%2FPj%2B41wX3%2F6LDD7%2B%2Bkyvr6%2Bftn98gNqTdqHhR%2Be6AJyzVEpVLWiLm1HDgKYnqnFA6romEKu07Vv7NUCbKeXIVNdXvu8TRNCh7IcBh4FqQHS9AViWJRJQtRuIW5MI2L0RtX7rxToRtE8B3Uyz%2Fo3Q92vmt%2FyV3xG024DOL5FI1yU4%2BFcoQmJ18E3C0BooVphAyJHGzgawIuKLOLwWYGAJ4QBW%2BtSz%2FNbPtH97s0AdIsDAEoxX%2FlSXofPvx28oMRjKAQaWMBBfN475M%2F%2Be%2BfkXRR0gDAC42ie6cdn%2F2%2FsbDP0m4NIfaBLxV7p%2B5X%2FnxfjXAEAsnEO2ADv%2FO4rfgHY9DXDlD4hv%2BZF%2FBPxxAPA8%2F94HaCfAuT%2FQYt8X69oS9%2FvNpu266Z4JiiAIPgOwRpWtn3rTCphaM4rbxMeojnAOwMpDXMpTEkWRofdkGNHOftqBFAdN3BUAP4oydc2jbwc7VsyAh4UesUxmh5bIrlIpUKnaAXDT0mKwe33yAs%2F8wsjiBZ0I%2FGgvbM6aIzeN1XanQwB9SM1%2BwvpOmAn4DARDN3b6QsB0eP4ixt5qtAWkUTvKTjrwugCMIwhgNoWAkF4IypQoA7i48xh9RYIgCwJGLYAXhMVOwDkQYHEZZeghVSE1TKaFuYjwb8Hqhsxhj1xmgIyZcrMdZ%2BN8LLNTJIY1gabhOVCZefstn5tHrTn84NbmeqkAt7Sz5RqUJWcfm6fzaUuyo60DsSl7SpWZ%2BfT53rQbZWvI7RwU2waOW8umu0Ypbt622tPpfG7mbrX1bFuj4MRZ6kycRL6%2Fv88zZnftqem6bma7rp3neYYFK8kuyxo8%2BufyxJlQ2U1wDlRHU6qwnEjP988PD95WCau7u8c7txXx62NtJZIwVUov8Z7mT0kihZWk0nYdOFoZVmFVeaqDuUwKBig8TypLmRBRlkrJkySsiROUQ5OtLMsVYHS3Hzi4FrdpKIfpViqKu8fHPycOagKiKJZN1cEqJJ6EUVWYSrFG6cWujA%2BSogmQw8zdbkuP5VCLM09ita3iymGIHZRekahHd39bbyhUnSRJgSRFHqFm9YwVgJAiSZI24hB8fS6ccqE4Lfx4PBIJYUMfj8drzaFdtwPb%2BunwPYYt12gTGUEcMQBHD%2BNU%2B%2Bc0vTpY2FtxqBMsOX4%2FarQHnltiBvhYvTofKdDrg0FtXi23XHKNWKk69OL4Ow4X6I37FV6PGjO6A027cdOibCXeInym07vv5uC3CGceNoSzVfF7dmb9Wxn0rzgfrXq329s6v%2BS2%2Bpev%2B%2Be3%2B2%2FfhqpXd%2F6v%2F5m%2BAEw%2FAWtlqKSwIQCZAAAAAElFTkSuQmCC" alt="AutoSystemBoost — модуль, для которого созданы KriZygisk и ядро KRILIKD"></a>
 
-[Совместимость](#-совместимость) · [Возможности](#-возможности) · [Скачать и установить](#-скачать-и-установить) · [Собрать своё](#-собрать-своё) · [Документация](#-документация)
+[Возможности](#-возможности) · [Совместимость](#-совместимость) · [Скачать и установить](#-скачать-и-установить) · [Собрать своё](#-собрать-своё) · [Документация](#-документация)
 
 </div>
 
@@ -38,107 +38,83 @@ KernelSU · SUSFS · современные планировщики · инте
 > [!CAUTION]
 > Неподходящее ядро может привести к невозможности загрузки. До установки проверьте семейство **стокового ядра**, совместимость прошивки и размер страницы памяти; сохраните резервные копии затрагиваемых разделов и подготовьте способ восстановления именно для своей модели. Успешная сборка не означает проверенную загрузку или совместимость устройства.
 
-## 📱 Совместимость
-
-В групповом workflow сейчас настроены пять целевых сборок **4 KB**, по умолчанию с KernelSU-Next, и ещё одно ядро OnePlus 15R без root:
-
-| Устройство | Семейство и версия ядра | Уровень патча GKI |
-|---|---|---|
-| **OnePlus 12** | `android14-6.1.157` | `2025-12` |
-| **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` |
-| **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` |
-| **OnePlus 15R / Ace 6T** (прошивка на 6.12.38) | `android16-6.12.38` | `2025-09` |
-| **OnePlus 13R** (исходники OnePlus, метка файла `OnePlus13R`) | `android14-6.1.157` | `2025-12` |
-| **OnePlus 15R — без root** (для Magisk; дополнительно, без менеджера) | `android16-6.12.69` | `2026-03` |
-
-Сборка 6.1 для OnePlus 12 — общий GKI из AOSP common, не из исходников OnePlus, и пока ни на одном телефоне не подтверждена. Она **только для OnePlus 12**: на **Ace 5 / 13R** она **не загружается** (бутлуп на логотипе ColorOS, отчёт 07.12.2026), и её установщик на этих моделях останавливается. Для **13R** есть отдельное ядро из исходников OnePlusOSS SM8650 для 13R (собрано в CI, на телефоне ещё не подтверждено); на Ace 5 пока используйте KernelSU-Next в режиме LKM на стоковом ядре. Ядро **без root** не содержит KernelSU и SUSFS: прошейте его, затем установите или пропатчите Magisk как обычно. Одинаковое семейство GKI само по себе не гарантирует загрузку. Две сборки 6.12 различаются подверсией: выбирайте ту, чья версия совпадает с ядром на телефоне (см. ниже). Число после `android` в имени ядра обозначает ветку GKI и может отличаться от версии Android, установленной на телефоне.
-
-Посмотреть текущее ядро можно в настройках устройства или командой:
-
-```sh
-adb shell uname -r
-```
-
-На телефоне, где уже стоит KRILIKD или другое ядро с SUSFS, `uname -r` и версия в настройках могут быть подменены (подмена uname в SUSFS) и не совпадать с настоящим ядром; строка может меняться даже от загрузки к загрузке. Настоящую версию по-прежнему показывает `cat /proc/version`: подмена uname в SUSFS её не меняет.
-
-Проверить, что работает именно KRILIKD, можно в root-оболочке (терминал с `su` или `adb shell su -c`):
-
-```sh
-cat /sys/kernel/krilikd/caps
-```
-
-- Файл есть → работает KRILIKD. `stack_id=k-…` — идентификатор сборки, `tokens=` — встроенные компоненты (формат: [krilikd-caps.md](krilikd-caps.md)).
-- Файла нет, но `uname -r` заканчивается на `-KRILIKD` → старая сборка KRILIKD (до 04.12.2026, без этого файла).
-- Ни того, ни другого → не KRILIKD. Но подменённый `uname -r` может скрывать старую сборку KRILIKD.
-
-Семейство, patch level, размер страницы, root-версию и состав функций **проверяйте у выбранного файла и в BuildInfo конкретного запуска**. Проверки системы сборки не заменяют проверки на телефоне.
-
 ## ✨ Возможности
 
 | Возможность | Что даёт | Особенности сборки и устройства |
 |---|---|---|
-| 👑 **Root** | KernelSU-Next, KernelSU, BakaSU, SukiSU Ultra, KowSU, FinaSU или сборка без root | Выберите реализацию и используйте соответствующий менеджер. Совместимость с SUSFS зависит от варианта. |
+| 👑 **Root** | KernelSU-Next, KernelSU, BakaSU, SukiSU Ultra, KowSU, FinaSU или сборка без root | Используйте менеджер, соответствующий выбранному root. Совместимость с SUSFS зависит от варианта. |
 | 🛡️ **SUSFS** | Интеграция приватности на стороне ядра для совместимых конфигураций KernelSU | Требует совместимой пользовательской части; не гарантирует прохождение проверок всех приложений. |
-| 🧩 **NoMount** | Поддержка метамодуля для работы с монтированием модулей | При выборе поставляется отдельно; используйте метамодуль, совместимый с вашим root. |
+| 🧩 **NoMount** | Поддержка NoMount в ядре для работы с монтированием модулей | Встроен по умолчанию; метамодуль для пользовательской части — отдельный файл релиза. |
 | 🔐 **Baseband Guard** | Защита критических разделов и узлов устройств от несанкционированной записи | Работает в сборках, где выбран BBG. |
-| 🌐 **Сеть** | WireGuard, BBR/BBRv3, CUBIC, CAKE, IPSet, IPv4/IPv6 NAT, conntrack, CIFS, TTL/HL и запрашиваемая поддержка xtables TPROXY/socket | Наличие зависит от Kconfig и пользовательских инструментов; проверяйте итоговую конфигурацию и устройство. |
+| 🌐 **Сеть** | WireGuard, BBR/BBRv3, CUBIC, CAKE, IPSet, IPv4/IPv6 NAT, conntrack, CIFS, TTL/HL и запрашиваемая поддержка xtables TPROXY/socket | Зависит от Kconfig и пользовательских инструментов. |
 | 🕵️ **VPN Hide** | Интеграция VPN Hide в ядро | Используйте соответствующий companion-модуль; не устанавливайте поверх `vpnhide-kmod`. |
 | 🔌 **USB Arsenal** | Функции USB gadget и режимы ISO/DVD/CD-ROM, где они поддерживаются | Набор режимов зависит от ядра, устройства и прошивки. |
 | 🎮 **NTSync** | Примитивы синхронизации, совместимые с API Windows NT | Доступны при выборе функции для поддерживаемого семейства ядра. |
-| 📦 **DroidSpaces** | Поддержка контейнеров, включая macvlan при соответствующей конфигурации | Возможности зависят от итогового конфига и пользовательской части. |
-| 🔎 **BPF и Perf** | BTF, eBPF, FUSE-BPF и возможности профилирования и трассировки | Наличие в сборке не гарантирует запуск конкретной программы BPF. |
-| 🧠 **BORE** | Burst-Oriented Response Enhancer — расширение планировщика CPU поверх EEVDF | Опция для `android16-6.12`; при поддержке доступен переключатель в ядре. |
-| 💾 **ADIOS** | Adaptive Deadline I/O Scheduler для накопителей | Опция для `android16-6.12`; выбирается во время работы и не назначается принудительно по умолчанию. |
-| 🚀 **Оптимизации** | Отобранные патчи планировщика, памяти, пробуждений, файловых систем и логирования | Применённые и пропущенные патчи отражаются в BuildInfo; фиксированный прирост скорости не обещается. |
-| 🔋 **Блокировщик пробуждений ASB · AWL** | Опциональные правила по точным именам источников пробуждения | `android16-6.12`; список правил изначально пуст и доступен root. |
-| 🧊 **Re-Kernel** | Передача событий приложений и сети совместимым пользовательским инструментам | Опционально для `android16-6.12`; совместимость сторонних заморозчиков не предполагается. |
-| ⚡ **SDP 900 mA** | Опциональная настройка лимита входного тока USB data-порта | `android16-6.12`; фактическое поведение зарядки зависит от устройства и прошивки. |
+| 📦 **DroidSpaces** | Поддержка контейнеров, включая macvlan при соответствующей конфигурации | Зависит от итогового конфига и пользовательской части. |
+| 🔎 **BPF и Perf** | BTF, eBPF, FUSE-BPF и возможности профилирования и трассировки | Конкретная программа BPF может всё равно не загрузиться. |
+| 🧠 **BORE · ADIOS** | BORE — расширение планировщика CPU поверх EEVDF; ADIOS — адаптивный deadline-планировщик ввода-вывода | Только `android16-6.12`; переключаются во время работы, ADIOS не назначается принудительно. |
+| 🔋 **Re-Kernel · AWL · SDP 900 mA** | Передача событий приложений и сети совместимым инструментам; блокировщик пробуждений ASB по точным именам; настройка лимита входного тока USB data-порта | Только `android16-6.12`; правила AWL изначально пусты и доступны root; поведение зарядки зависит от прошивки. |
+| 🚀 **Оптимизации** | Отобранные патчи планировщика, памяти, пробуждений, файловых систем и логирования; сборки 6.12 используют профиль AutoFDO от Google для GKI, если он есть в дереве | Решения отражаются в BuildInfo; фиксированный прирост скорости не обещается. |
 | 🔧 **Ptrace · Unicode** | Исправления совместимости для подходящих деревьев ядра | Доступность зависит от семейства и исходников. |
-| 🚪 **KRILIKD exec gate · EXECGATE** | Opt-in удержание процесса после exec для монитора KriZygisk (`/dev/krilikd_exec_gate`) | По умолчанию выключен; `6.1`/`6.6`/`6.12`; не действует, пока root-монитор его не взведёт; не дольше 3000 мс, всё отпускается при закрытии. См. [exec gate](krilikd-exec-gate.md). |
-| 🧠 **Память и нагрузка** | MGLRU, PSI и возможности, связанные с zram | ASB определяет интерфейсы во время работы; поддержка зависит от ядра. |
+| 🚪 **KRILIKD exec gate · EXECGATE** | Удержание процесса после exec для монитора KriZygisk (`/dev/krilikd_exec_gate`) | Параметр сборки для `6.1`/`6.6`/`6.12`: в Build Kernels включён по умолчанию, в групповой сборке — по выбору, в ядрах текущего релиза есть. Ничего не делает, пока KriZygisk его не взведёт; не дольше 3000 мс, всё отпускается при закрытии. Для стокового GKI есть загружаемый `krilikd_exec_gate.ko`, на устройстве не проверен. См. [exec gate](krilikd-exec-gate.md). |
+| 📊 **KRILIKD caps · energy** | Файлы только для чтения: `/sys/kernel/krilikd/caps` (идентификатор сборки и компоненты) и `/sys/kernel/krilikd/energy` (расход батареи отдельно в глубоком сне и в бодрствовании, токен `ENERGY`) | Только в KRILIKD; их читает ASB. См. [caps и energy](krilikd-caps.md). |
+| 🧠 **Память и нагрузка** | MGLRU, PSI и возможности, связанные с zram | ASB определяет интерфейсы во время работы. |
 
-**BORE, ADIOS, Re-Kernel, AWL и SDP 900 mA доступны для поддерживаемой ветки `android16-6.12` и не присутствуют автоматически во всех ядрах.** При выборе AWL его список правил изначально пуст. Наличие опции в конфигурации ещё не гарантирует, что соответствующий интерфейс доступен и работает на конкретной прошивке.
+Возможности можно включать и отключать при сборке; подробности — в [справочнике функций](features.md). [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) проверяет каждый интерфейс на устройстве, прежде чем им пользоваться (например, `kernel_sched_nr_migrate` — через приватное монтирование debugfs), см. [интеграцию с ASB](asb-integration.md).
 
-В составе определённой сборки ориентируйтесь на её **BuildInfo**, итоговый `.config` и результат проверки на устройстве. Возможности можно включать и отключать при сборке; подробности — в [справочнике функций](features.md) и [интеграции ASB](asb-integration.md).
+## 📱 Совместимость
 
-### 🎛️ Вместе с AutoSystemBoost
+Групповая сборка выпускает шесть ядер с root (по умолчанию KernelSU-Next) и ещё одно ядро OnePlus 15R без root, все со страницей памяти 4 KB. Страница 16 KB доступна в Build Kernels при сборке одного семейства 6.1, 6.6 или 6.12.
 
-[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) управляет доступными настройками из пользовательского пространства. Перед применением поддерживаемых настроек ASB проверяет интерфейс, сохраняет исходное значение и считывает результат; на неподдерживаемом ядре отдельные переключатели могут быть недоступны. Блокировка пробуждений по точному имени требует соответствующего интерфейса ядра и заданных пользователем правил.
+| Устройство | Семейство и версия ядра | Уровень патча GKI | Статус |
+|---|---|---|---|
+| **OnePlus 12** (общий GKI, AOSP common) | `android14-6.1.157` | `2025-12` | Собрано в CI, на устройстве не подтверждено |
+| **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` | Собрано в CI; прошлые сборки 6.6.118 загружались на Ace 6 |
+| **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` | Собрано в CI; прошлые сборки 6.12.69 работают на OnePlus 15 (загрузка подтверждена) |
+| **OnePlus 15R / Ace 6T** (прошивка на 6.12.38) | `android16-6.12.38` | `2025-09` | Собрано в CI, загрузку проверьте у себя |
+| **OnePlus 13R** (исходники OnePlus, метка файла `OnePlus13R`) | `android14-6.1.157` | `2025-12` | Собрано в CI, на телефоне не подтверждено |
+| **OnePlus Ace 5** · новое (исходники OnePlus, ветка 13R, метка файла `Ace5`) | `android14-6.1.157` | `2025-12` | Собрано в CI, на телефоне не подтверждено |
+| **OnePlus 15R — без root** (для Magisk, без менеджера) | `android16-6.12.69` | `2026-03` | Собрано в CI |
 
-### 🔍 Сведения о сборке и файлы
+- Файл для OnePlus 12 — **только для OnePlus 12**: на 13R / Ace 5 он **не загружается** (бутлуп на логотипе ColorOS), и установщик там останавливается. На 13R берите файл `OnePlus13R`, на Ace 5 — файл `Ace5`.
+- Ядра для 13R и Ace 5 собраны из исходников OnePlusOSS SM8650 с исправлением загрузки (убран дублирующий экспорт `test_task_ux`, слоты KABI в `task_struct` в стоковом порядке). Они работают **без HMBird**: OnePlus не опубликовала исходники HMBird для SM8650.
+- Две сборки 6.12 различаются подверсией: выбирайте ту, что совпадает с ядром телефона. Число после `android` — ветка GKI, а не версия Android.
+
+<details>
+<summary><b>🔎 Какое ядро у меня сейчас?</b></summary>
+
+На стоковом ядре — `adb shell uname -r`. На ядре с SUSFS `uname -r` и версия в настройках могут быть подменены; настоящую версию показывает `cat /proc/version`. В root-оболочке файл `cat /sys/kernel/krilikd/caps` есть только у KRILIKD: в нём идентификатор сборки (`stack_id`) и её компоненты (`tokens`), см. [krilikd-caps.md](krilikd-caps.md). Семейство, patch level, размер страницы и состав функций проверяйте в **BuildInfo** выбранного файла. Успешная сборка — ещё не проверенная загрузка; проверьте на своём устройстве.
+
+</details>
+
+## 📥 Скачать и установить
+
+1. Скачайте ZIP для своей модели и метки файла из [последнего релиза](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest) (прежние — [все релизы](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)); к нему приложены `SHA256SUMS.txt` и подтверждение сборки GitHub (attestation), вход в GitHub не нужен. Те же файлы — в [разделе ядра группы KRILIKD FACTORY](https://t.me/KRILIKD/3042); артефакты [запуска сборки](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml) требуют входа и хранятся ограниченное время.
+2. Сохраните стоковый `boot` / `init_boot` и держите способ восстановления (см. инструкцию по установке).
+3. Прошейте **AnyKernel3 ZIP** из работающей системы (приложение для прошивки ядра или root-менеджер). Его проверка перед установкой пишет `[STOP]` и ничего не прошивает при чужом семействе ядра, а у сборок под конкретный OnePlus — и при чужой модели телефона или более новой подверсии вендорных модулей; чтобы обойти её, добавьте `force` в имя ZIP. После перезагрузки поставьте из того же релиза **менеджер KernelSU-Next**, метамодуль **NoMount** и companion-модуль **VPN Hide** (не `vpnhide-kmod`). Для ядра **без root** вместо этого установите или пропатчите Magisk, менеджер не нужен. [KriZygisk](https://github.com/krilikd-factory/KriZygisk) сам взводит exec gate.
+4. Проверьте, что работает KRILIKD (`cat /sys/kernel/krilikd/caps` в root-оболочке, см. [Совместимость](#-совместимость)), root, связь, звук, камеру и остальные нужные функции. При проблеме сохраните журнал диагностики и, если доступен, `console-ramoops`, отправьте их боту [@KRILIKD_AI](https://t.me/KRILIKD_AI) в личку или в тему [Bugs](https://t.me/KRILIKD/3), затем откройте [отчёт об ошибке](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) с номером лога, который вернёт бот. Логи к открытой задаче не прикладывайте; см. [Поддержка](#-поддержка).
+
+[Инструкция по установке](installation.md) · [Kernel Flasher](kernelflasher.md) · [После установки](post-install.md)
+
+## 🏗️ Собрать своё
+
+Откройте **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** и выберите конкретные семейство, patch level, root-вариант и функции. Для начала не выбирайте `All`: это запускает множество сборок. Workflow **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** собирает семь ядер из таблицы выше: выбор root (или `All root managers`), отключение функций, exec gate по выбору (`krilikd_exec_gate`), только страница 4 KB и `extra_noroot_15r` для ядра без root. Публикация в Telegram требует настройки секретов.
 
 | Артефакт | Что внутри |
 |---|---|
-| 📦 **AnyKernel3** | ZIP ядра для установки выбранной сборки |
-| 📋 **BuildInfo** | Итоговый `.config`, происхождение исходников, возможности, решения по патчам и проверки |
+| 📦 **AnyKernel3** | ZIP ядра для установки, с проверкой перед установкой |
+| 📋 **BuildInfo** | Итоговый `.config`, происхождение исходников, решения по патчам, возможности и проверки |
 | 📌 **Pins** | Точные ревизии компонентов и шаблон проверки на устройстве |
 | 🧩 **Companion-модули** | Соответствующие VPN Hide и NoMount, когда они выбраны |
 | 🛠️ **Rejects** | Не применившиеся части патчей, если они появились при сборке |
 
-Исходники, ревизии компонентов и набор функций фиксируются для каждого запуска. Новые upstream-патчи проходят рассмотрение; кандидатная сборка автоматически не считается проверенной на телефоне. Подробности — в [руководстве по сборке](build-from-fork.md).
-
-## 📥 Скачать и установить
-
-1. Скачайте ZIP для своей модели и стоковой ветки GKI из [последнего релиза](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest) (прежние — [все релизы](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)). Файлы релиза скачиваются без входа в GitHub, к ним приложены `SHA256SUMS.txt` и подтверждение сборки GitHub (attestation). Другие пути: [раздел ядра группы KRILIKD FACTORY](https://t.me/KRILIKD/3042), где публикуются те же файлы, и артефакты подходящего [запуска сборки](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml); для артефактов GitHub требует вход, и они хранятся ограниченное время.
-2. Проверьте параметры сборки и подготовьте резервные копии и способ восстановления, подходящие вашей прошивке и схеме разделов. Способ отката зависит от устройства и способа установки — универсальный набор разделов не предполагается.
-3. Установите **AnyKernel3 ZIP** подходящим для устройства способом. Если сборка требует отдельного метамодуля или менеджера, используйте соответствующие ей файлы и следуйте их инструкциям.
-4. После перезагрузки проверьте, что работает KRILIKD (`cat /sys/kernel/krilikd/caps` в root-оболочке, см. [Совместимость](#-совместимость); версия в настройках может быть подменена), root, связь, звук, камеру и остальные нужные функции. При проблеме сохраните журнал диагностики и, если доступен, `console-ramoops`, отправьте их боту [@KRILIKD_AI](https://t.me/KRILIKD_AI) в личку или в тему [Bugs](https://t.me/KRILIKD/3), затем откройте [отчёт об ошибке](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) с номером лога, который вернёт бот. Логи к открытой задаче не прикладывайте; см. [Поддержка](#-поддержка).
-
-[Инструкция по установке](installation.md) · [Kernel Flasher](kernelflasher.md) · [После установки](post-install.md)
-
-> VPN Hide, встроенный в ядро, использует совместимый companion-модуль. Не устанавливайте поверх него `vpnhide-kmod`. NoMount поставляется отдельным метамодулем, когда он выбран для сборки.
-
-## 🏗️ Собрать своё
-
-Откройте **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** и выберите конкретные семейство, patch level, root-вариант и функции. Для начала не выбирайте `All`: это запускает множество сборок. Workflow **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** готовит указанные выше сборки (ядро без root отключается параметром `extra_noroot_15r`), поддерживает выбор root и отключение функций; публикация в Telegram управляется отдельным параметром и требует настройки секретов.
-
-Для анализа результата сохраняйте артефакты **AnyKernel3**, **BuildInfo** и **Pins**. В них находятся сведения об исходниках, выбранных компонентах, итоговой конфигурации и проверках сборки. Сборка кандидата не становится проверенной на устройстве автоматически. Подробный порядок — в [руководстве по сборке](build-from-fork.md).
+Подробный порядок — в [руководстве по сборке](build-from-fork.md).
 
 ## 📚 Документация
 
-- [Возможности и компоненты](features.md) · [Интеграция с ASB](asb-integration.md)
-- [OnePlus 15 / TOP и история изменений](KRILIKD.md) · [Статус реализации](KRILIKD_IMPLEMENTATION_STATUS.md)
-- [Сборка в своём форке](build-from-fork.md) · [Установка](installation.md) · [Проверка после установки](post-install.md)
+- [Возможности](features.md) · [Exec gate](krilikd-exec-gate.md) · [Caps и energy](krilikd-caps.md) · [Интеграция с ASB](asb-integration.md)
+- [Установка](installation.md) · [После установки](post-install.md) · [Kernel Flasher](kernelflasher.md) · [magiskboot](magiskboot.md)
+- [Сборка в своём форке](build-from-fork.md) · [Устройство проекта и история изменений](KRILIKD.md) · [Статус реализации](KRILIKD_IMPLEMENTATION_STATUS.md) · [Изменения](../CHANGELOG.md)
 - [Лицензия: GPL-3.0-or-later](../LICENSE) · [Уведомление об авторстве](../NOTICE) · [Уведомления и лицензии сторонних проектов](../THIRD_PARTY_NOTICES.md)
 
 ## 💬 Поддержка
@@ -178,6 +154,4 @@ KRILIKD Kernel развивается и тестируется в свобод�
 
 ## 🙏 Благодарности
 
-Проект основан на работе [Android Common Kernel / GKI](https://android.googlesource.com/kernel/common/), [Wild Kernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS) и сообщества разработчиков. Отдельная благодарность авторам [KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next), [SUSFS](https://gitlab.com/simonpunk/susfs4ksu), [NoMount](https://github.com/maxsteeel/nomount), [Baseband Guard](https://github.com/vc-teahouse/Baseband-guard), [DroidSpaces](https://github.com/ravindu644/Droidspaces-OSS), [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel), [VPN Hide](https://github.com/okhsunrog/vpnhide), [USB Arsenal](https://github.com/ravindu644/USB-Arsenal), [BORE](https://github.com/firelzrd/bore-scheduler), [ADIOS](https://github.com/firelzrd/adios) и [AnyKernel3](https://github.com/osm0sis/AnyKernel3). Полные сведения об авторах и лицензиях — в [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-
-`kernel_sched_nr_migrate` использует `/sys/kernel/debug/sched/nr_migrate` через временное приватное монтирование debugfs; наличие и право записи проверяются на устройстве. Подробнее: [интеграция с ASB](asb-integration.md).
+Проект основан на работе [Android Common Kernel / GKI](https://android.googlesource.com/kernel/common/), [Wild Kernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS), [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches) и сообщества разработчиков. Отдельная благодарность авторам [KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next), [SUSFS](https://gitlab.com/simonpunk/susfs4ksu), [NoMount](https://github.com/maxsteeel/nomount), [Baseband Guard](https://github.com/vc-teahouse/Baseband-guard), [DroidSpaces](https://github.com/ravindu644/Droidspaces-OSS), [Re-Kernel](https://github.com/Sakion-Team/Re-Kernel), [VPN Hide](https://github.com/okhsunrog/vpnhide), [USB Arsenal](https://github.com/ravindu644/USB-Arsenal), [BORE](https://github.com/firelzrd/bore-scheduler), [ADIOS](https://github.com/firelzrd/adios) и [AnyKernel3](https://github.com/osm0sis/AnyKernel3). Полные сведения об авторах и лицензиях — в [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

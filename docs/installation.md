@@ -54,8 +54,8 @@ modules, the guard trusts the vendor modules and prints a `[WARN]` that the repo
 faked instead of stopping. Without readable vendor modules the family check uses `/proc/version` alone.
 
 The 6.1 GKI build (AOSP common) lists OnePlus Ace 5 / 13R (`PKG110`, `CPH2645`, `CPH2691`): it
-bootloops at the ColorOS logo on those phones (report 07.12.2026). For root there, use KernelSU-Next
-in LKM mode on the stock kernel.
+bootloops at the ColorOS logo on those phones (report 07.12.2026). Use the device build from OnePlus
+source there, see [OnePlus 13R and Ace 5](#oneplus-13r-and-ace-5).
 
 On a stop the installer prints `[STOP]` with the reason and ends with "Nothing was flashed".
 If you know better (for example a model the list does not have yet), rename the ZIP so its

@@ -1,6 +1,6 @@
 # KRILIKD × AutoSystemBoost: integration details
 
-The summary and the control table are in the [README](../README.md). This page keeps the details.
+The short summary is in the [README](../README.md); the boundary between kernel and ASB is in [KRILIKD.md](KRILIKD.md#граница-с-asb) (Russian). This page keeps the details.
 
 For every control: **discover → check access → capture baseline → write allowlisted value → read back → restore exactly on Stock/uninstall**. The debugfs migration interface can remain unavailable or inaccessible even in a successful kernel build; the report deliberately keeps `runtime_state=unknown` and `writable=unknown`. No autogroup config policy is changed merely to make its ASB card available. Android does not mount debugfs on user builds, so ASB mounts it on a private root-only directory for each migration-batch read or write and unmounts it straight away (`runtime_access=asb_private_debugfs_mount_per_access`); autogroup is marked `build_policy=not_enabled_kmi_signal_struct`.
 
