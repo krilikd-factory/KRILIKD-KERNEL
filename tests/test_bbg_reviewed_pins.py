@@ -56,9 +56,9 @@ class BbgReviewedPinsTest(unittest.TestCase):
             self.assertEqual(pin["on_this_family"], "compile_checked_only")
 
     def test_stable_latest_uses_the_pin(self):
-        self.assertEqual(resolve("6.6.x-android15"), "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082")
-        self.assertEqual(resolve("6.1.x-android14"), "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082")
-        self.assertEqual(resolve("6.12.x-android16"), "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082")  # 6.12.38 / 2025-09
+        self.assertEqual(resolve("6.6.x-android15"), "48d9fdea643bcb41d204541400e9d8656b97a54f")
+        self.assertEqual(resolve("6.1.x-android14"), "48d9fdea643bcb41d204541400e9d8656b97a54f")
+        self.assertEqual(resolve("6.12.x-android16"), "48d9fdea643bcb41d204541400e9d8656b97a54f")  # 6.12.38 / 2025-09
 
     def test_still_fails_closed_elsewhere(self):
         self.assertEqual(resolve("5.15.x-android14"), "")          # no pin: the BBG action refuses
