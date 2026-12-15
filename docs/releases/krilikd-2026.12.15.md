@@ -41,7 +41,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09) | 🧪 built in CI — check that it boots on yours |
 | **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 built in CI — earlier 6.6.118 builds booted on an Ace 6 with Android 17 (user logs 02–06.12) |
 | **OnePlus 12** | `6.1.157-android14` (2025-12) | 🧪 built in CI, not confirmed on a device. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), OnePlus source | 🧪 built in CI with the boot fix above, not confirmed on a phone yet |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), OnePlus source | ✅ built in CI with the boot fix above; boots on a OnePlus 13R (user report) |
 | **OnePlus Ace 5** · new | `6.1.157-android14` (2025-12), OnePlus source (13R branch) | 🧪 built in CI, not confirmed on a phone yet |
 | **OnePlus 15R — No Root** | `6.12.69-android16` (2026-03), no root | 🧪 built in CI — for Magisk: flash, then install Magisk |
 
@@ -87,7 +87,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 5. For the exec gate: install **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — it arms the gate on its own; nothing to configure.
 
 > [!WARNING]
-> A kernel is the lowest layer of the system. Flash only the build for your device and firmware branch, keep your stock image, and do not flash on a phone you cannot recover. All builds have been built and checked in CI; the author has not booted these exact builds yet, and the 13R and Ace 5 kernels have not been booted on any phone yet.
+> A kernel is the lowest layer of the system. Flash only the build for your device and firmware branch, keep your stock image, and do not flash on a phone you cannot recover. All builds have been built and checked in CI; the author has not booted these exact builds yet, the 13R kernel boots on a OnePlus 13R (user report), and the Ace 5 kernel has not been booted on any phone yet.
 
 ### 🔗 Links
 
@@ -121,7 +121,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09) | 🧪 собрано в CI — загрузку проверьте у себя |
 | **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 собрано в CI — прошлые сборки 6.6.118 загружались на Ace 6 с Android 17 (логи пользователя 02–06.12) |
 | **OnePlus 12** | `6.1.157-android14` (2025-12) | 🧪 собрано в CI, на устройстве не подтверждено. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), исходники OnePlus | 🧪 собрано в CI с исправлением загрузки выше, на телефоне ещё не проверено |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), исходники OnePlus | ✅ собрано в CI с исправлением загрузки выше; загружается на OnePlus 13R (отчёт пользователя) |
 | **OnePlus Ace 5** · новое | `6.1.157-android14` (2025-12), исходники OnePlus (ветка 13R) | 🧪 собрано в CI, на телефоне ещё не проверено |
 | **OnePlus 15R — без root** | `6.12.69-android16` (2026-03), без root | 🧪 собрано в CI — для Magisk: прошить ядро, затем поставить Magisk |
 
@@ -167,7 +167,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 5. Для exec gate установите **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — он сам включает шлюз, настраивать ничего не нужно.
 
 > [!WARNING]
-> Ядро — самый нижний слой системы. Прошивайте только сборку для своего устройства и ветки прошивки, сохраните стоковый образ и не прошивайте телефон, который не сможете восстановить. Все сборки собраны и проверены в CI; именно эти сборки автор ещё не загружал, а ядра для 13R и Ace 5 пока не загружались ни на одном телефоне.
+> Ядро — самый нижний слой системы. Прошивайте только сборку для своего устройства и ветки прошивки, сохраните стоковый образ и не прошивайте телефон, который не сможете восстановить. Все сборки собраны и проверены в CI; именно эти сборки автор ещё не загружал, ядро для 13R загружается на OnePlus 13R (отчёт пользователя), а ядро для Ace 5 пока не загружалось ни на одном телефоне.
 
 ### 🔗 Ссылки
 
