@@ -5,6 +5,7 @@ The guard is rendered by the AnyKernel3 rebrand and executed here under a POSIX 
 recovery helpers stubbed, so every stop/warn/force path runs as it would in the installer."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -130,8 +131,16 @@ class InstallGuardTest(unittest.TestCase):
         # No vendor modules readable: the running version alone still stops another family.
         self.assertStopped(self.run_guard(kernel="6.6.89-android15-8"), "This build is Linux 6.12")
 
-    BAD = ("PKG110", "CPH2645", "CPH2691")
+    BAD = ("PKG110", "CPH2645", "CPH2647", "CPH2691")
     WHY = "OnePlus Ace 5 / 13R: bootloop at the ColorOS logo, report 07.12.2026"
+
+    def test_every_13r_and_ace5_model_is_blocked_for_the_aosp_61_gki(self):
+        root = Path(__file__).resolve().parents[1]
+        blocked = set(json.loads((root / ".github/config/android14-6.1.json").read_text())["gki_boot_blocked"]["models"])
+        devices = json.loads((root / ".github/oneplus-devices.json").read_text())["devices"]
+        for key in ("oneplus_13r", "ace_5"):
+            models = {devices[key]["model"], *devices[key].get("models_also", [])}
+            self.assertLessEqual(models, blocked, key)
 
     def gki61(self, **kwargs):
         args = {"release": "android14-6.1.157", "source": "aosp", "models": (), "kernel": "6.1.157-android14-11",

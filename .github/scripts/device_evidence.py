@@ -36,6 +36,15 @@ def pins_entry(path: Path) -> tuple[str, dict]:
     return key, value
 
 
+def target_device(pins: dict) -> str:
+    """The phone the build is for, as its pins record it (target_model, from the build's
+    device record: CPH2691 for the 13R, PKG110 for the Ace 5). Pins written before
+    target_model existed are OnePlus 15 builds.
+    shortcut: only the primary model code is accepted (13R CPH2645/CPH2647 owners attest as
+    CPH2691); carry models_also in the pins if those need their own reports."""
+    return str(pins.get("target_model") or "CPH2745")
+
+
 def template(pins_path: Path) -> dict:
     _, pins = pins_entry(pins_path)
     run = pins.get("from_run", "").rstrip("/").rsplit("/", 1)[-1]
@@ -43,7 +52,7 @@ def template(pins_path: Path) -> dict:
         "schema": 1,
         "run_id": run,
         "build": pins["file"],
-        "device": "CPH2745",
+        "device": target_device(pins),
         "kernel_release": "fill-from-uname-r",
         "checks": {name: "not_run" for name in CHECKS},
         "tested_at": "YYYY-MM-DDTHH:MM:SSZ",
@@ -71,7 +80,7 @@ def validate_one(report: dict, pins_path: Path) -> dict:
     expected_run = pins.get("from_run", "").rstrip("/").rsplit("/", 1)[-1]
     if str(report.get("run_id")) != expected_run or report.get("build") != pins.get("file"):
         raise ValueError(f"validation report does not match {pins['file']} and run {expected_run}")
-    if report.get("device") != "CPH2745":
+    if report.get("device") != target_device(pins):
         raise ValueError("validation report targets a different device")
     release = report.get("kernel_release", "")
     if not isinstance(release, str) or not release.strip() or release == "fill-from-uname-r":
@@ -117,7 +126,7 @@ def validate_auto(report: dict, pins_path: Path) -> dict:
         raise ValueError(f"{pins['file']} has no stack_id in its pins; it cannot be matched to an automatic report")
     if report.get("stack_id") != stack:
         raise ValueError(f"automatic report is for stack {report.get('stack_id')!r}, {pins['file']} is {stack}")
-    if report.get("device") != "CPH2745":
+    if report.get("device") != target_device(pins):
         raise ValueError("validation report targets a different device")
     release = report.get("kernel_release", "")
     if not isinstance(release, str) or not re.fullmatch(r"[A-Za-z0-9._+-]{1,80}", release):

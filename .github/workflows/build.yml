@@ -335,6 +335,15 @@ jobs:
           sublevel: ${{ steps.extract.outputs.sublevel }}
           os_patch_level: ${{ inputs.os_patch_level }}
 
+      # Before SUSFS and every feature patch (WildKernels applies the same edits at that point):
+      # without them a 13R / Ace 5 kernel from the OnePlus source bootloops in first-stage init.
+      - name: OnePlus SM8650 boot fixes
+        if: env.KERNEL_SOURCE == 'oneplus' && inputs.version == 'android14-6.1'
+        uses: ./.github/actions/oneplus-sm8650-boot-fixes
+        with:
+          version: ${{ inputs.version }}
+          sublevel: ${{ steps.extract.outputs.sublevel }}
+
       - name: Reject KowSU with SUSFS
         if: inputs.root_flavor == 'kowsu' && (contains(inputs.feature_set, 'SUSFS') || inputs.feature_set == 'All')
         shell: bash

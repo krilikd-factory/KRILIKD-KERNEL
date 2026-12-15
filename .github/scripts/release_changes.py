@@ -127,12 +127,14 @@ def family_key(family: str, flavor: str) -> str:
 
 def _flavor_label(flavor: str) -> str:
     """Root flavour of a family key as readers know it: NoRoot -> No Root; a "+oneplus" build
-    (kernel from the phone's OnePlus source, e.g. the 13R) says so."""
+    (kernel from the phone's OnePlus source, e.g. the 13R) says so; a second OnePlus-source phone of
+    the same family ("+oneplus#ace_5") names its phone."""
+    flavor, _, device = flavor.partition("#")
     base = flavor.removesuffix("+oneplus")
     text = {"NoRoot": "No Root"}.get(base, base)
     if flavor.endswith("+oneplus"):
         text = ("" if base == "KernelSU-Next" else text + " ") + "OnePlus source"
-    return text
+    return text + (f" ({device.replace('_', ' ').title()})" if device else "")
 
 
 def _label(fam: str) -> str:
@@ -172,6 +174,11 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
                 key = family_key(m[1], m[3])
                 if key in families and families[key]["patch_level"] != m[2]:
                     key = family_key(f"{m[1]}@{m[2]}", m[3])
+                # Two OnePlus-source phones of one family and patch level (13R, then Ace 5 built
+                # from the same tree): the later one is keyed by its phone so it is not dropped.
+                device = str(entry["pins"].get("oem_device", ""))
+                if key in families and device and families[key]["pins"].get("oem_device", "") != device:
+                    key += "#" + device
                 families.setdefault(key, entry)
     return {"schema": 1, "runs": [int(r) for r in run_ids], "families": families}
 

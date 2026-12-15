@@ -1090,6 +1090,17 @@ class DeviceEvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             evidence.validate_one(bad, self.pins)
 
+    def test_template_and_check_follow_the_builds_target_phone(self):
+        self.assertEqual(evidence.template(self.pins)["device"], "CPH2745")  # pins without target_model: OnePlus 15
+        self.pins.write_text(json.dumps({"key": {
+            "file": "kernel-13r", "from_run": "https://example.invalid/actions/runs/123", "target_model": "CPH2691"}}))
+        report = self.report()
+        self.assertEqual(report["device"], "CPH2691")
+        self.assertEqual(evidence.validate_one(report, self.pins)["status"], "attested_passed")
+        report["device"] = "CPH2745"
+        with self.assertRaisesRegex(ValueError, "different device"):
+            evidence.validate_one(report, self.pins)
+
     def test_sensitive_identifier_fields_are_rejected(self):
         bad = self.report()
         bad["device_serial"] = "not-allowed"

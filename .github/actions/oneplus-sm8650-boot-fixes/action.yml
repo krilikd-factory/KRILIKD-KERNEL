@@ -1,0 +1,32 @@
+name: 'OnePlus SM8650 boot fixes'
+description: 'Drop the duplicate test_task_ux export and restore the stock task_struct KABI slots in OnePlus SM8650 6.1 sources (13R, Ace 5)'
+
+inputs:
+  version:
+    description: 'Kernel family; these fixes are for android14-6.1 OnePlus sources only'
+    required: true
+  sublevel:
+    description: 'Kernel sublevel of the tree'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Apply OnePlus SM8650 boot fixes
+      shell: bash
+      run: |
+        set -euo pipefail
+        [ "${{ inputs.version }}" = "android14-6.1" ] || {
+          echo "::error::OnePlus SM8650 boot fixes are for android14-6.1 only" >&2
+          exit 1
+        }
+        python3 -I .github/scripts/oneplus_sm8650_boot_fixes.py \
+          --root "${{ github.workspace }}/kernel/common" --sublevel "${{ inputs.sublevel }}" | tee oneplus-boot-fixes.txt
+        if grep -Eq '^[[:space:]]*EXPORT_SYMBOL_GPL\(test_task_ux\);[[:space:]]*$' "${{ github.workspace }}/kernel/common/block/blk-mq.c"; then
+          echo "::error::test_task_ux is still exported" >&2
+          exit 1
+        fi
+        {
+          echo '### OnePlus SM8650 boot fixes'
+          sed 's/^/- /' oneplus-boot-fixes.txt
+        } >> "$GITHUB_STEP_SUMMARY"

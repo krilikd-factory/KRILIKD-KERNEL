@@ -2,7 +2,7 @@ name: Release · group build
 
 # Publishes one GitHub release from the per-device Build Kernels runs of one ASB group build
 # (the same files the group post carried): every AnyKernel3 kernel (also the OnePlus-source 13R
-# kernel, -OnePlus13R, and a No Root kernel, which has no manager), one KernelSU-Next manager and
+# kernels, -OnePlus13R and -Ace5, and a No Root kernel, which has no manager), one KernelSU-Next manager and
 # the NoMount and VPN Hide modules from the first run that has a manager, build-pins.json and
 # SHA256SUMS over every file. Notes come from a file in the
 # repository, plus a generated "What changed since <previous release>" section (EN and RU) and
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       run_ids:
-        description: 'Build Kernels run IDs, comma-separated, in display order (6.12.69,6.12.38,6.6,6.1 OnePlus 12,6.1 OnePlus 13R,6.12.69 No Root); the manager comes from the first'
+        description: 'Build Kernels run IDs, comma-separated, in display order (6.12.69,6.12.38,6.6,6.1 OnePlus 12,6.1 OnePlus 13R,6.1 Ace 5,6.12.69 No Root); the manager comes from the first'
         required: true
         type: string
       tag:

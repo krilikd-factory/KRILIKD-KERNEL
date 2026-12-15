@@ -201,19 +201,24 @@ class ReleaseChangesTests(unittest.TestCase):
         so do the 6.1 OnePlus 12 GKI and the 13R OnePlus-source kernel; build-pins.json keeps all four."""
         keys = {"11": "android16-6.12-2026-03/KernelSU-Next", "66": "android16-6.12-2026-03/NoRoot",
                 "33": "android14-6.1-2025-12/KernelSU-Next", "55": "android14-6.1-2025-12/KernelSU-Next+oneplus",
-                "44": "android16-6.12-2025-09/KernelSU-Next"}
+                "44": "android16-6.12-2025-09/KernelSU-Next", "77": "android14-6.1-2025-12/KernelSU-Next+oneplus"}
+        devices = {"55": "oneplus_13r", "77": "ace_5"}  # Ace 5 is built from the 13R tree: same key
         def fake_gh(*args, binary=False):
             return {"artifacts": [{"name": f"k{args[1].split('/')[-2]}-Pins", "expired": False}]}
         def fake_run(cmd, **kwargs):
             run_id, folder = cmd[3], Path(cmd[cmd.index("--dir") + 1])
-            (folder / "known-good-candidate.json").write_text(json.dumps({keys[run_id]: {"root_commit": A}}))
+            (folder / "known-good-candidate.json").write_text(json.dumps({keys[run_id]: {"root_commit": A, "oem_device": devices.get(run_id, "")}}))
             class R: returncode = 0
             return R()
         with patch.object(rc, "gh", side_effect=fake_gh), patch.object(rc.subprocess, "run", side_effect=fake_run), \
              patch.object(rc, "repo", return_value="o/r"):
-            snap = rc.snapshot_from_runs(["11", "44", "33", "55", "66"])
+            snap = rc.snapshot_from_runs(["11", "44", "33", "55", "77", "66"])
         self.assertEqual(set(snap["families"]), {"android16-6.12", "android16-6.12@2025-09", "android14-6.1",
-                                                 "android14-6.1/KernelSU-Next+oneplus", "android16-6.12/NoRoot"})
+                                                 "android14-6.1/KernelSU-Next+oneplus", "android16-6.12/NoRoot",
+                                                 "android14-6.1/KernelSU-Next+oneplus#ace_5"})
+        self.assertEqual(snap["families"]["android14-6.1/KernelSU-Next+oneplus"]["run_id"], 55)
+        self.assertEqual(snap["families"]["android14-6.1/KernelSU-Next+oneplus#ace_5"]["run_id"], 77)
+        self.assertEqual(rc._label("android14-6.1/KernelSU-Next+oneplus#ace_5"), "6.1 OnePlus source (Ace 5)")
         self.assertEqual(snap["families"]["android16-6.12/NoRoot"]["run_id"], 66)
         self.assertEqual(rc._label("android16-6.12/NoRoot"), "6.12 No Root")
         self.assertEqual(rc._label("android14-6.1/KernelSU-Next+oneplus"), "6.1 OnePlus source")
@@ -222,7 +227,8 @@ class ReleaseChangesTests(unittest.TestCase):
         previous = {"families": {k: snap["families"][k] for k in ("android16-6.12", "android16-6.12@2025-09", "android14-6.1")}}
         d = rc.diff(previous, snap)
         new = [x for x in d["scalars"] if x["kind"] == "new_family"]
-        self.assertEqual(sorted(f for x in new for f in x["families"]), ["6.1 OnePlus source", "6.12 No Root"])
+        self.assertEqual(sorted(f for x in new for f in x["families"]),
+                         ["6.1 OnePlus source", "6.1 OnePlus source (Ace 5)", "6.12 No Root"])
 
 
 if __name__ == "__main__":
