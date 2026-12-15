@@ -109,7 +109,27 @@ runs:
         CORE_FIXES = (
             ('if [ "$magisk_patched" -eq 1 ]; then', 'if [ "$magisk_patched" = 1 ]; then'),
             ('[ "$magisk_patched" -eq 1 ] && magiskboot', '[ "$magisk_patched" = 1 ] && magiskboot'),
+            # magiskboot repack pads boot-new.img to the dumped partition size, so zero-filling the
+            # whole partition first only doubles the write; keep it when the sizes differ.
+            ('    dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;',
+             '    [ "$(wc -c < boot-new.img)" = "$(wc -c < boot.img)" ] || dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;'),
         )
+        # The kernel can ship pre-compressed as Image.lz4 (lz4 legacy, level 12, made in CI by the
+        # step that looks for this marker). magiskboot would otherwise compress the raw Image on
+        # the phone with LZ4HC level 12 when the boot image uses lz4 legacy, the long silent pause
+        # after the GKI check. Any other boot format gets the raw Image back, as before.
+        KERNEL_LZ4_MARK = "# KRILIKD_KERNEL_LZ4"
+        KERNEL_LZ4_BLOCK = "\n".join([
+            KERNEL_LZ4_MARK,
+            'if [ -f Image.lz4 ] && [ ! -f Image ]; then',
+            """  krk_kfmt=$(sed -n 's/^KERNEL_FMT *\\[\\(.*\\)\\]$/\\1/p' "$SPLITIMG/infotmp" 2>/dev/null | head -n 1)""",
+            '  if [ "$krk_kfmt" = lz4_legacy ]; then',
+            '    ui_print "  -> Kernel comes pre-compressed (lz4): writing it as is"',
+            '  else',
+            '    magiskboot decompress Image.lz4 Image >/dev/null 2>&1 && rm -f Image.lz4 || abort "  -> Unpacking the kernel failed. Nothing was flashed."',
+            '  fi',
+            'fi',
+        ])
 
 
         def shell_text(value: str) -> str:
@@ -242,6 +262,9 @@ runs:
             if text.count(GKI_ABORT) != 1:
                 raise ValueError("AnyKernel3 must contain exactly one GKI abort line")
             text = text.replace(GKI_ABORT, GKI_ABORT + "\n\n" + install_guard(release, source, models or [], blocked, blocked_reason), 1)
+            # Without exactly one split_boot the marker is absent and CI keeps the raw Image.
+            if len(re.findall(r"(?m)^split_boot$", text)) == 1:
+                text = re.sub(r"(?m)^split_boot$", lambda _m: "split_boot\n" + KERNEL_LZ4_BLOCK, text)
 
             start = text.index(PROMO_BEGIN)
             end = text.index(PROMO_END, start) + len(PROMO_END)

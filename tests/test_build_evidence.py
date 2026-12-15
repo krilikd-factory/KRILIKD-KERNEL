@@ -1387,6 +1387,61 @@ ui_print "Thank you for using Wild Kernels! - TheWildJames"
                                  text=True, capture_output=True, check=False)
             self.assertEqual(run.stderr, "")
 
+    def test_anykernel_prepacked_lz4_kernel_only_kept_for_lz4_legacy_boot(self):
+        """The long pause after the GKI check: magiskboot compressed the raw Image with LZ4HC-12
+        on the phone. CI ships Image.lz4; the installer keeps it only for an lz4 legacy boot image
+        and unpacks it for any other format, so the flashed boot keeps its original format."""
+        sample = ('kernel.string=Wild\n. tools/ak3-core.sh\n'
+                  'ui_print " " "  -> Wild Kernels Supported: $ksu_supported"\n'
+                  '$ksu_supported || abort "  -> Non-GKI device, abort."\n'
+                  '# boot install\nsplit_boot\n\nflash_boot\n'
+                  'ui_print "WildKernels Telegram Channel:"\n'
+                  'ui_print "Thank you for using Wild Kernels! - TheWildJames"\n')
+        core = '    dd if=/dev/zero of=$BLOCK $CUSTOMDD 2>/dev/null;\n    dd if=boot-new.img of=$BLOCK $CUSTOMDD;\n'
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tools").mkdir()
+            (root / "anykernel.sh").write_text(sample)
+            (root / "tools" / "ak3-core.sh").write_text(core)
+            rebrand.rebrand(root, "android16-6.12.69", "SUSFS", "aosp", "4k")
+            script = (root / "anykernel.sh").read_text()
+            self.assertEqual(script.count("# KRILIKD_KERNEL_LZ4"), 1)
+            self.assertLess(script.index("split_boot"), script.index("# KRILIKD_KERNEL_LZ4"))
+            self.assertLess(script.index("# KRILIKD_KERNEL_LZ4"), script.index("flash_boot"))
+            fixed = (root / "tools" / "ak3-core.sh").read_text()
+            self.assertIn('[ "$(wc -c < boot-new.img)" = "$(wc -c < boot.img)" ] || dd if=/dev/zero', fixed)
+            block = script[script.index("# KRILIKD_KERNEL_LZ4"):script.index("flash_boot")]
+            for fmt, keeps_lz4 in (("lz4_legacy", True), ("raw", False), ("gzip", False), ("lz4_lg", False), ("", False)):
+                work = root / f"case_{fmt or 'none'}"
+                (work / "split").mkdir(parents=True)
+                (work / "Image.lz4").write_text("lz4")
+                if fmt:
+                    (work / "split" / "infotmp").write_text(f"HEADER_VER      [4]\nKERNEL_FMT      [{fmt}]\n")
+                stub = ('ui_print() { echo "$@"; }\nabort() { echo "ABORT $*"; exit 1; }\n'
+                        'magiskboot() { [ "$1" = decompress ] && cp "$2" "$3"; }\n')
+                run = subprocess.run(["sh", "-c", stub + block], cwd=work, text=True, capture_output=True,
+                                     env={**os.environ, "SPLITIMG": str(work / "split")}, check=False)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                self.assertEqual((work / "Image.lz4").exists(), keeps_lz4, fmt)
+                self.assertEqual((work / "Image").exists(), not keeps_lz4, fmt)
+            work = root / "case_fail"
+            (work / "split").mkdir(parents=True)
+            (work / "Image.lz4").write_text("lz4")
+            run = subprocess.run(["sh", "-c", 'ui_print() { :; }\nabort() { echo "ABORT $*"; exit 1; }\n'
+                                  'magiskboot() { return 1; }\n' + block], cwd=work, text=True,
+                                 capture_output=True, env={**os.environ, "SPLITIMG": str(work / "split")}, check=False)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("Nothing was flashed", run.stdout)
+
+    def test_ci_prepacks_kernel_only_when_installer_supports_it(self):
+        build = (ROOT / ".github/workflows/build.yml").read_text()
+        step = build[build.index("- name: Pre-compress the kernel for the installer"):build.index("- name: Upload Artifacts")]
+        self.assertIn("grep -q '^# KRILIKD_KERNEL_LZ4$'", step)
+        self.assertIn("lz4 -l -12", step)
+        self.assertIn('= "02214c18"', step)  # lz4 legacy magic, the format magiskboot names lz4_legacy
+        self.assertIn('cmp -s - "$ak/Image"', step)
+        self.assertLess(step.index("cmp -s"), step.index('rm -f "$ak/Image"\n'))
+
     def test_anykernel_unknown_layout_fails_instead_of_shipping_old_branding(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

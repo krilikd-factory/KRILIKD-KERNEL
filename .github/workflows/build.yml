@@ -850,6 +850,28 @@ jobs:
           kernel_patches_commit: ${{ inputs.kernel_patches_commit }}
           anykernel3_commit: ${{ inputs.anykernel3_commit }}
 
+      # magiskboot on the phone compresses a raw Image with LZ4HC level 12 when the boot image uses
+      # lz4 legacy: a long silent pause after the GKI check. Do that here; the installer keeps it
+      # for lz4 legacy boot images and unpacks it for any other format (KRILIKD_KERNEL_LZ4 block).
+      # Any failure keeps the raw Image, the previous behavior.
+      - name: Pre-compress the kernel for the installer
+        if: success()
+        shell: bash
+        run: |
+          set -uo pipefail
+          ak="${{ github.workspace }}/AnyKernel3"
+          [ -f "$ak/Image" ] && grep -q '^# KRILIKD_KERNEL_LZ4$' "$ak/anykernel.sh" || { echo "raw Image kept (no installer support)"; exit 0; }
+          command -v lz4 >/dev/null || sudo apt-get install -y -qq lz4 >/dev/null || { echo "::warning::lz4 unavailable, raw Image kept"; exit 0; }
+          if lz4 -l -12 -q -f "$ak/Image" "$ak/Image.lz4" \
+             && [ "$(head -c4 "$ak/Image.lz4" | od -An -tx1 | tr -d ' \n')" = "02214c18" ] \
+             && lz4 -d -q -c "$ak/Image.lz4" | cmp -s - "$ak/Image"; then
+            echo "Image $(stat -c%s "$ak/Image") B -> Image.lz4 $(stat -c%s "$ak/Image.lz4") B (lz4 legacy -12)"
+            rm -f "$ak/Image"
+          else
+            rm -f "$ak/Image.lz4"
+            echo "::warning::lz4 pre-compression failed, raw Image kept"
+          fi
+
       - name: Upload Artifacts
         id: kernel-artifact
         uses: actions/upload-artifact@v7
