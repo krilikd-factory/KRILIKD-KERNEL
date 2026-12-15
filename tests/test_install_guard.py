@@ -221,7 +221,7 @@ class ReleaseAttestationTest(unittest.TestCase):
             text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
             self.assertIn("  id-token: write\n", text, name)
             self.assertIn("  attestations: write\n", text, name)
-            self.assertIn("uses: actions/attest-build-provenance@v2", text, name)
+            self.assertRegex(text, r"uses: actions/attest-build-provenance@v[2-9]\b", name)  # any major from v2 (Dependabot bumps it)
             self.assertIn(subject, text, name)
             self.assertIn("gh attestation verify", text, name)
 
