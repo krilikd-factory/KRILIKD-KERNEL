@@ -37,14 +37,16 @@ runs:
 
         mkdir -p "${{ github.workspace }}/kernel"
         mkdir -p "${{ github.workspace }}/git-repo"
-        # Retry transient network errors (up to 5 attempts, 5s backoff).
+        # Retry transient network errors: 5 attempts, backing off 15s, 30s, 45s, 60s. On
+        # 18.12.2026 at 20:00 UTC the runners lost github.com for about a minute and four builds of
+        # one group died in that minute; a flat 5s backoff gave up well inside it.
         retry() {
           local n=0
           until [ "$n" -ge 5 ]; do
             "$@" && return 0
             n=$((n+1))
             echo "retry $n/5 failed for: $*"
-            sleep 5
+            sleep $((n * 15))
           done
           return 1
         }

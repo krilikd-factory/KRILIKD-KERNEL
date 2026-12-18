@@ -291,7 +291,7 @@ jobs:
               "$@" && return 0
               n=$((n+1))
               echo "retry $n/5 failed for: $*" >&2
-              sleep 5
+              sleep $((n * 15))
             done
             return 1
           }
@@ -743,9 +743,22 @@ jobs:
           set -euo pipefail
           mkdir -p sources
 
+          # Retried like every other fetch here: one minute without github.com cost this build
+          # twice on 18.12.2026 (runs 50376144939, 50376130204), both times on the clone below.
+          git_net() {
+            local n=0
+            until [ "$n" -ge 5 ]; do
+              "$@" && return 0
+              n=$((n+1))
+              echo "git over the network failed (attempt $n/5): $*" >&2
+              sleep $((n * 15))
+            done
+            return 1
+          }
+
           # NoMount kernel sources at the resolved commit (pinned or dev tip)
-          git clone --no-checkout https://github.com/maxsteeel/nomount.git sources/nomount
-          git -C sources/nomount fetch --depth=1 origin "${{ steps.resolve.outputs.nomount_commit }}"
+          git_net git clone --no-checkout https://github.com/maxsteeel/nomount.git sources/nomount
+          git_net git -C sources/nomount fetch --depth=1 origin "${{ steps.resolve.outputs.nomount_commit }}"
           git -C sources/nomount checkout --detach "${{ steps.resolve.outputs.nomount_commit }}"
           [ "$(git -C sources/nomount rev-parse HEAD)" = "${{ steps.resolve.outputs.nomount_commit }}" ] || \
             { echo "NoMount clone HEAD mismatch" >&2; exit 1; }
@@ -855,11 +868,21 @@ jobs:
           fail() { echo "::error::NoMount metamodule version: $*" >&2; exit 1; }
           [ -f "$prop" ] || fail "module.prop is missing from the packaged metamodule"
           [[ "$NOMOUNT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "the pinned commit is not a full SHA"
+          git_net() {
+            local n=0
+            until [ "$n" -ge 5 ]; do
+              "$@" && return 0
+              n=$((n+1))
+              echo "git over the network failed (attempt $n/5): $*" >&2
+              sleep $((n * 15))
+            done
+            return 1
+          }
           hist="${RUNNER_TEMP:-/tmp}/nomount-history.git"
           rm -rf "$hist"
-          git clone --quiet --bare --filter=tree:0 "$NOMOUNT_REPO" "$hist"
+          git_net git clone --quiet --bare --filter=tree:0 "$NOMOUNT_REPO" "$hist" || fail "cannot read the metamodule's history"
           if ! git -C "$hist" cat-file -e "${NOMOUNT_COMMIT}^{commit}" 2>/dev/null; then
-            git -C "$hist" fetch --quiet origin "$NOMOUNT_COMMIT"
+            git_net git -C "$hist" fetch --quiet origin "$NOMOUNT_COMMIT" || fail "cannot fetch the pinned commit"
           fi
           count="$(git -C "$hist" rev-list --count "$NOMOUNT_COMMIT")"
           base="$(git -C "$hist" show "${NOMOUNT_COMMIT}:module/module.prop" | sed -n 's/^version=//p' | head -n 1 | tr -d '\r ')"
@@ -924,8 +947,18 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VPNHIDE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "vpnhide commit must be a full SHA, got '$VPNHIDE_COMMIT'" >&2; exit 2; }
+          git_net() {
+            local n=0
+            until [ "$n" -ge 5 ]; do
+              "$@" && return 0
+              n=$((n+1))
+              echo "git over the network failed (attempt $n/5): $*" >&2
+              sleep $((n * 15))
+            done
+            return 1
+          }
           git init -q vpnhide
-          git -C vpnhide fetch -q --depth=1 https://github.com/okhsunrog/vpnhide "$VPNHIDE_COMMIT"
+          git_net git -C vpnhide fetch -q --depth=1 https://github.com/okhsunrog/vpnhide "$VPNHIDE_COMMIT"
           git -C vpnhide checkout -q --detach FETCH_HEAD
           echo "vpnhide $(cat vpnhide/VERSION) at $VPNHIDE_COMMIT"
 
@@ -1986,7 +2019,7 @@ jobs:
               "$@" && return 0
               n=$((n+1))
               echo "retry $n/5 failed for: $*" >&2
-              sleep 5
+              sleep $((n * 15))
             done
             return 1
           }
