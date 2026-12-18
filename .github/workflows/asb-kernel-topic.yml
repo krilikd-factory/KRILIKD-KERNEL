@@ -9,7 +9,7 @@ on:
         default: true
         required: true
       root_flavor:
-        description: 'Root implementation for 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12, 6.1 OnePlus 13R and 6.1 Ace 5 (all = 36 kernels)'
+        description: 'Root implementation for 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12 (GKI and OnePlus source), 6.1 OnePlus 13R and 6.1 Ace 5 (all = 42 kernels)'
         type: choice
         options:
           - KernelSU-Next
@@ -50,7 +50,7 @@ on:
         default: true
         required: false
       page_size_61:
-        description: "6.1 builds (OnePlus 12 GKI, OnePlus 13R and Ace 5 from OnePlus source) · kernel page size"
+        description: "6.1 builds (OnePlus 12 GKI; OnePlus 12, 13R and Ace 5 from OnePlus source) · kernel page size"
         type: choice
         options: [4k, 16k]
         default: 4k

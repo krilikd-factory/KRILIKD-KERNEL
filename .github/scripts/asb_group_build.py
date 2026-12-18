@@ -11,6 +11,7 @@ from pathlib import Path
 
 TARGETS = {
     "OnePlus 12 · android14-6.1.157": ("6.1.x-android14", "2025-12"),
+    "OnePlus 12 · android14-6.1.157 (OnePlus source)": ("6.1.x-android14", "2025-12"),
     "Ace 6 · android15-6.6.118": ("6.6.x-android15", "2026-01"),
     "OnePlus 15/15R · android16-6.12.69": ("6.12.x-android16", "2026-03"),
     "Ace 6T / 15R · android16-6.12.38": ("6.12.x-android16", "2025-09"),
@@ -21,21 +22,28 @@ TARGETS = {
 
 
 ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Ultra", "KowSU", "FinaSU")
-# Display order (group post, release run_ids): 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12, 6.1 OnePlus 13R,
-# 6.1 OnePlus Ace 5, then the extra 6.12.69 No Root kernel (extras stay last: it is optional).
+# Display order (group post, release run_ids): 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12 (GKI), 6.1
+# OnePlus 12 (OnePlus source), 6.1 OnePlus 13R, 6.1 OnePlus Ace 5, then the extra 6.12.69 No Root
+# kernel (extras stay last: it is optional).
 TARGET_ORDER = ("OnePlus 15/15R · android16-6.12.69", "Ace 6T / 15R · android16-6.12.38",
                 "Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157",
+                "OnePlus 12 · android14-6.1.157 (OnePlus source)",
                 "OnePlus 13R · android14-6.1.157 (OnePlus source)", "OnePlus Ace 5 · android14-6.1.157 (OnePlus source)",
                 "OnePlus 15R No Root · android16-6.12.69")
-TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "61238", "66", "61", "6113r", "61ace5", "612noroot")))
+TARGET_IDS = dict(zip(TARGET_ORDER, ("612", "61238", "66", "61", "61op12", "6113r", "61ace5", "612noroot")))
 # Kernel artifact name prefix per target (the sublevel the build reports).
-TARGET_PREFIX = dict(zip(TARGET_ORDER, ("6.12.69-", "6.12.38-", "6.6.118-", "6.1.157-", "6.1.157-", "6.1.157-", "6.12.69-")))
+TARGET_PREFIX = dict(zip(TARGET_ORDER, ("6.12.69-", "6.12.38-", "6.6.118-", "6.1.157-", "6.1.157-", "6.1.157-", "6.1.157-", "6.12.69-")))
 # Built from the phone's own OnePlus source (kernel_source=oneplus): the phone selector main.yml
 # takes in oneplus_branch, and the tag build.yml appends to its artifact names. The AOSP 6.1 GKI
 # is OnePlus 12 only; it does not boot on the 13R or Ace 5. The Ace 5 (same board) builds the 13R
 # branch: its own sm8650_b_16.0.0_ace_5 is 6.1.141, older than stock, and is refused
-# (.github/oneplus-devices.json ace_5 evidence).
-ONEPLUS_SOURCE = {"OnePlus 13R · android14-6.1.157 (OnePlus source)": ("oneplus_13r", "OnePlus13R"),
+# (.github/oneplus-devices.json ace_5 evidence). The OnePlus 12 gets a second kernel the same way
+# (owner, 18.12.2026): its own sm8650_b_16.0.0_oneplus12 is 6.1.141 and refused as well, so the
+# OnePlus-source kernel for it is cut from the 13R branch of the shared SM8650 tree. It has not
+# been booted on a OnePlus 12 yet - the AOSP GKI kernel stays beside it, and the device list says so.
+ONEPLUS_SOURCE = {"OnePlus 12 · android14-6.1.157 (OnePlus source)":
+                      ("oneplus_12:oneplus/sm8650_b_16.0.0_oneplus_13r", "OnePlus12"),
+                  "OnePlus 13R · android14-6.1.157 (OnePlus source)": ("oneplus_13r", "OnePlus13R"),
                   "OnePlus Ace 5 · android14-6.1.157 (OnePlus source)":
                       ("ace_5:oneplus/sm8650_b_16.0.0_oneplus_13r", "Ace5")}
 # Extra kernels built once IN ADDITION to the selected root flavour(s), with a fixed root
@@ -260,15 +268,16 @@ def publish(run_id, target, page):
 
 def references_from_runs():
     """Build references for completed main.yml runs (display order: 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12,
-    6.1 OnePlus 13R, 6.1 OnePlus Ace 5 and optionally the 6.12.69 No Root kernel), so builds the owner already flashed
+    6.1 OnePlus 12 (OnePlus source), 6.1 OnePlus 13R, 6.1 OnePlus Ace 5 and optionally the 6.12.69 No Root kernel), so builds the owner already flashed
     are published as they are. Each run must be a successful Build Kernels run whose kernel
     artifact is the expected family, root flavour and phone; with the exec gate requested, its
     BuildInfo must list EXECGATE."""
     repo = os.environ["GITHUB_REPOSITORY"]
     ids = [x.strip() for x in os.environ.get("ASB_BUILD_RUNS", "").split(",") if x.strip()]
     if len(ids) not in (len(STANDARD_TARGETS), len(TARGET_ORDER)) or not all(x.isdecimal() for x in ids):
-        raise ValueError("ASB_BUILD_RUNS needs six run IDs: 6.12.69, 6.12.38, 6.6, 6.1 (OnePlus 12), "
-                         "6.1 (OnePlus 13R), 6.1 (OnePlus Ace 5), and optionally a seventh: 6.12.69 No Root")
+        raise ValueError("ASB_BUILD_RUNS needs seven run IDs: 6.12.69, 6.12.38, 6.6, 6.1 (OnePlus 12), "
+                         "6.1 (OnePlus 12, OnePlus source), 6.1 (OnePlus 13R), 6.1 (OnePlus Ace 5), "
+                         "and optionally an eighth: 6.12.69 No Root")
     checked = {x.strip() for x in os.environ.get("ASB_DEVICE_CHECKED", "").split(",") if x.strip()}
     if checked - set(TARGET_IDS.values()):
         raise ValueError("ASB_DEVICE_CHECKED takes " + ", ".join(TARGET_IDS.values()))
@@ -305,15 +314,17 @@ def references_from_runs():
 
 BUGS_URL = "https://t.me/KRILIKD/3"
 DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
-                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12", "6.1.157"),
-                TARGET_ORDER[4]: ("OnePlus 13R (OnePlus source)", "6.1.157"),
-                TARGET_ORDER[5]: ("OnePlus Ace 5 (OnePlus source)", "6.1.157"),
-                TARGET_ORDER[6]: ("OnePlus 15R · No Root (для Magisk)", "6.12.69")}
+                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 (AOSP GKI)", "6.1.157"),
+                TARGET_ORDER[4]: ("OnePlus 12 (OnePlus source)", "6.1.157"),
+                TARGET_ORDER[5]: ("OnePlus 13R (OnePlus source)", "6.1.157"),
+                TARGET_ORDER[6]: ("OnePlus Ace 5 (OnePlus source)", "6.1.157"),
+                TARGET_ORDER[7]: ("OnePlus 15R · No Root (для Magisk)", "6.12.69")}
 # What a reader must know about a kernel before flashing it, after its status in the device list.
 DEVICE_NOTES = {TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 не загружается",
-                TARGET_ORDER[4]: "собрано из исходников OnePlus для 13R",
-                TARGET_ORDER[5]: "собрано из исходников OnePlus 13R (та же плата) для Ace 5 (PKG110)",
-                TARGET_ORDER[6]: "без root: прошейте ядро, затем установите или пропатчите Magisk как обычно"}
+                TARGET_ORDER[4]: "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157) — на OnePlus 12 ещё не проверено, нужен тест; второй вариант, если GKI-ядро выше не пошло",
+                TARGET_ORDER[5]: "собрано из исходников OnePlus для 13R",
+                TARGET_ORDER[6]: "собрано из исходников OnePlus 13R (та же плата) для Ace 5 (PKG110)",
+                TARGET_ORDER[7]: "без root: прошейте ядро, затем установите или пропатчите Magisk как обычно"}
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",

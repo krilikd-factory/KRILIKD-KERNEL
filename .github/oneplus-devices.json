@@ -74,9 +74,12 @@
         "oneplus/sm8650_*_oneplus12",
         "oneplus/sm8650_*_oneplus_12"
       ],
+      "same_board_branch_match": [
+        "oneplus/sm8650_*_oneplus_13r"
+      ],
       "stock_sublevel": 157,
       "stock_patch_level": "2025-12",
-      "evidence": "Model codes from the AutoSystemBoost device table. Stock sublevel assumed 157 (the AOSP 6.1.157 KRILIKD build targets it; not read from a OnePlus 12 log). oneplus/sm8650_b_16.0.0_oneplus12 is 6.1.141 (checked 07.12.2026), so a build is refused until OnePlus publishes a tree that is not older than the stock kernel."
+      "evidence": "Model codes from the AutoSystemBoost device table. Stock sublevel assumed 157 (the AOSP 6.1.157 KRILIKD build targets it; still not read from a OnePlus 12 log - no OnePlus 12 has sent one). Its own oneplus/sm8650_b_16.0.0_oneplus12 is 6.1.141 (checked again 18.12.2026, unchanged since 07.12.2026), older than that stock, so the phone's own branch is refused. same_board_branch_match: the 13R branch of the same SM8650 common tree is 6.1.157 and may be named explicitly - oneplus_12:oneplus/sm8650_b_16.0.0_oneplus_13r - which is how the Ace 5 is built. Not verified on a OnePlus 12 (waffle): the common tree is shared across the board, the per-project parts live in the vendor modules the manifest pins, and no OnePlus 12 has booted such a build yet. The install guard keeps the zip on CPH2581/CPH2573/CPH2583/PJD110."
     }
   }
 }
