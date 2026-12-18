@@ -152,8 +152,13 @@ resolve_oneplus_source() {
   [ "$OEM_VERSION.$OEM_PATCHLEVEL" = "$OEM_KERNEL" ] || { oem_reject oneplus_makefile_family_mismatch; return 1; }
   case "$OEM_SUBLEVEL" in ''|*[!0-9]*) oem_reject oneplus_sublevel_missing; return 1 ;; esac
   [ "$OEM_SUBLEVEL" -ge "$STOCK_SUB" ] || { oem_reject oneplus_source_older_than_stock; return 1; }
+  # The fetch above is a blobless partial clone, so `cat-file -e <blob>` would pull each file from
+  # the promisor remote and can fail on a network hiccup alone (group run 50370803666: the OnePlus 12
+  # leg was rejected as oneplus_kleaf_files_incomplete while all three files were in the branch).
+  # ls-tree reads the tree objects the fetch already brought, so presence is answered offline.
   for _kleaf in BUILD.bazel build.config.gki.aarch64 arch/arm64/configs/gki_defconfig; do
-    git -C "$OEM_TMP" cat-file -e "FETCH_HEAD:$_kleaf" 2>/dev/null || { oem_reject oneplus_kleaf_files_incomplete; return 1; }
+    [ -n "$(git -C "$OEM_TMP" ls-tree -r --name-only FETCH_HEAD -- "$_kleaf" 2>/dev/null)" ] \
+      || { oem_reject oneplus_kleaf_files_incomplete; return 1; }
   done
   OEM_MSG="$(git -C "$OEM_TMP" log -1 --format=%B FETCH_HEAD)"
   OEM_FAMILY_RE="${OEM_FAMILY//./\\.}"
