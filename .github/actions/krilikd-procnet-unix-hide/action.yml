@@ -1,0 +1,41 @@
+name: 'KRILIKD /proc/net/unix hide'
+description: 'Hide the KriZygisk daemon sockets from /proc/net/unix for untrusted apps (display only; read path)'
+
+inputs:
+  version:
+    description: 'Kernel family; reviewed for android16-6.12 only'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Apply /proc/net/unix hide to unix_seq_show
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel/common
+      run: |
+        set -euo pipefail
+        case "${{ inputs.version }}" in
+          android16-6.12) ;;
+          *)
+            echo "::error::KRILIKD /proc/net/unix hide has only been reviewed for android16-6.12" >&2
+            exit 1
+            ;;
+        esac
+        python3 -I "${{ github.workspace }}/.github/scripts/krilikd_procnet_unix_hide_apply.py" \
+          --tree "${{ github.workspace }}/kernel/common" \
+          --output "${{ github.workspace }}/krilikd-procnet-unix-hide-provenance.json"
+        grep -Fq 'krilikd_hide_unix_sock(struct unix_sock *u)' net/unix/af_unix.c
+        [ "$(grep -c 'if (krilikd_hide_unix_sock(u))' net/unix/af_unix.c)" -eq 1 ]
+        echo "KRILIKD_PROCNET_UNIX_HIDE_PROVENANCE_SHA256=$(sha256sum "${{ github.workspace }}/krilikd-procnet-unix-hide-provenance.json" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+    - name: Summarize /proc/net/unix hide contract
+      shell: bash
+      run: |
+        {
+          echo '### KRILIKD /proc/net/unix hide'
+          echo '- Patches `net/unix/af_unix.c` `unix_seq_show()`: skips the line for a pathname AF_UNIX socket under `/data/system_de/kzd/` when the reader is an app (uid >= 10000).'
+          echo '- Root, system and shell (uid < 10000) and the daemon itself see every line unchanged.'
+          echo '- Display only: `connect(2)` resolves the socket by its filesystem path, not through `/proc/net/unix`, so zygote/system_server still reach it and injection is unaffected.'
+          echo '- Read path, under the hash-table lock `unix_seq_show` already holds; no new lock, no sleep, no write.'
+          echo '- Closes the `/proc/net/unix` enumeration vector (daemon socket path visible to any app) that hidepid and daemon-PID hiding do not. Not, on its own, evidence of any detector outcome; verify on-device from an app uid.'
+        } >> "$GITHUB_STEP_SUMMARY"

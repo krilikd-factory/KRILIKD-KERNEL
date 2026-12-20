@@ -539,6 +539,15 @@ jobs:
         with:
           version: ${{ inputs.version }}
 
+      - name: Integrate KRILIKD /proc/net/unix hide
+        # Always on for android16-6.12 (this repo targets CPH2745/SM8850). Display-only read-path
+        # patch to unix_seq_show: it is a no-op when no KriZygisk daemon socket is bound, only
+        # changes what an app sees in /proc/net/unix, and takes no new lock. No alarm/call/network.
+        if: inputs.version == 'android16-6.12'
+        uses: ./.github/actions/krilikd-procnet-unix-hide
+        with:
+          version: ${{ inputs.version }}
+
       - name: Integrate OPLUS SDP 900 mA
         if: (contains(inputs.feature_set, 'SDP900') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
         uses: ./.github/actions/oplus-sdp-900ma
