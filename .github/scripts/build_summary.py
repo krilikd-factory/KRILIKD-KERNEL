@@ -13,7 +13,7 @@ import os
 from collections import Counter
 from pathlib import Path
 
-FEATURE_ORDER = ("SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode", "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE", "KILLCLOAK")
+FEATURE_ORDER = ("SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode", "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE")
 # Opt-in features are never implied by the legacy feature_set "All".
 OPT_IN_ONLY = ("EXECGATE",)
 FEATURES = {
@@ -35,7 +35,6 @@ FEATURES = {
     "AWL": ("🌙 ASB wakeup blocker", "Bounded exact-name wakeup-source blocklist, empty by default"),
     "SDP900": ("🔌 OPLUS SDP 900 mA", "USB data-port SDP limit raised from 500 to 900 mA"),
     "EXECGATE": ("🚪 KRILIKD exec gate (opt-in)", "Fail-safe post-exec hold for the KriZygisk monitor; disarmed until a root monitor arms it"),
-    "KILLCLOAK": ("🗡️ KRILIKD kill-cloak", "check_kill_permission returns ESRCH to an untrusted-app caller probing the hidden kz daemon PIDs; root and shell are unaffected"),
 }
 
 # One guide for every feature generation: no separate, sparsely explained legacy
@@ -113,10 +112,6 @@ FEATURE_GUIDE = {
         "Adds the built-in /dev/krilikd_exec_gate misc device (root, CAP_SYS_ADMIN, one opener) and a sched_process_exec probe; a connected monitor can hold a task that exec'd one of at most 8 exact paths until it releases it.",
         "No scheduler, frequency or power policy. While disarmed the exec path pays one flag check; a held task waits at most 3000 ms.",
         "Fail-safe: nothing is gated without a connected, armed monitor; close or monitor death releases every held task; more than 5 counted gated execs (started by init, or not released in time) within 60 s turn the gate off until reboot. Zygote/KriZygisk behavior requires on-device validation."),
-    "KILLCLOAK": (
-        "Gates check_kill_permission so a caller with uid >= AID_APP_START (10000) that signals one of the hidden kz daemon/monitor task names gets -ESRCH, the same errno the kernel returns for a PID that does not exist. Root (uid 0) and shell (uid 2000) see the normal permission result unchanged.",
-        "No scheduler, frequency or power policy. One extra uid/name comparison on the signal-permission path only when the target matches the small hidden-name set.",
-        "Closes one candidate-PID enumeration vector (kill(pid, 0) returning 0/EPERM = present vs ESRCH = absent) against untrusted apps; it does not hide the daemon from root tooling and is not, on its own, evidence of any detector outcome. Verify on-device from an app uid, not from adb shell."),
 }
 
 ASB_CONTROL_GUIDE = (

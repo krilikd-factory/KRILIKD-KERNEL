@@ -539,16 +539,6 @@ jobs:
         with:
           version: ${{ inputs.version }}
 
-      - name: Integrate KRILIKD kill-cloak
-        # Always on for android16-6.12 (this repo targets CPH2745/SM8850), like the OnePlus 15
-        # integrity step below: it is a no-op without KriZygisk and only changes the already-denied
-        # kill() path, so it needs no feature token and carries no alarm/call/network risk.
-        # DIAG-NO-KILLCLOAK: temporarily disabled to A/B a device hard-lockup; revert after the test.
-        if: inputs.version == 'android16-6.12' && false
-        uses: ./.github/actions/krilikd-killcloak
-        with:
-          version: ${{ inputs.version }}
-
       - name: Integrate OPLUS SDP 900 mA
         if: (contains(inputs.feature_set, 'SDP900') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
         uses: ./.github/actions/oplus-sdp-900ma
