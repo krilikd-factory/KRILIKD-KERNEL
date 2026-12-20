@@ -684,7 +684,7 @@ jobs:
             fi
             # KRILIKD kill-cloak patches the android16-6.12 signal.c only; the
             # build.yml integration step is gated on inputs.version == 'android16-6.12'.
-            F_KILLCLOAK=true
+            F_KILLCLOAK=false  # DIAG-NO-KILLCLOAK: temporarily off to A/B a hard-lockup; revert after
             if [ "${{ inputs.kernel_build_version }}" != "6.12.x-android16" ]; then
               F_KILLCLOAK=false
             fi
