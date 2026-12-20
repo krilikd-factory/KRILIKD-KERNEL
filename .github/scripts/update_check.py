@@ -29,6 +29,10 @@ MAX_LOG = 25
 FEATURE_ORDER = (
     "SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode",
     "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE",
+    # kill-cloak has no dispatch input: main.yml always derives it for the
+    # android16-6.12 family, so it is carried in the composition but never
+    # encoded in FEATURE_INPUTS (same family scope as BORE).
+    "KILLCLOAK",
 )
 FEATURE_INPUTS = {
     "SUSFS": "use_susfs", "NoMount": "use_nomount", "BBG": "use_bbg",
@@ -117,6 +121,11 @@ def select_automatic_candidate_composition(kg_all: dict, requested_key: str = ""
     # promoted from a build without it must not silently drop the gate from the next candidate.
     if "EXECGATE" not in enabled:
         enabled.append("EXECGATE")
+    # kill-cloak is unconditionally integrated for android16-6.12; a known-good
+    # entry promoted before the banner token existed must not drop it from the
+    # candidate composition (main.yml re-derives it for the family regardless).
+    if "KILLCLOAK" not in enabled:
+        enabled.append("KILLCLOAK")
     canonical, inputs = dispatch_inputs_for_feature_set("+".join(enabled))
     return key, canonical, inputs
 
