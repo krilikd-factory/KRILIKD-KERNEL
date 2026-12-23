@@ -323,7 +323,8 @@ runs:
         python3 -I "${{ github.workspace }}/.github/scripts/kmi_crc_guard.py" \
           --stg "$STG" --symvers "$SYMVERS" --lists "${LISTS[@]}" \
           ${SYSMAP:+--sysmap "$SYSMAP"} \
-          ${DEVSYM:+--device-symbols "$DEVSYM" --family "${{ inputs.version }}"} \
+          ${DEVSYM:+--device-symbols "$DEVSYM"} \
+          --family "${{ inputs.version }}" --known-drift "${{ github.workspace }}/.github/kmi-known-drift.txt" \
           $([ -n "$DEVSYM" ] && [ "${KERNEL_SOURCE:-aosp}" != oneplus ] && echo --device-symbols-advisory) \
           --report "${{ github.workspace }}/kmi-crc-report.txt" || rc=$?
         if [ "$rc" -eq 0 ]; then
