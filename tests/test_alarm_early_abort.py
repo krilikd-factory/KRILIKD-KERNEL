@@ -81,6 +81,12 @@ class AlarmEarlyAbort(unittest.TestCase):
         self.assertIn('name: "alarm_early_abort", state: "krilikd"', act)
         self.assertLess(act.index('--format json --output "$INVENTORY"'), act.index('name: "alarm_early_abort"'))
 
+    def test_the_phone_kernel_is_not_built_without_it(self):
+        act = (ROOT / ".github/actions/performance/action.yml").read_text()
+        step = act[act.index("scripts/alarm_early_abort.py"):act.index("SKIPPED+=(alarm_early_abort)")]
+        self.assertIn('elif [ "${{ inputs.kernel_family }}" = "android16-6.12" ]; then', step)
+        self.assertIn("exit 1", step)
+
 
 if __name__ == "__main__":
     unittest.main()
