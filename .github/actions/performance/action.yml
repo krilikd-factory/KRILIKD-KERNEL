@@ -116,6 +116,11 @@ runs:
              --output "${{ github.workspace }}/alarm-early-abort.json"; then
           APPLIED+=(alarm_early_abort)
           ALARM_SHA="$(sha256sum "${{ github.workspace }}/.github/scripts/alarm_early_abort.py" | cut -d' ' -f1)"
+        elif [ "${{ inputs.kernel_family }}" = "android16-6.12" ]; then
+          # The phone's own kernel must not silently lose it: a failed build is reported, a
+          # skipped patch is only a line in the log.
+          echo "::error::alarm_early_abort no longer fits this source; review .github/scripts/alarm_early_abort.py" >&2
+          exit 1
         else
           SKIPPED+=(alarm_early_abort)
           echo "::warning::Performance: alarm_early_abort anchors changed, not applied (review .github/scripts/alarm_early_abort.py)"
