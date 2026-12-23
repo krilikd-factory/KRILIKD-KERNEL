@@ -88,7 +88,7 @@ class DeviceSymbolsTest(unittest.TestCase):
     def test_build_action_passes_the_committed_list(self):
         text = (ROOT / ".github/actions/build-kernel/action.yml").read_text(encoding="utf-8")
         self.assertIn('DEVSYM="${{ github.workspace }}/.github/device-vendor-symbols.txt"', text)
-        self.assertIn('--device-symbols "$DEVSYM" --family "${{ inputs.version }}"', text)
+        self.assertIn('--device-symbols "$DEVSYM"} \\\n          --family "${{ inputs.version }}"', text)
         self.assertIn('[ "${KERNEL_SOURCE:-aosp}" != oneplus ] && echo --device-symbols-advisory', text)
 
 

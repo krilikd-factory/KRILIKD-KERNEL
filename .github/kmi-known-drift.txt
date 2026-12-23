@@ -1,0 +1,15 @@
+# Exported symbols whose CRC differs from the tree's abi.stg in builds that boot on the phone.
+# "<family> <symbol>", read by .github/scripts/kmi_crc_guard.py. A family listed here fails the
+# build on any other drift: the vendor symbol lists do not name every symbol the phone's modules
+# import (build 101 changed alarmtimer_get_rtcdev, no list had it, the phone hung on the logo).
+# Add a symbol only after a build that changes it has booted.
+# android16-6.12: compared from the Image of build 100 (stack k-541c32e0df12), which boots on CPH2745.
+android16-6.12 sysctl_sched_base_slice
+android16-6.12 tcp_done
+android16-6.12 tcp_poll
+android16-6.12 tcp_read_done
+android16-6.12 tcp_read_sock
+android16-6.12 tcp_recv_skb
+android16-6.12 tcp_sendmsg_locked
+android16-6.12 tcp_sock_set_cork
+android16-6.12 tcp_sock_set_nodelay

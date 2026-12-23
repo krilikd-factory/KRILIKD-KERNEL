@@ -109,6 +109,17 @@ runs:
           echo "Optimised memcmp patch not found!"
         fi
         apply_reviewed_patch minimise_wakeup_time < "$KP/minimise_wakeup_time.patch"
+        # KRILIKD: a suspend that an alarm due in <2 s would refuse stops before the sync and the
+        # freezer; also bounds minimise_wakeup_time's wakeup event for an overdue alarm (it could
+        # last forever). After minimise_wakeup_time on purpose: both edit the same line.
+        if python3 -I "${{ github.workspace }}/.github/scripts/alarm_early_abort.py" --tree . \
+             --output "${{ github.workspace }}/alarm-early-abort.json"; then
+          APPLIED+=(alarm_early_abort)
+          ALARM_SHA="$(sha256sum "${{ github.workspace }}/.github/scripts/alarm_early_abort.py" | cut -d' ' -f1)"
+        else
+          SKIPPED+=(alarm_early_abort)
+          echo "::warning::Performance: alarm_early_abort anchors changed, not applied (review .github/scripts/alarm_early_abort.py)"
+        fi
         apply_reviewed_patch int_sqrt < "$KP/int_sqrt.patch"
         apply_reviewed_patch reduce_gc_thread_sleep_time < "$KP/reduce_gc_thread_sleep_time.patch"
         apply_reviewed_patch add_timeout_wakelocks_globally < "$KP/add_timeout_wakelocks_globally.patch"
@@ -153,6 +164,15 @@ runs:
           --channel "$CHANNEL" --family "${{ inputs.kernel_family }}" \
           --device "${{ inputs.device }}" --soc "${{ inputs.soc }}" \
           --format json --output "$INVENTORY"
+        # KRILIKD's own patch is recorded like the others: the build notes name it, and the
+        # inventory hash makes stack_id differ from builds without it.
+        if [ -n "${ALARM_SHA:-}" ]; then
+          jq --arg sha "$ALARM_SHA" '.patches += [{name: "alarm_early_abort", state: "krilikd",
+            decision: "apply", channel: "stable", path: ".github/scripts/alarm_early_abort.py",
+            reason: "suspend stops before the freezer when an alarm is due in under 2 s", sha256: $sha}]' \
+            "$INVENTORY" > "$INVENTORY.new"
+          mv "$INVENTORY.new" "$INVENTORY"
+        fi
         python3 -I "${{ github.workspace }}/.github/scripts/new_patches.py" \
           --patches "$KP" --repo-root "${{ github.workspace }}" \
           --channel "$CHANNEL" --family "${{ inputs.kernel_family }}" \

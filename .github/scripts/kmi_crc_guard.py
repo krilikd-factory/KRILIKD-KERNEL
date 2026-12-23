@@ -27,6 +27,12 @@ asbdiag reads from the phone's own vendor modules (.github/device-vendor-symbols
 truth for that firmware, where abi.stg only describes the tree. A list read on another kernel
 family is reported and skipped.
 
+With --known-drift every other symbol of abi.stg is compared too. The vendor lists do not name all
+the symbols the phone's modules import: build 101 passed this guard, had changed the CRC of
+alarmtimer_get_rtcdev (OnePlus's charger sources call it, no qcom or oplus list names it), and the
+phone hung on the logo. The file holds the drift of builds that are known to boot; any other drift
+fails a family that has entries there and is only reported for the rest.
+
 Exit 0 = every checked vmlinux symbol matches; exit 1 = CRC drift or a
 vmlinux symbol that lost its export.
 """
@@ -113,6 +119,34 @@ def parse_device_symbols(path):
     return family, wanted
 
 
+def parse_known_drift(path):
+    """-> {family: {symbol}} from "<family> <symbol>" lines."""
+    known = {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            parts = line.split("#", 1)[0].split()
+            if len(parts) >= 2:
+                known.setdefault(parts[0], set()).add(parts[1])
+    return known
+
+
+def check_whole_abi(stg, built, in_vmlinux, listed, known, family):
+    """Compare the abi.stg symbols that no vendor list names. Returns (lines, failed)."""
+    accepted = known.get(family)
+    rest = [s for s in sorted(stg) if s not in listed]
+    drift = [s for s in rest if s in built and built[s] != stg[s]]
+    lost = [s for s in rest if s not in built and in_vmlinux is not None and s in in_vmlinux]
+    new = [s for s in drift + lost if s not in (accepted or ())]
+    lines = [f"Whole ABI (symbols in no vendor list): {len(rest)} symbols, {len(drift)} CRC mismatches, "
+             f"{len(lost)} missing vmlinux exports, {len(new)} not known to boot"]
+    for sym in new[:200]:
+        got = f"built 0x{built[sym]:08x}" if sym in built else "no longer exported"
+        lines.append(f"  NEW  {sym}: stock 0x{stg[sym]:08x} != {got}")
+    if new and accepted is None:
+        lines.append(f"  (advisory: no booting build of {family or 'this family'} is recorded)")
+    return lines, bool(new) and accepted is not None
+
+
 def check_device_symbols(path, family, built, in_vmlinux):
     """Compare the CRCs the firmware's vendor modules import with the built vmlinux.symvers.
 
@@ -156,6 +190,8 @@ def main():
     ap.add_argument("--family", default="", help="this build's family, e.g. android16-6.12")
     ap.add_argument("--device-symbols-advisory", action="store_true",
                     help="report device-list problems without failing (generic GKI builds)")
+    ap.add_argument("--known-drift", default="",
+                    help="CRC drift of builds known to boot; also compares every other abi.stg symbol")
     args = ap.parse_args()
 
     stg = parse_stg(args.stg)
@@ -203,6 +239,11 @@ def main():
         lines.append(f"  MISS {sym}: {where}")
     if len(missing) > 100:
         lines.append(f"  ... and {len(missing) - 100} more missing")
+    abi_failed = False
+    if args.known_drift:
+        abi_lines, abi_failed = check_whole_abi(stg, built, in_vmlinux, set(checked),
+                                                parse_known_drift(args.known_drift), args.family)
+        lines.extend(abi_lines)
     device_failed = False
     if args.device_symbols:
         dev_lines, device_failed = check_device_symbols(args.device_symbols, args.family, built, in_vmlinux)
@@ -215,7 +256,7 @@ def main():
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
             fh.write(out + "\n")
-    if mismatched or device_failed:
+    if mismatched or abi_failed or device_failed:
         return 1
     if missing and in_vmlinux is not None:
         return 1
