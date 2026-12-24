@@ -2,6 +2,7 @@
 """Dispatch a single KernelSU-Next build and deliver its files to the ASB topic."""
 import html
 import json
+import re
 import os
 import subprocess
 import sys
@@ -343,7 +344,7 @@ def message_link(message, chat):
     return f"https://t.me/c/{cid[4:]}/{message['message_id']}" if cid.startswith("-100") else ""
 
 
-def rich_card(roots, references, enabled, feature_scope, gate, changes, device_lines, run_links):
+def rich_card(roots, references, enabled, feature_scope, gate, changes, device_lines, run_links, release=None):
     """The kernels card as a Telegram rich message (Bot API sendRichMessage): a table, the
     device list, the features and the changes folded into an expandable quote. Layout after
     the Wild Kernels cards; table cells hold plain text only."""
@@ -353,7 +354,13 @@ def rich_card(roots, references, enabled, feature_scope, gate, changes, device_l
              '<table bordered><tr><th colspan="2" align="center">' + e(" · ".join(roots)) + " · 4K</th></tr>"
              "<tr><td>Ветка</td><td>main</td></tr>"
              f"<tr><td>Ядер</td><td>{len(references)} собрано</td></tr></table>",
-             "<p>Сборки: " + " · ".join(run_links) + "</p>",
+             "<p>Сборки: " + " · ".join(run_links) + "</p>"]
+    if release:
+        news = release_highlights(release.get("body") or "")
+        if news:
+            parts.append("<p><b>✨ Главное</b></p><ul>" + "".join(f"<li>{e(x)}</li>" for x in news) + "</ul>")
+        parts.append(f'<p>📦 <a href="{e(release["html_url"])}">Релиз на GitHub: описание и контрольные суммы</a></p>')
+    parts += [
              "<p><b>Устройства</b></p><ul>" + "".join(f"<li>{line}</li>" for line in device_lines) + "</ul>"]
     if enabled:
         parts.append("<p><b>Функции</b> " + e(feature_scope) + "</p><ul>" +
@@ -386,6 +393,30 @@ def card_keyboard(buttons):
     return {"inline_keyboard": rows}
 
 
+def group_release(run_ids):
+    """The published GitHub release made of exactly these runs (its build-pins.json lists them),
+    or None. Never raises: the post goes out without it."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    try:
+        for rel in json.loads(run("gh", "api", f"repos/{repo}/releases?per_page=10")):
+            pins = next((a for a in rel.get("assets", []) if a["name"] == "build-pins.json"), None)
+            if rel.get("draft") or not pins:
+                continue
+            snap = json.loads(run("gh", "api", "-H", "Accept: application/octet-stream",
+                                  f"repos/{repo}/releases/assets/{pins['id']}"))
+            if {str(x) for x in snap.get("runs", [])} == {str(x) for x in run_ids}:
+                return rel
+    except Exception as exc:  # noqa: BLE001
+        print("Release of these builds not found: " + type(exc).__name__, flush=True)
+    return None
+
+
+def release_highlights(body):
+    """Bold leads of the Russian "Новое" list in the release notes, plain text."""
+    part = body.partition("\U0001f1f7\U0001f1fa Русский\n")[2].partition("**Новое**")[2].partition("\n###")[0]
+    return [x.rstrip(".") for x in re.findall(r"^- \*\*(.+?)\*\*", part, re.M)]
+
+
 def publish_group():
     """Send the kernels and one copy of the shared files as one album."""
     repo = os.environ["GITHUB_REPOSITORY"]
@@ -406,6 +437,7 @@ def publish_group():
         raise RuntimeError("Missing, duplicate or unsupported device/root build references")
     root_order = ROOT_FLAVORS + ("No Root",)
     references.sort(key=lambda entry: (TARGET_ORDER.index(entry["target"]), root_order.index(entry["root_flavor"])))
+    release = group_release([entry["run_id"] for entry in references])
     attachments = []
     common_added = False
     managers_added = set()
@@ -418,11 +450,16 @@ def publish_group():
             managers = [name for name in names if name.endswith(".apk") and "spoofed" not in name.lower()]
             modules = [name for name in names if name.startswith(("NoMount-", "VPNHide-"))]
             root = entry["root_flavor"]
-            if len(kernels) != 1 or (root != "No Root" and not managers):
+            from_release = ""
+            if root == "KernelSU-Next" and root not in managers_added and not managers and release:
+                # Runs of 24.12.2026 carry only the spoofed manager; their release holds the stock one.
+                from_release = next((a["name"] for a in release["assets"]
+                                     if re.fullmatch(r"KernelSU_Next_.*\.apk", a["name"]) and "spoofed" not in a["name"].lower()), "")
+            if len(kernels) != 1 or (root != "No Root" and root not in managers_added and not (managers or from_release)):
                 raise RuntimeError(f"Required artifacts missing in build {run_id} ({root})")
             selected = sorted(kernels)
             if root != "No Root" and root not in managers_added:
-                selected += sorted(managers)[:1]
+                selected += [from_release] if from_release else sorted(managers)[:1]
                 managers_added.add(root)
             if not common_added:
                 selected += sorted(modules)
@@ -430,7 +467,14 @@ def publish_group():
             for number, name in enumerate(selected):
                 folder = Path(work) / f"{index}-{number}"
                 folder.mkdir()
-                run("gh", "run", "download", str(run_id), "--repo", repo, "--name", name, "--dir", str(folder))
+                if name == from_release:
+                    url = next(a["browser_download_url"] for a in release["assets"] if a["name"] == name)
+                    try:
+                        subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "180", "-o", str(folder / name), url], check=True)
+                    except subprocess.CalledProcessError:
+                        raise RuntimeError("Release manager not downloaded: " + name) from None
+                else:
+                    run("gh", "run", "download", str(run_id), "--repo", repo, "--name", name, "--dir", str(folder))
                 files = [path for path in folder.rglob("*") if path.is_file()]
                 if not files:
                     raise RuntimeError("Empty artifact: " + name)
@@ -511,14 +555,15 @@ def publish_group():
                 + ("🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку\n" if gate else "")
                 + (changes + "\n\n" if changes else "")
                 + "⚠️ Перед прошивкой сохраните boot/init_boot и держите способ восстановления.\n"
-                "🔗 Сборки: " + " · ".join(links))
+                "🔗 Сборки: " + " · ".join(links)
+                + (f'\n📦 <a href="{html.escape(release["html_url"])}">Релиз на GitHub</a>' if release else ""))
 
         # The description is its own message; the files follow it as captionless albums,
         # so the post reads top-down instead of text wedged between documents.
         chat = os.environ["TG_CHAT"]
         rich = rich_card([r for r in root_order if r in roots], references, enabled,
                          "(запрошено для 6.12; для других ядер состав может отличаться)", gate, changes,
-                         devices, links)
+                         devices, links, release)
         # The KRILIKD banner opens the post (owner, 06.12.2026): a picture of our own instead of
         # a link preview drawn by GitHub. A refused banner never stops the post.
         banner = Path(os.environ.get("TG_BANNER", "") or "/nonexistent")

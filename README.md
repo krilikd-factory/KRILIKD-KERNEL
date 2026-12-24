@@ -53,32 +53,36 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 | 📦 **DroidSpaces** | Container runtime support, including macvlan where configured | Depends on the final config and userspace. |
 | 🔎 **BPF & Perf** | BTF, eBPF, FUSE-BPF and performance/tracing capabilities | A given program may still fail to load. |
 | 🧠 **BORE · ADIOS** | BORE CPU scheduler extension on top of EEVDF; ADIOS adaptive deadline I/O scheduler | `android16-6.12` only; runtime switch, ADIOS is not forced as the default. |
+| 😴 **Calmer sleep** | With an alarm due in under two seconds the kernel refuses to suspend right away, before it writes data to disk and freezes every process; an overdue alarm can no longer keep the phone awake | In every kernel of the group build, also without root. The effect on battery life has not been measured. |
 | 🔋 **Re-Kernel · AWL · SDP 900 mA** | App and network event delivery for compatible tools; ASB wakeup blocker with exact-name rules; USB data-port input-limit adjustment | `android16-6.12` only; AWL starts with an empty root-only policy; charging behavior depends on the firmware. |
 | 🚀 **Performance tuning** | Reviewed scheduler, memory, wakeup, filesystem and logging patches; 6.12 builds use Google's GKI AutoFDO profile where the tree ships it | Decisions are recorded in BuildInfo; no fixed speed gain is promised. |
 | 🔧 **Ptrace · Unicode** | Compatibility fixes selected for matching kernel trees | Availability is family- and source-dependent. |
-| 🚪 **KRILIKD exec gate · EXECGATE** | Post-exec hold for the KriZygisk monitor (`/dev/krilikd_exec_gate`) | Build option on `6.1`/`6.6`/`6.12`: on by default in Build Kernels, opt-in in the group build, present in the current release kernels. Inactive until KriZygisk arms it, 3000 ms cap, released on close. For stock GKI there is a loadable `krilikd_exec_gate.ko`, not tested on a device. See [exec gate](docs/krilikd-exec-gate.md). |
+| 🚪 **KRILIKD exec gate · EXECGATE** | Post-exec hold for the KriZygisk monitor (`/dev/krilikd_exec_gate`) | Build option on `6.1`/`6.6`/`6.12`: on by default in Build Kernels, opt-in in the group build, included in the release kernels. Inactive until KriZygisk arms it, 3000 ms cap, released on close. For stock GKI there is a loadable `krilikd_exec_gate.ko`, not tested on a device. See [exec gate](docs/krilikd-exec-gate.md). |
+| 🫥 **KriZygisk support** | Apps do not see the KriZygisk sockets in `/proc/net/unix`; root, system and shell see them as before | `android16-6.12` only; nothing to set up. |
 | 📊 **KRILIKD caps · energy** | Read-only `/sys/kernel/krilikd/caps` (build id and components) and `/sys/kernel/krilikd/energy` (battery drain split into deep sleep and awake time, token `ENERGY`) | KRILIKD only; ASB reads them. See [caps & energy](docs/krilikd-caps.md). |
+| 🧪 **Boot-safety check** | Every build compares each symbol a vendor module can use with Google's reference kernel, so a mismatch that can hang the phone on the boot logo is seen before anyone flashes it | For `android16-6.12` a new difference stops the build; BuildInfo keeps the result for every family. |
 | 🧠 **Memory & pressure** | MGLRU, PSI and zram-related capabilities | ASB discovers available interfaces at runtime. |
 
 Features can be switched on or off at build time; see the [feature reference](docs/features.md). [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) checks each interface on the device before it uses it (`kernel_sched_nr_migrate`, for example, through a private debugfs mount), see [ASB integration](docs/asb-integration.md).
 
 ## 📱 Compatibility
 
-The group build makes six rooted kernels (KernelSU-Next by default) plus one OnePlus 15R kernel without root, all with 4 KB pages. 16 KB pages are available in Build Kernels for a single 6.1, 6.6 or 6.12 family.
+The group build makes seven rooted kernels (KernelSU-Next by default) plus one OnePlus 15R kernel without root, all with 4 KB pages. 16 KB pages are available in Build Kernels for a single 6.1, 6.6 or 6.12 family.
 
-| Device | Kernel family and version | GKI patch level | Status |
+| Device | Kernel family | File tag | Status |
 |---|---|---|---|
-| **OnePlus 12** (generic GKI, AOSP common) | `android14-6.1.157` | `2025-12` | CI-built, not confirmed on a device |
-| **OnePlus Ace 6** | `android15-6.6.118` | `2026-01` | CI-built; earlier 6.6.118 builds booted on an Ace 6 |
-| **OnePlus 15 / 15R** | `android16-6.12.69` | `2026-03` | CI-built; earlier 6.12.69 builds run on a OnePlus 15 (boot-attested) |
-| **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12.38` | `2025-09` | CI-built, check that it boots |
-| **OnePlus 13R** (OnePlus source, file tag `OnePlus13R`) | `android14-6.1.157` | `2025-12` | CI-built; boots on a OnePlus 13R (user report) |
-| **OnePlus Ace 5** · new (OnePlus source, 13R branch, file tag `Ace5`) | `android14-6.1.157` | `2025-12` | CI-built, not confirmed on a phone |
-| **OnePlus 15R — No Root** (for Magisk, no manager) | `android16-6.12.69` | `2026-03` | CI-built |
+| **OnePlus 15 / 15R** | `android16-6.12` | — | Boots on a OnePlus 15, fast charging works (the author's phone) |
+| **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12` | `6.12.38` | CI-built, check that it boots |
+| **OnePlus 15R — No Root** (for Magisk, no manager) | `android16-6.12` | `NoRoot` | CI-built |
+| **OnePlus Ace 6** | `android15-6.6` | — | CI-built; earlier builds booted on an Ace 6 |
+| **OnePlus 13R** (OnePlus source) | `android14-6.1` | `OnePlus13R` | CI-built; an earlier build boots on a OnePlus 13R (user report) |
+| **OnePlus Ace 5** (OnePlus source, 13R branch) | `android14-6.1` | `Ace5` | CI-built, not confirmed on a phone |
+| **OnePlus 12** (generic GKI, AOSP common) | `android14-6.1` | — | CI-built, not confirmed on a device |
+| **OnePlus 12** (OnePlus source, 13R branch) | `android14-6.1` | `OnePlus12` | CI-built, not tried on a OnePlus 12 |
 
-- The OnePlus 12 file is for the **OnePlus 12 only**: it does **not** boot on the 13R / Ace 5 (bootloop at the ColorOS logo), and its installer stops there. On a 13R take the `OnePlus13R` file, on an Ace 5 the `Ace5` file.
-- The 13R and Ace 5 kernels are built from OnePlusOSS SM8650 source with the boot fix (duplicate `test_task_ux` export removed, `task_struct` KABI slots in stock order). They run **without HMBird**: OnePlus has not published HMBird's source for SM8650.
-- The two 6.12 builds differ by sublevel: pick the one that matches your phone. The number after `android` is the GKI branch, not your Android version.
+- Both OnePlus 12 files are for the **OnePlus 12 only**: the generic GKI one does **not** boot on the 13R / Ace 5 (bootloop at the ColorOS logo), and its installer stops there. On a OnePlus 12 start with the generic GKI file; the `OnePlus12` one is the second option. On a 13R take the `OnePlus13R` file, on an Ace 5 the `Ace5` file.
+- The 13R, Ace 5 and `OnePlus12` kernels are built from OnePlusOSS SM8650 source with the boot fix (duplicate `test_task_ux` export removed, `task_struct` KABI slots in stock order). They run **without HMBird**: OnePlus has not published HMBird's source for SM8650.
+- The exact kernel version is in the file name and in the release notes. The two 6.12 builds differ by sublevel: pick the one that matches your phone. The number after `android` is the GKI branch, not your Android version.
 
 <details>
 <summary><b>🔎 Which kernel am I on?</b></summary>
@@ -98,7 +102,7 @@ The group build makes six rooted kernels (KernelSU-Next by default) plus one One
 
 ## 🏗️ Build your own
 
-Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** makes the seven kernels above: root flavor (or `All root managers`), feature exclusions, opt-in exec gate (`krilikd_exec_gate`), 4 KB pages only, and `extra_noroot_15r` for the No Root kernel. Telegram publishing needs configured secrets.
+Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/main.yml) → Run workflow** and choose a specific family, patch level, root implementation and feature set. Avoid `All` for a first build: it starts many jobs. The **[KRILIKD · ASB group build](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml)** makes the eight kernels above: root flavor (or `All root managers`), feature exclusions, opt-in exec gate (`krilikd_exec_gate`), 4 KB pages only, and `extra_noroot_15r` for the No Root kernel. Telegram publishing needs configured secrets.
 
 | Artifact | What you can inspect |
 |---|---|

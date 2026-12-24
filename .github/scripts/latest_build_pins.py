@@ -25,7 +25,7 @@ def main():
         if run["status"] != "completed" or run["conclusion"] != "success":
             continue
         run_id = str(run["databaseId"])
-        artifacts = gh("api", f"repos/{__import__('os').environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}/artifacts")
+        artifacts = gh("api", f"repos/{__import__('os').environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}/artifacts?per_page=100")
         for item in artifacts.get("artifacts", []):
             name = item["name"]
             if not name.endswith("-Pins") or item.get("expired"):
