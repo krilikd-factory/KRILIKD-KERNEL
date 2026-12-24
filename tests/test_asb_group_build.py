@@ -420,7 +420,7 @@ class BannerTests(unittest.TestCase):
         src = inspect.getsource(subject.publish_group)
         self.assertIn('os.environ.get("TG_BANNER"', src)
         self.assertLess(src.index("/sendPhoto"), src.index("sendRichMessage"), "banner before the card")
-        body = src[src.index("if banner.is_file():"):src.index("sendRichMessage")]
+        body = src[src.index("if banner.is_file() and not resume:"):src.index("sendRichMessage")]
         self.assertIn("except (RuntimeError, ValueError)", body, "a refused banner must not stop the post")
         for wf in ("asb-kernel-topic.yml", "asb-kernel-republish.yml"):
             text = (Path(__file__).resolve().parents[1] / ".github/workflows" / wf).read_text()
@@ -437,7 +437,7 @@ class ReleaseOfTheBuildsTests(unittest.TestCase):
                           {"name": "KernelSU_Next_v1-g1_2-release.apk", "id": 6,
                            "browser_download_url": "https://example.org/apk"}]}
 
-    def publish(self, pins_runs):
+    def publish(self, pins_runs, **extra):
         import tempfile
         calls, cards = [], []
         def fake_run(*args):
@@ -471,7 +471,7 @@ class ReleaseOfTheBuildsTests(unittest.TestCase):
                     (folder / "asb-build-reference.json").write_text(json.dumps(
                         {"run_id": i + 1, "target": target, "page_size": "4k",
                          "root_flavor": subject.EXTRA_TARGETS.get(target, "KernelSU-Next")}))
-                env = {"GITHUB_REPOSITORY": "o/r", "TG_TOKEN": "t", "TG_CHAT": "@c", "TG_TOPIC": "7"}
+                env = {"GITHUB_REPOSITORY": "o/r", "TG_TOKEN": "t", "TG_CHAT": "@c", "TG_TOPIC": "7", **extra}
                 with patch.dict(os.environ, env), patch.object(subject, "run", side_effect=fake_run), \
                      patch.object(subject.subprocess, "run", side_effect=fake_subprocess):
                     subject.publish_group()
@@ -490,6 +490,23 @@ class ReleaseOfTheBuildsTests(unittest.TestCase):
         self.assertIn("<li>Первое &lt;1&gt;</li><li>Второе</li></ul>", cards[0])
         self.assertIn("https://example.org/rel", cards[0])
         self.assertNotIn("Не новость", cards[0])
+
+    def test_a_post_cut_off_half_way_is_finished_without_repeats(self):
+        full, _ = self.publish(list(range(1, 9)))
+        calls, cards = self.publish(list(range(1, 9)), ASB_RESUME_CARD="50", ASB_RESUME_SENT="51,52,53")
+        files = lambda cc: [x.split("=@")[1].rsplit("/", 1)[-1] for a in cc for x in a if "=@/" in x and "photo=" not in x]
+        self.assertEqual(cards, [])
+        self.assertFalse(any(a[-1].endswith(("/sendRichMessage", "/sendPhoto", "/sendMessage")) for a in calls))
+        self.assertEqual(files(calls), files(full)[3:])
+        keys = next(a for a in calls if a[-1].endswith("/editMessageReplyMarkup"))
+        self.assertIn("message_id=50", keys)
+        self.assertTrue(all(f"https://t.me/c/{n}" in "".join(keys) for n in (51, 52, 53)))
+
+    def test_a_wrong_resume_point_sends_nothing(self):
+        for bad in ({"ASB_RESUME_CARD": "50", "ASB_RESUME_SENT": ",".join(map(str, range(60, 80)))},
+                    {"ASB_RESUME_SENT": "51"}, {"ASB_RESUME_CARD": "x"}, {"ASB_RESUME_CARD": "5", "ASB_RESUME_SENT": "6,6"}):
+            with self.assertRaisesRegex(RuntimeError, "To finish a post"):
+                self.publish(list(range(1, 9)), **bad)
 
     def test_a_release_of_other_builds_is_not_used(self):
         with self.assertRaisesRegex(RuntimeError, "Required artifacts missing"):

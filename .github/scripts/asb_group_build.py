@@ -417,6 +417,17 @@ def release_highlights(body):
     return [x.rstrip(".") for x in re.findall(r"^- \*\*(.+?)\*\*", part, re.M)]
 
 
+def resume_point(files):
+    """(card message id, ids of the files already posted) from ASB_RESUME_CARD / ASB_RESUME_SENT; (0, []) for a new post."""
+    card = os.environ.get("ASB_RESUME_CARD", "").strip()
+    sent = [x.strip() for x in os.environ.get("ASB_RESUME_SENT", "").split(",") if x.strip()]
+    if not card and not sent:
+        return 0, []
+    if not card.isdecimal() or not all(x.isdecimal() for x in sent) or len(set(sent)) != len(sent) or len(sent) >= files:
+        raise RuntimeError("To finish a post give its card message id and the ids of the files already sent, fewer than all")
+    return int(card), [int(x) for x in sent]
+
+
 def publish_group():
     """Send the kernels and one copy of the shared files as one album."""
     repo = os.environ["GITHUB_REPOSITORY"]
@@ -568,13 +579,16 @@ def publish_group():
         # The description is its own message; the files follow it as captionless albums,
         # so the post reads top-down instead of text wedged between documents.
         chat = os.environ["TG_CHAT"]
+        # A post cut off half-way is finished, not sent again: the card's message id and the ids of the
+        # files already in the topic, in order. Only the missing files go out, then the card gets buttons.
+        resume, sent = resume_point(len(attachments))
         rich = rich_card([r for r in root_order if r in roots], references, enabled,
                          "(запрошено для 6.12; для других ядер состав может отличаться)", gate, changes,
                          devices, links, release)
         # The KRILIKD banner opens the post (owner, 06.12.2026): a picture of our own instead of
         # a link preview drawn by GitHub. A refused banner never stops the post.
         banner = Path(os.environ.get("TG_BANNER", "") or "/nonexistent")
-        if banner.is_file():
+        if banner.is_file() and not resume:
             head = ("⚡ <b>KRILIKD Kernel</b> · новая сборка\n"
                     "<i>" + html.escape(", ".join(names[t][0] for t in TARGET_ORDER
                                                   if any(e["target"] == t for e in references))) + "</i>\n"
@@ -591,9 +605,9 @@ def publish_group():
                 print("Banner not sent: " + str(exc)[:160], flush=True)
         try:
             # Rich card first (table, folded changes); the plain HTML text stays the fallback.
-            card = telegram("sendRichMessage", "chat_id=" + chat, "message_thread_id=" + topic,
+            card = {"message_id": resume} if resume else telegram("sendRichMessage", "chat_id=" + chat, "message_thread_id=" + topic,
                             "rich_message=" + json.dumps({"html": rich}, ensure_ascii=False))
-            print("Published the description (rich card)", flush=True)
+            print("Finishing the post " + str(resume) if resume else "Published the description (rich card)", flush=True)
         except RuntimeError as exc:
             print("Rich card not accepted (" + str(exc)[:160] + "); sending the plain description", flush=True)
             card = telegram("sendMessage", "chat_id=" + chat, "message_thread_id=" + topic,
@@ -601,6 +615,10 @@ def publish_group():
                             "text=" + text)
             print("Published the description", flush=True)
         buttons = []
+        for path, message_id in zip(attachments, sent):
+            kind, label = labels_of[str(path)]
+            buttons.append((kind, label, message_link({"message_id": message_id}, chat)))
+        attachments = attachments[len(sent):]
         # Telegram limits the entire multipart request, not only each document. Split at
         # 40 MB to leave room for encoding; every file is still sent exactly once.
         groups, current, size = [], [], 0
@@ -631,7 +649,10 @@ def publish_group():
             delivered = result.get("result")
             if not result.get("ok") or (len(group) > 1 and (not isinstance(delivered, list) or len(delivered) != len(group))):
                 raise RuntimeError("Telegram did not confirm all files in group " + str(group_index + 1))
-            print("Published group", group_index + 1, "of", len(groups), "with", len(group), "files", flush=True)
+            ids = [str(m["message_id"]) for m in (delivered if isinstance(delivered, list) else [delivered])
+                   if isinstance(m, dict) and "message_id" in m]
+            print("Published group", group_index + 1, "of", len(groups), "with", len(group), "files",
+                  "(messages " + ",".join(ids) + ")" if ids else "", flush=True)
             for path, message in zip(group, delivered if isinstance(delivered, list) else [delivered]):
                 kind, label = labels_of[str(path)]
                 buttons.append((kind, label, message_link(message, chat)))
