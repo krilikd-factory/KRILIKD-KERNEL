@@ -230,7 +230,8 @@ class UpdateCheckFeatureInheritanceTest(unittest.TestCase):
         build = (ROOT / ".github/workflows/main.yml").read_text()
         self.assertIn('("NoMount", "https://github.com/maxsteeel/nomount.git", "refs/heads/master", "nomount_commit")', update)
         self.assertNotIn('("NoMount", "https://github.com/maxsteeel/nomount.git", "refs/heads/dev", "nomount_commit")', update)
-        self.assertIn('https://github.com/maxsteeel/nomount.git refs/heads/master', build)
+        self.assertIn('https://github.com/maxsteeel/nomount.git "refs/heads/$NOMOUNT_REF"', build)
+        self.assertIn("\nNOMOUNT_REF=master\n", (ROOT / ".github/scripts/resolve_source_and_known_good.sh").read_text())
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
