@@ -424,8 +424,8 @@ class BannerTests(unittest.TestCase):
         self.assertIn("except (RuntimeError, ValueError)", body, "a refused banner must not stop the post")
         for wf in ("asb-kernel-topic.yml", "asb-kernel-republish.yml"):
             text = (Path(__file__).resolve().parents[1] / ".github/workflows" / wf).read_text()
-            self.assertIn("TG_BANNER: docs/assets/banner.png", text, wf)
-        self.assertTrue((Path(__file__).resolve().parents[1] / "docs/assets/banner.png").is_file())
+            self.assertIn("TG_BANNER: docs/assets/banner-telegram.png", text, wf)
+        self.assertTrue((Path(__file__).resolve().parents[1] / "docs/assets/banner-telegram.png").is_file())
 
 
 class ReleaseOfTheBuildsTests(unittest.TestCase):
