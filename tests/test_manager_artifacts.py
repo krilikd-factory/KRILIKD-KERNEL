@@ -20,7 +20,7 @@ case "$a" in
   *"KernelSU-Next/actions/runs/77/artifacts?per_page=100"*) echo 88 ;;
   *"KernelSU-Next/actions/artifacts/88/zip"*) cat "$FIX/up.zip" ;;
   *"actions/runs/11"*) echo '{"path":".github/workflows/main.yml","conclusion":"success"}' ;;
-  "run download"*) while [ "$1" != --dir ]; do shift; done; mkdir -p "$2"; echo x > "$2/file" ;;
+  "run download"*) case "$a" in *"spoofed_33768-release.apk"*) NAME=manager.apk ;; esac; while [ "$1" != --dir ]; do shift; done; mkdir -p "$2"; echo x > "$2/${NAME:-file}" ;;
   *) echo "unexpected gh $a" >&2; exit 9 ;;
 esac
 """
@@ -62,7 +62,8 @@ class ManagerArtifacts(unittest.TestCase):
     def test_stock_manager_of_the_same_commit_replaces_a_lone_spoofed_one(self):
         p, files = self.collect("KernelSU_Next_v3.4.2-413-g32cfed95_33768-release.apk")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(files, ["KernelSU_Next_v3.4.2-413-g32cfed95_33768-release.apk", "SHA256SUMS.txt", "k-AnyKernel3.zip"])
+        self.assertEqual(files, ["KernelSU_Next_v3.4.2-413-g32cfed95-spoofed_33768-release.apk",
+                                 "KernelSU_Next_v3.4.2-413-g32cfed95_33768-release.apk", "SHA256SUMS.txt", "k-AnyKernel3.zip"])
 
     def test_another_version_is_refused(self):
         p, _ = self.collect("KernelSU_Next_v3.4.2-414-g32cfed95_33769-release.apk")

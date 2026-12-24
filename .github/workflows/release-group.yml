@@ -2,8 +2,8 @@ name: Release · group build
 
 # Publishes one GitHub release from the per-device Build Kernels runs of one ASB group build
 # (the same files the group post carried): every AnyKernel3 kernel (also the OnePlus-source 13R
-# kernels, -OnePlus13R and -Ace5, and a No Root kernel, which has no manager), one KernelSU-Next manager and
-# the NoMount and VPN Hide modules from the first run that has a manager, build-pins.json and
+# kernels, -OnePlus13R and -Ace5, and a No Root kernel, which has no manager), the KernelSU-Next manager (stock, and the
+# spoofed one of the same version and commit when the run has it) and the NoMount and VPN Hide modules from the first run that has a manager, build-pins.json and
 # SHA256SUMS over every file. Notes come from a file in the
 # repository, plus a generated "What changed since <previous release>" section (EN and RU) and
 # the "Works with" footer (docs/RELEASE_FOOTER.md).
@@ -112,6 +112,16 @@ jobs:
             echo "::notice::stock manager $want taken from upstream run $run"
           fi
           find work/apk -name '*.apk' -exec cp {} out/ \;
+          # The spoofed manager goes along only when it is the same version and commit as the stock one.
+          stock="$(find work/apk -name '*.apk' -exec basename {} \; | sort | sed -n 1p)"
+          sp="$(sed -n 's/^\(KernelSU_Next_.*\)\(_[0-9][0-9]*-release\.apk\)$/\1-spoofed\2/p' <<< "$stock")"
+          if [ -n "$sp" ] && grep -qxF "$sp" <<< "$names"; then
+            gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$sp" --dir work/apk-spoofed
+            find work/apk-spoofed -name '*.apk' -exec cp {} "out/$sp" \;
+            [ -s "out/$sp" ] || { echo "::error::the artifact $sp holds no APK"; exit 1; }
+          else
+            echo "::warning::no spoofed manager that matches ${stock:-the stock one} in run $first"
+          fi
           for m in $(grep -E '^(NoMount-|VPNHide-)' <<< "$names" || true); do
             gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$m" --dir "work/$m"
             (cd "work/$m" && zip -qr -9 -X "$GITHUB_WORKSPACE/out/$m.zip" .)
