@@ -428,6 +428,72 @@ class BannerTests(unittest.TestCase):
         self.assertTrue((Path(__file__).resolve().parents[1] / "docs/assets/banner.png").is_file())
 
 
+class ReleaseOfTheBuildsTests(unittest.TestCase):
+    """24.12.2026: the runs hold only the spoofed KernelSU-Next manager, the release the stock one."""
+    RELEASE = {"tag_name": "krilikd-x", "draft": False, "html_url": "https://example.org/rel",
+               "body": "## \U0001f1ec\U0001f1e7 English\n**New**\n- **English.** x\n## \U0001f1f7\U0001f1fa Русский\n**Новое** x\n"
+                       "- **Первое <1>.** подробности\n- **Второе** подробности\n### Сборки\n- **Не новость.** x\n",
+               "assets": [{"name": "build-pins.json", "id": 5},
+                          {"name": "KernelSU_Next_v1-g1_2-release.apk", "id": 6,
+                           "browser_download_url": "https://example.org/apk"}]}
+
+    def publish(self, pins_runs):
+        import tempfile
+        calls, cards = [], []
+        def fake_run(*args):
+            calls.append(args)
+            if args[:2] == ("gh", "api"):
+                if args[2].endswith("releases?per_page=10"):
+                    return json.dumps([self.RELEASE])
+                if args[-1].endswith("/releases/assets/5"):
+                    return json.dumps({"runs": pins_runs})
+                run_id = args[2].split("/")[-2]
+                return json.dumps({"artifacts": [{"name": n, "expired": False} for n in (
+                    run_id + "-KRILIKD-AnyKernel3", "KernelSU_Next_v1-g1-spoofed_2-release.apk", "NoMount-x", "VPNHide-x")]})
+            if args[:2] == ("gh", "run"):
+                name = args[args.index("--name") + 1]
+                (Path(args[args.index("--dir") + 1]) / name).write_bytes(b"data")
+                return ""
+            if args[-1].endswith("/sendRichMessage"):
+                cards.append(json.loads(next(a[13:] for a in args if a.startswith("rich_message=")))["html"])
+                return json.dumps({"ok": True, "result": {}})
+            media = json.loads(next((a[6:] for a in args if a.startswith("media=")), "[0]"))
+            return json.dumps({"ok": True, "result": [None] * len(media) if len(media) > 1 else {}})
+        def fake_subprocess(args, **kwargs):
+            if args[0] == "zip": Path(args[2]).write_bytes(b"zip")
+            if args[0] == "curl":
+                calls.append(tuple(args)); Path(args[args.index("-o") + 1]).write_bytes(b"apk")
+        with tempfile.TemporaryDirectory() as work:
+            old = Path.cwd(); os.chdir(work)
+            try:
+                for i, target in enumerate(subject.TARGETS):
+                    folder = Path("build-references") / str(i); folder.mkdir(parents=True)
+                    (folder / "asb-build-reference.json").write_text(json.dumps(
+                        {"run_id": i + 1, "target": target, "page_size": "4k",
+                         "root_flavor": subject.EXTRA_TARGETS.get(target, "KernelSU-Next")}))
+                env = {"GITHUB_REPOSITORY": "o/r", "TG_TOKEN": "t", "TG_CHAT": "@c", "TG_TOPIC": "7"}
+                with patch.dict(os.environ, env), patch.object(subject, "run", side_effect=fake_run), \
+                     patch.object(subject.subprocess, "run", side_effect=fake_subprocess):
+                    subject.publish_group()
+            finally:
+                os.chdir(old)
+        return calls, cards
+
+    def test_stock_manager_and_highlights_come_from_the_release(self):
+        calls, cards = self.publish(list(range(1, 9)))
+        got = [a for a in calls if a[-1] == "https://example.org/apk"]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(any(x.endswith("KernelSU_Next_v1-g1_2-release.apk") for x in got[0]))
+        self.assertFalse(any("spoofed" in x for a in calls for x in a))
+        self.assertIn("<li>Первое &lt;1&gt;</li><li>Второе</li></ul>", cards[0])
+        self.assertIn("https://example.org/rel", cards[0])
+        self.assertNotIn("Не новость", cards[0])
+
+    def test_a_release_of_other_builds_is_not_used(self):
+        with self.assertRaisesRegex(RuntimeError, "Required artifacts missing"):
+            self.publish([99])
+
+
 if __name__ == "__main__":
     unittest.main()
 
