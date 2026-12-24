@@ -30,6 +30,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 - **Replaced files report their size and read position correctly** after their size changes or an app jumps to another place.
 - **Lookup errors are no longer taken for "no such file".** For example, a short lack of memory could make a file look absent.
 - **Install the NoMount module from this release together with the kernel**: both are built from the same commit.
+- **Two KernelSU-Next managers in the files**: the regular one and the spoofed one (another package name). Install either.
 
 Nothing else differs from the previous release: KernelSU-Next 33768, SUSFS, the sleep changes and the rest are the same. If you do not use NoMount, there is no need to update.
 
@@ -78,6 +79,7 @@ Nothing else differs from the previous release: KernelSU-Next 33768, SUSFS, the 
 | `6.1.157-…-KernelSU-Next-Ace5-KRILIKD-AnyKernel3.zip` | Kernel for **OnePlus Ace 5** (OnePlus source) |
 | `6.12.69-…-NoRoot-KRILIKD-AnyKernel3.zip` | OnePlus 15R kernel **without root**, for Magisk |
 | `KernelSU_Next_v3.4.2-…_33768-release.apk` | KernelSU-Next manager, the same version code as the kernels (not for the No Root kernel) |
+| `KernelSU_Next_v3.4.2-…-spoofed_33768-release.apk` | The same manager under another package name. Install **one** of the two |
 | `NoMount-Metamodule-v2.4.0-….zip` | NoMount metamodule from the same commit as the kernels (install in the manager) |
 | `VPNHide-Builtin-Module-v1.3.1-….zip` | Companion for the built-in VPN Hide (do **not** add `vpnhide-kmod` on top) |
 | `SHA256SUMS.txt` | Checksums of every file above |
@@ -113,6 +115,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 - **Подменённые файлы верно сообщают размер и место чтения** после изменения размера и перехода к другому месту файла.
 - **Ошибка поиска больше не выглядит как «файла нет».** Например, из-за короткой нехватки памяти файл мог показаться отсутствующим.
 - **Модуль NoMount ставьте из этого же релиза вместе с ядром**: они собраны из одного коммита.
+- **Два менеджера KernelSU-Next в файлах**: обычный и spoofed (другое имя пакета). Ставьте любой из них.
 
 Больше от прошлого релиза ничего не отличается: KernelSU-Next 33768, SUSFS, правки сна и остальное те же. Если вы не пользуетесь NoMount, обновляться не обязательно.
 
@@ -161,6 +164,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 | `6.1.157-…-KernelSU-Next-Ace5-KRILIKD-AnyKernel3.zip` | Ядро для **OnePlus Ace 5** (исходники OnePlus) |
 | `6.12.69-…-NoRoot-KRILIKD-AnyKernel3.zip` | Ядро OnePlus 15R **без root**, для Magisk |
 | `KernelSU_Next_v3.4.2-…_33768-release.apk` | Менеджер KernelSU-Next, тот же version code, что у ядер (не для ядра без root) |
+| `KernelSU_Next_v3.4.2-…-spoofed_33768-release.apk` | Тот же менеджер под другим именем пакета (spoofed). Ставьте **один** из двух |
 | `NoMount-Metamodule-v2.4.0-….zip` | Метамодуль NoMount из того же коммита, что и ядра (ставится через менеджер) |
 | `VPNHide-Builtin-Module-v1.3.1-….zip` | Компаньон встроенного VPN Hide (`vpnhide-kmod` поверх **не** ставить) |
 | `SHA256SUMS.txt` | Контрольные суммы всех файлов |
