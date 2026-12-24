@@ -448,6 +448,7 @@ def publish_group():
             names = [item["name"] for item in artifacts if not item["expired"]]
             kernels = [name for name in names if name.endswith("-AnyKernel3")]
             managers = [name for name in names if name.endswith(".apk") and "spoofed" not in name.lower()]
+            spoofed = [name for name in names if re.fullmatch(r"KernelSU_Next_.*-spoofed_\d+-release\.apk", name)]
             modules = [name for name in names if name.startswith(("NoMount-", "VPNHide-"))]
             root = entry["root_flavor"]
             from_release = ""
@@ -459,7 +460,11 @@ def publish_group():
                 raise RuntimeError(f"Required artifacts missing in build {run_id} ({root})")
             selected = sorted(kernels)
             if root != "No Root" and root not in managers_added:
-                selected += [from_release] if from_release else sorted(managers)[:1]
+                stock = from_release or sorted(managers)[0]
+                selected.append(stock)
+                # The spoofed manager only next to the stock one of the same version and commit.
+                if root == "KernelSU-Next":
+                    selected += [name for name in spoofed if name.replace("-spoofed_", "_") == stock]
                 managers_added.add(root)
             if not common_added:
                 selected += sorted(modules)
@@ -491,7 +496,7 @@ def publish_group():
                     text = f"🔨 {label} · {version}" + (f" · {root}" if len(roots) > 1 and
                                                          entry["target"] not in EXTRA_TARGETS else "")
                 elif kind == 1:
-                    text = "🧩 " + root
+                    text = "🧩 " + root + (" · spoofed" if "-spoofed_" in name else "")
                 else:
                     text = "📦 " + ("VPN Hide" if name.startswith("VPNHide") else name.split("-")[0])
                 attachments.append((kind, len(attachments), file, text))
@@ -500,6 +505,8 @@ def publish_group():
         kinds = {kind for kind, _, _, _ in attachments}
         labels_of = {str(file): (kind, text) for kind, _, file, text in attachments}
         attachments = [file for _, _, file, _ in sorted(attachments)]
+        managers_word = ("менеджер (обычный и spoofed)" if any(t.endswith("spoofed") for _, t in labels_of.values())
+                         else "менеджер")
         sample = references[0].get("features")
         feature_text = "Настройки сборки — в действиях GitHub."
         if sample:
@@ -550,7 +557,7 @@ def publish_group():
                 "<i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i>\n\n"
                 + "\n".join(devices) + "\n\n"
                 "🔑 4K · " + "ниже: " + ", ".join(
-                    part for flag, part in ((0 in kinds, "ядра"), (1 in kinds, "менеджер"), (2 in kinds, "модули")) if flag) + "\n"
+                    part for flag, part in ((0 in kinds, "ядра"), (1 in kinds, managers_word), (2 in kinds, "модули")) if flag) + "\n"
                 f"{feature_text}\n"
                 + ("🚪 KRILIKD exec gate: KriZygisk ловит Zygote через ядро, без ptrace-трассировки init всю загрузку\n" if gate else "")
                 + (changes + "\n\n" if changes else "")

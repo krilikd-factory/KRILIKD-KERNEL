@@ -484,7 +484,9 @@ class ReleaseOfTheBuildsTests(unittest.TestCase):
         got = [a for a in calls if a[-1] == "https://example.org/apk"]
         self.assertEqual(len(got), 1)
         self.assertTrue(any(x.endswith("KernelSU_Next_v1-g1_2-release.apk") for x in got[0]))
-        self.assertFalse(any("spoofed" in x for a in calls for x in a))
+        # The spoofed manager of the same version and commit goes out once, next to the stock one.
+        sent = [x for a in calls for x in a if x.endswith("-spoofed_2-release.apk") and "=@" in x]
+        self.assertEqual(len(sent), 1)
         self.assertIn("<li>Первое &lt;1&gt;</li><li>Второе</li></ul>", cards[0])
         self.assertIn("https://example.org/rel", cards[0])
         self.assertNotIn("Не новость", cards[0])
