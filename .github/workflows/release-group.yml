@@ -86,9 +86,31 @@ jobs:
           done
           [ -n "$first" ] || { echo "::error::no run with a manager APK"; exit 1; }
           names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$first/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')"
-          apk="$(grep -E '\.apk$' <<< "$names" | grep -vi spoofed | sort | head -n 1)"
-          [ -n "$apk" ] || { echo "::error::no manager APK in run $first"; exit 1; }
-          gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$apk" --dir "work/apk"
+          apk="$(grep -E '\.apk$' <<< "$names" | grep -vi spoofed | sort | sed -n 1p || true)"
+          if [ -n "$apk" ]; then
+            gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$apk" --dir "work/apk"
+          else
+            # Runs built before the artifact list was read past 30 rows carry only the spoofed
+            # KernelSU-Next manager. The stock one of the same commit comes from the upstream run,
+            # and its file name must match the spoofed one's version and commit exactly.
+            sp="$(grep -E '^KernelSU_Next_.*-spoofed_[0-9]+-release\.apk$' <<< "$names" | sed -n 1p || true)"
+            [ -n "$sp" ] || { echo "::error::no manager APK in run $first"; exit 1; }
+            want="${sp/-spoofed_/_}"
+            sha="$(sed -n 's/.*-g\([0-9a-f]\{7,40\}\)_[0-9]*-release\.apk$/\1/p' <<< "$want")"
+            [ -n "$sha" ] || { echo "::error::no commit in the manager name $sp"; exit 1; }
+            up=repos/KernelSU-Next/KernelSU-Next/actions
+            run="$(gh api "$up/workflows/build-manager-ci.yml/runs?branch=dev&status=success&per_page=50" \
+              --jq "[.workflow_runs[] | select(.event == \"push\" and (.head_sha | startswith(\"$sha\")))][0].id // empty")"
+            [ -n "$run" ] || { echo "::error::no upstream manager run for $sha"; exit 1; }
+            art="$(gh api "$up/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "manager" and (.expired | not))][0].id // empty')"
+            [ -n "$art" ] || { echo "::error::upstream run $run has no manager artifact"; exit 1; }
+            mkdir -p work/apk
+            gh api "$up/artifacts/$art/zip" > work/manager.zip
+            unzip -q work/manager.zip -d work/up
+            [ -f "work/up/$want" ] || { ls -R work/up; echo "::error::upstream manager is not $want"; exit 1; }
+            cp "work/up/$want" work/apk/
+            echo "::notice::stock manager $want taken from upstream run $run"
+          fi
           find work/apk -name '*.apk' -exec cp {} out/ \;
           for m in $(grep -E '^(NoMount-|VPNHide-)' <<< "$names" || true); do
             gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$m" --dir "work/$m"
