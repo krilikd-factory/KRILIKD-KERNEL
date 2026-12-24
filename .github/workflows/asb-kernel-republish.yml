@@ -22,6 +22,16 @@ on:
         type: boolean
         required: false
         default: false
+      resume_card:
+        description: 'Finish a post that stopped half-way: message id of its description card'
+        type: string
+        required: false
+        default: ''
+      resume_sent:
+        description: 'With resume_card: message ids of the files already in the topic, in order, comma-separated'
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -54,6 +64,8 @@ jobs:
           TG_CHAT: '@KRILIKD'
           TG_BANNER: docs/assets/banner-telegram.png
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
+          ASB_RESUME_CARD: ${{ inputs.resume_card }}
+          ASB_RESUME_SENT: ${{ inputs.resume_sent }}
         run: python3 -I .github/scripts/asb_group_build.py publish-group
       - name: Publish the given Build Kernels runs
         if: ${{ inputs.build_runs != '' }}
@@ -63,6 +75,8 @@ jobs:
           TG_CHAT: '@KRILIKD'
           TG_BANNER: docs/assets/banner-telegram.png
           TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
+          ASB_RESUME_CARD: ${{ inputs.resume_card }}
+          ASB_RESUME_SENT: ${{ inputs.resume_sent }}
           ASB_BUILD_RUNS: ${{ inputs.build_runs }}
           ASB_DEVICE_CHECKED: ${{ inputs.device_checked }}
           ASB_EXEC_GATE: ${{ inputs.exec_gate }}
