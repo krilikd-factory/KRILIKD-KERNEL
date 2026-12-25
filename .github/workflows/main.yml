@@ -64,12 +64,13 @@ on:
           - candidate
         default: stable
       commit_mode:
-        description: "known-good = exact commits of your last build that booted (.github/known-good.json; falls back to latest when empty), latest = branch tips, verified = audited pins"
+        description: "known-good = exact commits of your last build that booted (.github/known-good.json; falls back to latest when empty), latest = branch tips (NoMount from its dev branch, as in the releases), latest-nomount-stable = the same with NoMount master, verified = audited pins"
         required: false
         type: choice
         options:
           - known-good
           - latest
+          - latest-nomount-stable
           - verified
         default: latest
       root_flavor:
@@ -184,6 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       nomount_commit: ${{ steps.resolve.outputs.nomount_commit }}
+      nomount_branch: ${{ steps.resolve.outputs.nomount_branch }}
       kernelsu_commit: ${{ steps.resolve.outputs.kernelsu_commit }}
       next_base_commit: ${{ steps.resolve.outputs.next_base_commit }}
       kernelsu_branch: ${{ steps.resolve.outputs.kernelsu_branch }}
@@ -380,10 +382,10 @@ jobs:
             fi
           }
 
-          # NoMount: known-good rollback, audited master pin, or current master.
+          # NoMount: known-good, audited pin, or the tip of NOMOUNT_REF (set by the script above).
           # Never mix the kernel driver and companion module from dev/master.
-          emit nomount_commit "${KG_NOMOUNT:-$(pick "$PIN_NOMOUNT" https://github.com/maxsteeel/nomount.git refs/heads/master)}"
-          echo "nomount_branch=master" >> "$GITHUB_OUTPUT"
+          emit nomount_commit "${KG_NOMOUNT:-$(pick "$PIN_NOMOUNT" https://github.com/maxsteeel/nomount.git "refs/heads/$NOMOUNT_REF")}"
+          echo "nomount_branch=$NOMOUNT_REF" >> "$GITHUB_OUTPUT"
 
           # KernelSU-Next manager - always built from the official repo's dev branch.
           # pershoot's fork is used only for the kernel SUSFS integration (root_commit below),
@@ -2624,6 +2626,7 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       RELEASE_TYPE: ${{ github.event_name == 'schedule' && 'Nightly' || inputs.release_type }}
       COMMIT_MODE: ${{ needs.resolve-sources.outputs.commit_mode }}
+      NOMOUNT_BRANCH: ${{ needs.resolve-sources.outputs.nomount_branch }}
       NEEDS_JSON: ${{ toJSON(needs) }}
     steps:
       - name: Check out the change report script
@@ -2768,6 +2771,7 @@ jobs:
             verified) mode='Проверенные ревизии' ;;
             *) mode='' ;;
           esac
+          [ "${NOMOUNT_BRANCH:-master}" = master ] || mode="$mode · NoMount из ветки $NOMOUNT_BRANCH"
           if ! results="$(jq -r '
             to_entries[] | select(.value.result != "skipped")
             | select(.value.result != "success" or (.key != "list-manager-apks" and .key != "notes-preview"))
