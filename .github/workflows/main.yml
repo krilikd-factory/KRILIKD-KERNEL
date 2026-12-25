@@ -64,13 +64,13 @@ on:
           - candidate
         default: stable
       commit_mode:
-        description: "known-good = exact commits of your last build that booted (.github/known-good.json; falls back to latest when empty), latest = branch tips, latest-nomount-dev = the same with NoMount from its dev branch (test builds), verified = audited pins"
+        description: "known-good = exact commits of your last build that booted (.github/known-good.json; falls back to latest when empty), latest = branch tips (NoMount from its dev branch, as in the releases), latest-nomount-stable = the same with NoMount master, verified = audited pins"
         required: false
         type: choice
         options:
           - known-good
           - latest
-          - latest-nomount-dev
+          - latest-nomount-stable
           - verified
         default: latest
       root_flavor:

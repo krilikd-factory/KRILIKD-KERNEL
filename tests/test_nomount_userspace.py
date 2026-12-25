@@ -44,15 +44,15 @@ class NoMountUserspaceBuildTests(unittest.TestCase):
         self.assertIn('git -C "$source_dir" checkout --detach "$NOMOUNT_SMOKE_COMMIT"', validate)
         self.assertIn('rev-parse HEAD', validate)
 
-    def test_dev_branch_only_on_request(self):
-        """latest-nomount-dev is an ordinary latest build with NoMount's dev tip; others keep master."""
+    def test_latest_takes_the_branch_of_the_releases(self):
+        """A latest build takes NoMount's dev tip, latest-nomount-stable its master; others keep master."""
         import subprocess
         text = (ROOT / ".github/workflows/main.yml").read_text(encoding="utf-8")
-        self.assertIn("          - latest-nomount-dev\n", text)
+        self.assertIn("          - latest-nomount-stable\n", text)
         script = (ROOT / ".github/scripts/resolve_source_and_known_good.sh").read_text(encoding="utf-8")
         block = script[script.index("NOMOUNT_REF=master\n"):script.index('echo "commit_mode=')]
-        for mode, want in (("latest", "latest master"), ("known-good", "known-good master"), ("verified", "verified master"),
-                           ("latest-nomount-dev", "latest dev")):
+        for mode, want in (("latest", "latest dev"), ("known-good", "known-good master"), ("verified", "verified master"),
+                           ("latest-nomount-stable", "latest master")):
             out = subprocess.run(["bash", "-euc", f'COMMIT_MODE={mode}\n{block}\necho "$COMMIT_MODE $NOMOUNT_REF"'],
                                  capture_output=True, text=True, check=True).stdout.strip()
             self.assertEqual(out, want)

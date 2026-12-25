@@ -836,7 +836,7 @@ class OnePlusPolicyTest(unittest.TestCase):
                 except UnicodeDecodeError:
                     pass
 
-    def test_latest_is_default_and_nomount_master_is_one_matched_component(self):
+    def test_latest_is_default_and_nomount_is_one_matched_component(self):
         main = (ROOT / ".github/workflows/main.yml").read_text()
         self.assertIn("        default: latest", main)
         self.assertIn('PIN_NOMOUNT="7914458ca71dfa3a8c162fa97fdb69332db7a690"', main)

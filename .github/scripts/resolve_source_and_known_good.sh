@@ -25,11 +25,16 @@ held_back() { # component wanted used reason
   printf '%s\t%s\t%s\t%s\n' "$1" "${2:-?}" "${3:-?}" "${4:-unknown}" >> "$HELD_BACK_FILE"
   { echo "held_back<<HELD_BACK_EOF"; cat "$HELD_BACK_FILE"; echo "HELD_BACK_EOF"; } >> "$GITHUB_OUTPUT"
 }
-# latest-nomount-dev (test builds only) is an ordinary latest build with NoMount - kernel driver
-# and metamodule, one SHA - from upstream's dev branch. Not an input of its own:
-# workflow_dispatch takes 25 inputs at most, and all 25 are in use.
+# NoMount - kernel driver and metamodule, one SHA - comes from upstream's dev branch in a latest
+# build, as in the releases since krilikd-2026.12.24.1: the automatic builds took master and handed
+# out a kernel with an older NoMount than the released one. latest-nomount-stable is the same build
+# with master. Not an input of its own: workflow_dispatch takes 25 inputs at most, all 25 in use.
+# update_check.py watches the same branch.
 NOMOUNT_REF=master
-if [ "${COMMIT_MODE:-}" = latest-nomount-dev ]; then COMMIT_MODE=latest; NOMOUNT_REF=dev; fi
+case "${COMMIT_MODE:-}" in
+  latest) NOMOUNT_REF=dev ;;
+  latest-nomount-stable) COMMIT_MODE=latest ;;
+esac
 echo "commit_mode=${COMMIT_MODE:-}" >> "$GITHUB_OUTPUT"
 
 oem_retry() { local i; for i in 1 2 3 4 5; do "$@" && return 0; sleep $((i*3)); done; return 1; }
