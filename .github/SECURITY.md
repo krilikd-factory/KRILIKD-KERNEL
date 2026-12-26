@@ -31,9 +31,11 @@ too; it also belongs to that project.
 **What happens next.** You get an answer as soon as the report is read. A confirmed problem is
 fixed first, then described in the release notes, with credit if you want it.
 
-AutoSystemBoost and KriZygisk have their own Security tabs:
-[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security) ·
-[KriZygisk](https://github.com/krilikd-factory/KriZygisk/security).
+The other KRILIKD projects have their own Security tabs:
+[KriSUFS](https://github.com/krilikd-factory/KriSUFS/security) ·
+[KriZygisk](https://github.com/krilikd-factory/KriZygisk/security) ·
+[KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY/security) ·
+[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security).
 
 ## 🇷🇺 Русский
 
@@ -63,6 +65,8 @@ sysfs, шлюз exec, встроенный root-менеджер и модули
 **Что дальше.** Ответ придёт, как только отчёт прочитан. Подтверждённая проблема сначала
 исправляется, потом описывается в заметках к выпуску — с упоминанием автора, если он этого хочет.
 
-У AutoSystemBoost и KriZygisk свои вкладки Security:
-[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security) ·
-[KriZygisk](https://github.com/krilikd-factory/KriZygisk/security).
+У остальных проектов KRILIKD свои вкладки Security:
+[KriSUFS](https://github.com/krilikd-factory/KriSUFS/security) ·
+[KriZygisk](https://github.com/krilikd-factory/KriZygisk/security) ·
+[KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY/security) ·
+[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security).

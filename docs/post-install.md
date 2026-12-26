@@ -14,6 +14,9 @@ After flashing a KRILIKD kernel, do these checks in order.
 - [ ] In the manager, install the [sidex15/susfs4ksu-module](https://github.com/sidex15/susfs4ksu-module).
 - [ ] Reboot.
 
+> [!NOTE]
+> One SUSFS module is enough. With the whole KRILIKD stack that module is [KriSUFS](https://github.com/krilikd-factory/KriSUFS): it disables susfs4ksu-module when it is installed.
+
 ## 3. Meta Module (if mounting modules)
 
 If you need to mount modules, install one:

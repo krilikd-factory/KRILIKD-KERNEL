@@ -8,7 +8,7 @@ inputs, `tested_asb` and `tested_krizygisk`, fill in the versions that were test
 this release; left empty, the row says that nothing was tested together. The release title stays
 "KRILIKD Kernel KSUN <version code>".
 
-План C5: каждый релиз трёх проектов заканчивается одним и тем же блоком «Работает вместе с» —
+План C5: каждый релиз AutoSystemBoost, KriZygisk и KRILIKD Kernel заканчивается одним и тем же блоком «Работает вместе с» —
 релиз часто открывают по прямой ссылке, минуя README. Для ядра блок ниже сам добавляет в заметки
 **Release · group build** (`release-group.yml`, скрипт `.github/scripts/release_footer.py`), если в
 заметках его ещё нет. Два необязательных поля, `tested_asb` и `tested_krizygisk`, — версии,
