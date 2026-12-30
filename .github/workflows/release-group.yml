@@ -43,6 +43,11 @@ on:
         required: false
         type: string
 
+      manager_asset_id:
+        description: 'SukiSU manager APK: asset id in a draft release of this repository, when no run carries it (upstream has not released it on GitHub)'
+        required: false
+        type: string
+
 # id-token and attestations: build provenance of every released file (GitHub artifact
 # attestation, Sigstore-signed for this run, commit and repository; no key of ours). Check a
 # downloaded file with: gh attestation verify <file> --repo krilikd-factory/KRILIKD-KERNEL
@@ -68,6 +73,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_IDS: ${{ inputs.run_ids }}
           NOTES: ${{ inputs.notes_path }}
+          MANAGER_ASSET: ${{ inputs.manager_asset_id }}
         run: |
           set -euo pipefail
           [ -f "$NOTES" ] || { echo "::error::notes file $NOTES not found"; exit 1; }
@@ -88,10 +94,23 @@ jobs:
             gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "$k" --dir "work/$k"
             (cd "work/$k" && zip -qr -9 -X "$GITHUB_WORKSPACE/out/$k.zip" .)
           done
+          [ -z "${MANAGER_ASSET:-}" ] || first="$(tr -d ' ' <<< "${ids[0]}")"
           [ -n "$first" ] || { echo "::error::no run with a manager APK"; exit 1; }
           names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$first/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')"
           apk="$(grep -E '\.apk$' <<< "$names" | grep -vi spoofed | sort | sed -n 1p || true)"
-          if [ -n "$apk" ]; then
+          if [ -n "${MANAGER_ASSET:-}" ]; then
+            # Only the APK signed with SukiSU's own key goes out: the kernels trust that key alone.
+            [[ "$MANAGER_ASSET" =~ ^[0-9]+$ ]] || { echo "::error::bad asset id"; exit 1; }
+            name="$(gh api "repos/$GITHUB_REPOSITORY/releases/assets/$MANAGER_ASSET" --jq .name)"
+            [[ "$name" =~ ^[A-Za-z0-9._-]+\.apk$ ]] || { echo "::error::asset is not an APK: $name"; exit 1; }
+            mkdir -p work/apk
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$MANAGER_ASSET" > "work/apk/$name"
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+            "$signer" verify --print-certs "work/apk/$name" > work/certs
+            [ "$(grep -c 'certificate SHA-256 digest' work/certs)" = 1 ] &&
+              grep -q 'SHA-256 digest: 947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef' work/certs ||
+              { cat work/certs; echo "::error::$name is not signed with the SukiSU key"; exit 1; }
+          elif [ -n "$apk" ]; then
             gh run download "$first" --repo "$GITHUB_REPOSITORY" --name "$apk" --dir "work/apk"
           else
             # Runs built before the artifact list was read past 30 rows carry only the spoofed

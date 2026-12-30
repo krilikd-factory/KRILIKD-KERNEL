@@ -486,6 +486,10 @@ def publish_group():
                 # Runs of 24.12.2026 carry only the spoofed manager; their release holds the stock one.
                 from_release = next((a["name"] for a in release["assets"]
                                      if re.fullmatch(r"KernelSU_Next_.*\.apk", a["name"]) and "spoofed" not in a["name"].lower()), "")
+            if root == "SukiSU-Ultra" and root not in managers_added and not managers and release:
+                # Interface 7 builds carry no manager: upstream has not released 3.0.1 on GitHub.
+                from_release = next((a["name"] for a in release["assets"]
+                                     if re.fullmatch(r"SukiSU.*\.apk", a["name"])), "")
             if len(kernels) != 1 or (root != "No Root" and root not in managers_added and not (managers or from_release)):
                 raise RuntimeError(f"Required artifacts missing in build {run_id} ({root})")
             selected = sorted(kernels)

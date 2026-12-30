@@ -528,7 +528,7 @@ class PublishRunsTests(unittest.TestCase):
                "77": "6.1.157-android14-2025-12-KernelSU-Next-Ace5-KRILIKD-AnyKernel3",
                "66": "6.12.69-android16-2026-03-NoRoot-KRILIKD-AnyKernel3"}
 
-    def run_publish(self, runs="11,44,22,33,88,55,77,66", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None, edits=None):
+    def run_publish(self, runs="11,44,22,33,88,55,77,66", checked="612", gate="true", buildinfo="| Added | EXECGATE |", name="Build Kernels", kernels=None, edits=None, manager="KernelSU_Next.apk"):
         import tempfile
         kernels = kernels or self.KERNELS
         env = {"ASB_BUILD_RUNS": runs, "ASB_DEVICE_CHECKED": checked, "ASB_EXEC_GATE": gate,
@@ -538,8 +538,8 @@ class PublishRunsTests(unittest.TestCase):
             if args[:2] == ("gh", "api") and args[2].endswith("/artifacts?per_page=100"):
                 run_id = args[2].split("/")[-2]
                 names = [kernels[run_id], kernels[run_id].replace("-KRILIKD-AnyKernel3", "-BuildInfo"),
-                         "KernelSU_Next.apk", "NoMount-x", "VPNHide-x"]
-                return json.dumps({"artifacts": [{"name": n, "expired": False} for n in names]})
+                         manager, "NoMount-x", "VPNHide-x"]
+                return json.dumps({"artifacts": [{"name": n, "expired": False} for n in names if n]})
             if args[:2] == ("gh", "api"):
                 path = ".github/workflows/main.yml" if name in ("Build Kernels", "ASB-group-1-1-x") else ".github/workflows/update-check.yml"
                 return json.dumps({"name": name, "path": path, "conclusion": "success"})
@@ -572,6 +572,7 @@ class PublishRunsTests(unittest.TestCase):
             raise AssertionError(args)
         def fake_subprocess(args, **kwargs):
             if args[0] == "zip": Path(args[2]).write_bytes(b"zip")
+            if args[0] == "curl": Path(args[args.index("-o") + 1]).write_bytes(b"apk")
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, env):
             old = Path.cwd(); os.chdir(work)
             try:
@@ -594,6 +595,20 @@ class PublishRunsTests(unittest.TestCase):
         self.assertIn("🧩 SukiSU Nova", flat)
         with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
             self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova)
+
+    def test_nova_manager_comes_from_the_release_when_no_build_carries_it(self):
+        nova = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
+        release = {"tag_name": "nova", "html_url": "https://example.org/rel", "body": "", "assets": [
+            {"name": "SukiSU_v3.0.1_35207-release.apk", "browser_download_url": "https://example.org/apk"}]}
+        args = dict(runs="11,44,22,33,88,55,77", checked="", kernels=nova, manager=None)
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra", "ASB_PERF_MODE": "bore_adios_fair"}):
+            edits = []
+            with patch.object(subject, "group_release", return_value=release):
+                self.run_publish(edits=edits, **args)
+            self.assertIn("🧩 SukiSU Nova", [b["text"] for r in edits[0]["inline_keyboard"] for b in r])
+            with patch.object(subject, "group_release", return_value=None), \
+                    self.assertRaisesRegex(RuntimeError, "Required artifacts missing"):
+                self.run_publish(**args)
 
     def test_a_named_release_is_found_without_its_pins(self):
         rels = [{"tag_name": "ksun", "assets": []}, {"tag_name": "nova", "assets": [], "html_url": "u"}]
