@@ -6,14 +6,14 @@ kernel, **Release · group build** (`release-group.yml`) adds the block below to
 itself (`.github/scripts/release_footer.py`), unless the notes already have one. Its two optional
 inputs, `tested_asb` and `tested_krizygisk`, fill in the versions that were tested together with
 this release; left empty, the row shows a dash. The release title stays
-"KRILIKD Kernel KSUN <version code>".
+"KRILIKD Kernel SukiSU Nova <version>" or "KRILIKD Kernel KSUN <version code>".
 
 План C5: каждый релиз AutoSystemBoost, KriZygisk и KRILIKD Kernel заканчивается одним и тем же блоком «Работает вместе с» —
 релиз часто открывают по прямой ссылке, минуя README. Для ядра блок ниже сам добавляет в заметки
 **Release · group build** (`release-group.yml`, скрипт `.github/scripts/release_footer.py`), если в
 заметках его ещё нет. Два необязательных поля, `tested_asb` и `tested_krizygisk`, — версии,
 проверенные вместе с этим релизом; если поле пустое, в строке стоит прочерк.
-Название релиза остаётся «KRILIKD Kernel KSUN <код>».
+Название релиза остаётся «KRILIKD Kernel SukiSU Nova <версия>» или «KRILIKD Kernel KSUN <код>».
 
 ```markdown
 ---

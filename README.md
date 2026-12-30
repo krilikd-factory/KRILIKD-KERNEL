@@ -6,14 +6,14 @@
 <div align="center">
 
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — custom GKI kernels for OnePlus: SukiSU Nova, SUSFS, BORE + ADIOS, the exec gate. One system with KriSUSFS, KriZygisk, KRINTEGRITY and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
+  <img src="docs/assets/readme-banner.svg" alt="KRILIKD Kernel — custom GKI kernels for OnePlus: SukiSU Nova or KernelSU-Next, SUSFS, BORE + ADIOS, the exec gate. One system with KriSUSFS, KriZygisk, KRINTEGRITY and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
 </p>
 
 **Custom GKI kernels for OnePlus devices**<br>
-KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
+SukiSU Nova / KernelSU-Next · SUSFS · modern schedulers · AutoSystemBoost integration
 
 ![GKI 6.1, 6.6, 6.12](https://img.shields.io/badge/GKI-6.1_%C2%B7_6.6_%C2%B7_6.12-16a34a?style=for-the-badge)
-![Root: SukiSU Nova](https://img.shields.io/badge/Root-SukiSU_Nova-0f766e?style=for-the-badge)
+![Root: SukiSU Nova or KernelSU-Next](https://img.shields.io/badge/Root-SukiSU_Nova_%C2%B7_KernelSU--Next-0f766e?style=for-the-badge)
 ![SUSFS built in](https://img.shields.io/badge/SUSFS-Built--in-0ea5e9?style=for-the-badge)
 ![Scheduler: BORE + ADIOS](https://img.shields.io/badge/Scheduler-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide built in](https://img.shields.io/badge/VPN_Hide-Built--in-f59e0b?style=for-the-badge)
@@ -44,7 +44,7 @@ KernelSU · SUSFS · modern schedulers · AutoSystemBoost integration
 
 | Feature | What it brings | Build and device notes |
 |---|---|---|
-| 👑 **Root** | KernelSU-Next, KernelSU, BakaSU, SukiSU Ultra, KowSU, FinaSU or a no-root build | Use the manager that matches the selected root. SUSFS compatibility depends on the variant. |
+| 👑 **Root** | Releases come with SukiSU Nova (`SukiSU-Ultra` in the file name) or KernelSU-Next; the build system also makes KernelSU, BakaSU, KowSU, FinaSU and no-root kernels | Use the manager that matches the selected root. SUSFS compatibility depends on the variant. |
 | 🛡️ **SUSFS** | Kernel-side privacy integration for compatible KernelSU setups | Requires a compatible userspace setup: in this stack [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS) is the user-space module that drives it. Availability does not guarantee that every app will accept the device; Play Integrity and keystore attestation are the job of [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY). |
 | 🧩 **NoMount** | Kernel-side NoMount support for the module mounting setup | Built in by default; the userspace metamodule ships as a separate release file. |
 | 🔐 **Baseband Guard** | Protects critical partitions and device nodes from unauthorized writes | Applies when BBG is selected for the build. |
@@ -70,7 +70,7 @@ Features can be switched on or off at build time; see the [feature reference](do
 
 ## 📱 Compatibility
 
-The group build makes seven rooted kernels (KernelSU-Next by default) plus one OnePlus 15R kernel without root, all with 4 KB pages. 16 KB pages are available in Build Kernels for a single 6.1, 6.6 or 6.12 family.
+The group build makes seven rooted kernels (SukiSU Nova or KernelSU-Next) plus one OnePlus 15R kernel without root, all with 4 KB pages. 16 KB pages are available in Build Kernels for a single 6.1, 6.6 or 6.12 family.
 
 | Device | Kernel family | File tag | Status |
 |---|---|---|---|
@@ -98,7 +98,7 @@ The group build makes seven rooted kernels (KernelSU-Next by default) plus one O
 
 1. Download the ZIP for your device and file tag from the [latest release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest) (older ones: [all releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)), with `SHA256SUMS.txt` and a GitHub build attestation; no sign-in needed. The same files are in the [kernel topic of the KRILIKD FACTORY group](https://t.me/KRILIKD/3042); [build run](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml) artifacts need sign-in and expire.
 2. Back up stock `boot` / `init_boot` and keep a way to restore it (see the installation guide).
-3. Flash the **AnyKernel3 ZIP** from the running system (a kernel flasher app or the root manager). Its install guard prints `[STOP]` and flashes nothing on a wrong kernel family and, for OnePlus device builds, a wrong phone model or newer vendor sublevel; put `force` in the ZIP name to override. Reboot, then install from the same release the **KernelSU-Next manager**, the **NoMount** metamodule and the **VPN Hide** companion (never `vpnhide-kmod`). For the **No Root** kernel install or patch Magisk instead, without the manager. [KriZygisk](https://github.com/krilikd-factory/KriZygisk) arms the exec gate by itself.
+3. Flash the **AnyKernel3 ZIP** from the running system (a kernel flasher app or the root manager). Its install guard prints `[STOP]` and flashes nothing on a wrong kernel family and, for OnePlus device builds, a wrong phone model or newer vendor sublevel; put `force` in the ZIP name to override. Reboot, then install from the same release the **manager of that root** (SukiSU Nova or KernelSU-Next), the **NoMount** metamodule and the **VPN Hide** companion (never `vpnhide-kmod`). For the **No Root** kernel install or patch Magisk instead, without the manager. [KriZygisk](https://github.com/krilikd-factory/KriZygisk) arms the exec gate by itself.
 4. Check that KRILIKD runs (`cat /sys/kernel/krilikd/caps` in a root shell, see [Compatibility](#-compatibility)), root, connectivity, audio, camera and other functions you need. If a problem occurs, save a diagnostic report and, if available, `console-ramoops`, send them privately to [@KRILIKD_AI](https://t.me/KRILIKD_AI) or to the [Bugs topic](https://t.me/KRILIKD/3), then open a [bug report](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) with the log number the bot returns. Do not attach logs to a public issue; see [Support](#-support).
 
 Installing the whole stack? Go from the bottom layer up: KRILIKD Kernel (boot once), [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS), [KriZygisk](https://github.com/krilikd-factory/KriZygisk), [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY) and [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost), then a reboot. Only the kernel has to come first; the modules find each other at boot, so their order is not critical.

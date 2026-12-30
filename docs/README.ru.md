@@ -6,14 +6,14 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/readme-banner.svg" alt="KRILIKD Kernel — кастомные GKI-ядра для OnePlus: KernelSU-Next, SUSFS, BORE + ADIOS, exec gate. Одна система с KriSUSFS, KriZygisk, KRINTEGRITY и AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL/blob/main/docs/README.ru.md"><img src="assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk/blob/main/docs/README.ru.md"><img src="assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
+  <img src="assets/readme-banner.svg" alt="KRILIKD Kernel — кастомные GKI-ядра для OnePlus: SukiSU Nova или KernelSU-Next, SUSFS, BORE + ADIOS, exec gate. Одна система с KriSUSFS, KriZygisk, KRINTEGRITY и AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL/blob/main/docs/README.ru.md"><img src="assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk/blob/main/docs/README.ru.md"><img src="assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md"><img src="assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
 </p>
 
 **Кастомное GKI-ядро для устройств OnePlus**<br>
-KernelSU · SUSFS · современные планировщики · интеграция с AutoSystemBoost
+SukiSU Nova / KernelSU-Next · SUSFS · современные планировщики · интеграция с AutoSystemBoost
 
 ![GKI 6.1, 6.6, 6.12](https://img.shields.io/badge/GKI-6.1_%C2%B7_6.6_%C2%B7_6.12-16a34a?style=for-the-badge)
-![Root: KernelSU Next](https://img.shields.io/badge/Root-KernelSU_Next-0f766e?style=for-the-badge)
+![Root: SukiSU Nova или KernelSU-Next](https://img.shields.io/badge/Root-SukiSU_Nova_%C2%B7_KernelSU--Next-0f766e?style=for-the-badge)
 ![SUSFS встроен](https://img.shields.io/badge/SUSFS-Встроен-0ea5e9?style=for-the-badge)
 ![Планировщик: BORE + ADIOS](https://img.shields.io/badge/Планировщик-BORE_%2B_ADIOS-dc2626?style=for-the-badge)
 ![VPN Hide встроен](https://img.shields.io/badge/VPN_Hide-Встроен-f59e0b?style=for-the-badge)
@@ -44,7 +44,7 @@ KernelSU · SUSFS · современные планировщики · инте
 
 | Возможность | Что даёт | Особенности сборки и устройства |
 |---|---|---|
-| 👑 **Root** | KernelSU-Next, KernelSU, BakaSU, SukiSU Ultra, KowSU, FinaSU или сборка без root | Используйте менеджер, соответствующий выбранному root. Совместимость с SUSFS зависит от варианта. |
+| 👑 **Root** | Релизы выходят с SukiSU Nova (в имени файла `SukiSU-Ultra`) или KernelSU-Next; система сборки умеет также KernelSU, BakaSU, KowSU, FinaSU и ядро без root | Используйте менеджер, соответствующий выбранному root. Совместимость с SUSFS зависит от варианта. |
 | 🛡️ **SUSFS** | Интеграция приватности на стороне ядра для совместимых конфигураций KernelSU | Требует совместимой пользовательской части: в этом стеке SUSFS управляет модуль [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS). Не гарантирует прохождение проверок всех приложений; Play Integrity и аттестация keystore — задача [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY). |
 | 🧩 **NoMount** | Поддержка NoMount в ядре для работы с монтированием модулей | Встроен по умолчанию; метамодуль для пользовательской части — отдельный файл релиза. |
 | 🔐 **Baseband Guard** | Защита критических разделов и узлов устройств от несанкционированной записи | Работает в сборках, где выбран BBG. |
@@ -70,7 +70,7 @@ KernelSU · SUSFS · современные планировщики · инте
 
 ## 📱 Совместимость
 
-Групповая сборка выпускает семь ядер с root (по умолчанию KernelSU-Next) и ещё одно ядро OnePlus 15R без root, все со страницей памяти 4 KB. Страница 16 KB доступна в Build Kernels при сборке одного семейства 6.1, 6.6 или 6.12.
+Групповая сборка выпускает семь ядер с root (SukiSU Nova или KernelSU-Next) и ещё одно ядро OnePlus 15R без root, все со страницей памяти 4 KB. Страница 16 KB доступна в Build Kernels при сборке одного семейства 6.1, 6.6 или 6.12.
 
 | Устройство | Семейство ядра | Метка файла | Статус |
 |---|---|---|---|
@@ -98,7 +98,7 @@ KernelSU · SUSFS · современные планировщики · инте
 
 1. Скачайте ZIP для своей модели и метки файла из [последнего релиза](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/latest) (прежние — [все релизы](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases)); к нему приложены `SHA256SUMS.txt` и подтверждение сборки GitHub (attestation), вход в GitHub не нужен. Те же файлы — в [разделе ядра группы KRILIKD FACTORY](https://t.me/KRILIKD/3042); артефакты [запуска сборки](https://github.com/krilikd-factory/KRILIKD-KERNEL/actions/workflows/asb-kernel-topic.yml) требуют входа и хранятся ограниченное время.
 2. Сохраните стоковый `boot` / `init_boot` и держите способ восстановления (см. инструкцию по установке).
-3. Прошейте **AnyKernel3 ZIP** из работающей системы (приложение для прошивки ядра или root-менеджер). Его проверка перед установкой пишет `[STOP]` и ничего не прошивает при чужом семействе ядра, а у сборок под конкретный OnePlus — и при чужой модели телефона или более новой подверсии вендорных модулей; чтобы обойти её, добавьте `force` в имя ZIP. После перезагрузки поставьте из того же релиза **менеджер KernelSU-Next**, метамодуль **NoMount** и companion-модуль **VPN Hide** (не `vpnhide-kmod`). Для ядра **без root** вместо этого установите или пропатчите Magisk, менеджер не нужен. [KriZygisk](https://github.com/krilikd-factory/KriZygisk) сам взводит exec gate.
+3. Прошейте **AnyKernel3 ZIP** из работающей системы (приложение для прошивки ядра или root-менеджер). Его проверка перед установкой пишет `[STOP]` и ничего не прошивает при чужом семействе ядра, а у сборок под конкретный OnePlus — и при чужой модели телефона или более новой подверсии вендорных модулей; чтобы обойти её, добавьте `force` в имя ZIP. После перезагрузки поставьте из того же релиза **менеджер этого root** (SukiSU Nova или KernelSU-Next), метамодуль **NoMount** и companion-модуль **VPN Hide** (не `vpnhide-kmod`). Для ядра **без root** вместо этого установите или пропатчите Magisk, менеджер не нужен. [KriZygisk](https://github.com/krilikd-factory/KriZygisk) сам взводит exec gate.
 4. Проверьте, что работает KRILIKD (`cat /sys/kernel/krilikd/caps` в root-оболочке, см. [Совместимость](#-совместимость)), root, связь, звук, камеру и остальные нужные функции. При проблеме сохраните журнал диагностики и, если доступен, `console-ramoops`, отправьте их боту [@KRILIKD_AI](https://t.me/KRILIKD_AI) в личку или в тему [Bugs](https://t.me/KRILIKD/3), затем откройте [отчёт об ошибке](https://github.com/krilikd-factory/KRILIKD-KERNEL/issues/new/choose) с номером лога, который вернёт бот. Логи к открытой задаче не прикладывайте; см. [Поддержка](#-поддержка).
 
 Ставите весь стек? Порядок снизу вверх, по слоям: KRILIKD Kernel (один раз загрузиться), [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS), [KriZygisk](https://github.com/krilikd-factory/KriZygisk/blob/main/docs/README.ru.md), [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY) и [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/README.ru.md), затем перезагрузка. Первым важно поставить только ядро, порядок модулей между собой не критичен: они находят друг друга при загрузке.

@@ -2,7 +2,7 @@
 
 After flashing a KRILIKD kernel, do these checks in order.
 
-## 1. Download matching manager — KernelSU / KernelSU-Next / BakaSU / FinaSU / Suki-SU Ultra / KowSU
+## 1. Download matching manager — KernelSU / KernelSU-Next / BakaSU / FinaSU / SukiSU Nova / KowSU
 
 - [ ] Download the `manager-apk-*` from the same [Releases](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases) page you got the kernel from.
 - [ ] Install / update it over any existing manager.
@@ -39,7 +39,7 @@ If you need to mount modules, install one:
 - **General issues** — try restarting your device.
 - **Bootloop** — restore a stock boot.img via fastboot/recovery.
 - **Manager and kernel version do not match (e.g. 31000 != 32000)** — install the latest kernel and manager from the release and reboot.
-- **Root not working** — ensure the manager matches the flashed flavor (KernelSU / KernelSU-Next / ReSukiSU / FinaSU).
+- **Root not working** — ensure the manager matches the flashed flavor (SukiSU Nova / KernelSU-Next / KernelSU / FinaSU).
 
 </details>
 
