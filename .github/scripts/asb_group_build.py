@@ -13,7 +13,7 @@ from pathlib import Path
 TARGETS = {
     "OnePlus 12 · android14-6.1.157": ("6.1.x-android14", "2025-12"),
     "OnePlus 12 · android14-6.1.157 (OnePlus source)": ("6.1.x-android14", "2025-12"),
-    "Ace 6 · android15-6.6.118": ("6.6.x-android15", "2026-01"),
+    "OnePlus 13 / 13T / Ace 6 · android15-6.6.118": ("6.6.x-android15", "2026-01"),
     "OnePlus 15/15R · android16-6.12.69": ("6.12.x-android16", "2026-03"),
     "Ace 6T / 15R · android16-6.12.38": ("6.12.x-android16", "2025-09"),
     "OnePlus 13R · android14-6.1.157 (OnePlus source)": ("6.1.x-android14", "2025-12"),
@@ -27,7 +27,7 @@ ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Ultra", "KowSU", 
 # OnePlus 12 (OnePlus source), 6.1 OnePlus 13R, 6.1 OnePlus Ace 5, then the extra 6.12.69 No Root
 # kernel (extras stay last: it is optional).
 TARGET_ORDER = ("OnePlus 15/15R · android16-6.12.69", "Ace 6T / 15R · android16-6.12.38",
-                "Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157",
+                "OnePlus 13 / 13T / Ace 6 · android15-6.6.118", "OnePlus 12 · android14-6.1.157",
                 "OnePlus 12 · android14-6.1.157 (OnePlus source)",
                 "OnePlus 13R · android14-6.1.157 (OnePlus source)", "OnePlus Ace 5 · android14-6.1.157 (OnePlus source)",
                 "OnePlus 15R No Root · android16-6.12.69")
@@ -326,13 +326,14 @@ def root_title(root):
 
 BUGS_URL = "https://t.me/KRILIKD/3"
 DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
-                TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 (AOSP GKI)", "6.1.157"),
+                TARGET_ORDER[2]: ("OnePlus 13 / 13T / Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 (AOSP GKI)", "6.1.157"),
                 TARGET_ORDER[4]: ("OnePlus 12 (OnePlus source)", "6.1.157"),
                 TARGET_ORDER[5]: ("OnePlus 13R (OnePlus source)", "6.1.157"),
                 TARGET_ORDER[6]: ("OnePlus Ace 5 (OnePlus source)", "6.1.157"),
                 TARGET_ORDER[7]: ("OnePlus 15R · No Root (для Magisk)", "6.12.69")}
 # What a reader must know about a kernel before flashing it, after its status in the device list.
-DEVICE_NOTES = {TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 не загружается",
+DEVICE_NOTES = {TARGET_ORDER[2]: "одно GKI-ядро для трёх телефонов на SM8750; прошивки 17.0.2.300 подходят",
+                TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 не загружается",
                 TARGET_ORDER[4]: "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157); второй вариант, если GKI-ядро выше не пошло",
                 TARGET_ORDER[5]: "собрано из исходников OnePlus для 13R",
                 TARGET_ORDER[6]: "собрано из исходников OnePlus 13R (та же плата) для Ace 5 (PKG110)",

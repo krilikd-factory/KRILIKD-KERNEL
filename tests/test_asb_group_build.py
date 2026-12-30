@@ -624,7 +624,7 @@ class PublishRunsTests(unittest.TestCase):
         kernels = [r[0] for r in rows if r[0]["text"].startswith("🔨")]
         self.assertTrue(all("style" not in b for r in rows for b in r), "plain buttons in the chat theme")
         self.assertEqual([k["text"] for k in kernels], ["🔨 OnePlus 15/15R · 6.12.69", "🔨 OnePlus 15R / Ace 6T · 6.12.38",
-                                                         "🔨 Ace 6 · 6.6.118", "🔨 OnePlus 12 (AOSP GKI) · 6.1.157",
+                                                         "🔨 OnePlus 13 / 13T / Ace 6 · 6.6.118", "🔨 OnePlus 12 (AOSP GKI) · 6.1.157",
                                                          "🔨 OnePlus 12 (OnePlus source) · 6.1.157",
                                                          "🔨 OnePlus 13R (OnePlus source) · 6.1.157",
                                                          "🔨 OnePlus Ace 5 (OnePlus source) · 6.1.157",
@@ -639,7 +639,7 @@ class PublishRunsTests(unittest.TestCase):
         caption = self.run_publish()[0]
         self.assertIn("<b>OnePlus 15/15R</b> · 6.12.69 — ✅ загрузка проверена на устройстве", caption)
         self.assertIn("<b>OnePlus 15R / Ace 6T</b> · 6.12.38 — ✅ собрано и проверено в CI", caption)
-        self.assertIn("<b>Ace 6</b> · 6.6.118 — ✅ собрано и проверено в CI", caption)
+        self.assertIn("<b>OnePlus 13 / 13T / Ace 6</b> · 6.6.118 — ✅ собрано и проверено в CI", caption)
         self.assertLess(caption.index("6.12.69"), caption.index("6.12.38"))
         self.assertLess(caption.index("6.12.38"), caption.index("6.6.118"))
         self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — ✅ собрано и проверено в CI", caption)

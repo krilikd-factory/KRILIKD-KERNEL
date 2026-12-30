@@ -83,6 +83,22 @@ example `6.1.157-android14-2025-12-OnePlus13R` or `...-Ace5`, and BuildInfo show
 A 6.1.157 file without that tag is the generic GKI build. Its install guard stops on any other phone, and on firmware whose
 vendor modules are built for a newer 6.1 sublevel than the build.
 
+### Custom recovery and fastbootd
+
+The AnyKernel3 ZIP replaces the kernel inside `boot` and writes no other partition. On phones with
+the recovery ramdisk in `vendor_boot` (or in `recovery`) that ramdisk stays as it was, stock or custom.
+
+Recovery and fastbootd start with the kernel from `boot`, so this kernel has to load the modules that
+the firmware keeps in `vendor_boot`. Every build compares the symbol checksums of the kernel with
+Google's reference for that branch; the 6.6.118 build has no difference in 9317 symbols. The OnePlus 13
+source (`sm8750_b_16.0.0_oneplus_13`) has 9197 symbols, all with the same checksums as the AOSP 6.6.118 one.
+
+Baseband Guard stops only root shells and root apps from writing to firmware partitions. The fastbootd
+and recovery services are not affected, and `boot`, `init_boot`, `vendor_boot` and `recovery` are open to root too.
+
+After a firmware update `boot` is stock again: flash the ZIP once more. Keep `boot`, `init_boot` and
+`vendor_boot` from the same firmware; a `vendor_boot` of another version can bring modules that do not fit.
+
 ### With Magisk instead of KernelSU
 
 Use a **No Root** build (root flavor `No Root`). It carries no KernelSU, so Magisk is not fighting

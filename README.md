@@ -77,7 +77,7 @@ The group build makes seven rooted kernels (SukiSU Nova or KernelSU-Next) plus o
 | **OnePlus 15 / 15R** | `android16-6.12` | — | Boots on a OnePlus 15, fast charging works (the author's phone) |
 | **OnePlus 15R / Ace 6T** (firmware on 6.12.38) | `android16-6.12` | `6.12.38` | CI-built, check that it boots |
 | **OnePlus 15R — No Root** (for Magisk, no manager) | `android16-6.12` | `NoRoot` | CI-built |
-| **OnePlus Ace 6** | `android15-6.6` | — | CI-built; earlier builds booted on an Ace 6 |
+| **OnePlus 13 / 13T / Ace 6** | `android15-6.6` | — | CI-built; earlier builds boot on an Ace 6 (also on firmware 17.0.2.300) and a 13T (user logs). Same platform and module interface on the OnePlus 13, no log from a 13 with it yet |
 | **OnePlus 13R** (OnePlus source) | `android14-6.1` | `OnePlus13R` | CI-built; an earlier build boots on a OnePlus 13R (user report) |
 | **OnePlus Ace 5** (OnePlus source, 13R branch) | `android14-6.1` | `Ace5` | CI-built, not confirmed on a phone |
 | **OnePlus 12** (generic GKI, AOSP common) | `android14-6.1` | — | CI-built, not confirmed on a device |
@@ -85,6 +85,7 @@ The group build makes seven rooted kernels (SukiSU Nova or KernelSU-Next) plus o
 
 - Both OnePlus 12 files are for the **OnePlus 12 only**: the generic GKI one does **not** boot on the 13R / Ace 5 (bootloop at the ColorOS logo), and its installer stops there. On a OnePlus 12 start with the generic GKI file; the `OnePlus12` one is the second option. On a 13R take the `OnePlus13R` file, on an Ace 5 the `Ace5` file.
 - The 13R, Ace 5 and `OnePlus12` kernels are built from OnePlusOSS SM8650 source with the boot fix (duplicate `test_task_ux` export removed, `task_struct` KABI slots in stock order). They run **without HMBird**: OnePlus has not published HMBird's source for SM8650.
+- The ZIP writes only `boot`. `vendor_boot`, `init_boot` and `recovery` are not touched, so a custom recovery and fastbootd stay in place, see [recovery and fastbootd](docs/installation.md#custom-recovery-and-fastbootd).
 - The exact kernel version is in the file name and in the release notes. The two 6.12 builds differ by sublevel: pick the one that matches your phone. The number after `android` is the GKI branch, not your Android version.
 
 <details>

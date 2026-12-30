@@ -56,7 +56,7 @@ on:
         default: 4k
         required: true
       page_size_66:
-        description: "Ace 6 · kernel page size"
+        description: "6.6 build (OnePlus 13, 13T, Ace 6) · kernel page size"
         type: choice
         options: [4k, 16k]
         default: 4k

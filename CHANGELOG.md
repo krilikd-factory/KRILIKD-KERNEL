@@ -6,6 +6,20 @@
 Newest first. Each entry links to its full release notes (English and Russian) and to the
 GitHub release with the files and the "What changed since the previous release" section.
 
+## ⚛️ KRILIKD Kernel · krilikd-2026.12.31
+
+**SukiSU Nova 3.0.1, now for the OnePlus 13 too.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), **+ FAIR**
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS
+- **OnePlus 13 / 13T / Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+
+[Full notes](docs/releases/krilikd-2026.12.31.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.31)
+
 ## ⚛️ KRILIKD Kernel · krilikd-2026.12.30.2
 
 **SukiSU Nova with the 3.0.1 driver.**
