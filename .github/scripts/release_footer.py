@@ -4,8 +4,8 @@
     release_footer.py --notes FILE [--asb VERSION] [--krizygisk VERSION] [--footer DOC]
 
 FILE is rewritten in place. The footer is the ```markdown block of DOC with {asb} and
-{krizygisk} replaced by the versions tested together with this release (`vX.Y`), or by "not
-tested together" when a version is empty. Notes that already have a "Works with" block are left
+{krizygisk} replaced by the versions tested together with this release (`vX.Y`), or by a
+dash when a version is empty. Notes that already have a "Works with" block are left
 as they are. The block goes in front of the closing credits line (`---` and `<sub>…</sub>`) when
 the notes end with one, otherwise at the end.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs/RELEASE_FOOTER.md"
 MARK = "### 🧩 Works with"
-UNTESTED = "not tested together · вместе не проверялось"
+UNTESTED = "—"
 # A version is shown as code; only plain version text is accepted (inputs come from a form).
 VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$")
 CREDITS = re.compile(r"\n---\n+<sub>.*</sub>\s*$", re.S)

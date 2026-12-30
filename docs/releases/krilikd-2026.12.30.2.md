@@ -39,7 +39,7 @@ Not in these kernels: the KRILIKD timing fix for SELinux hiding, which is writte
 
 | Device | Kernel | Status |
 |---|---|---|
-| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ built and checked in CI |
+| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ built and checked in CI, boots on a OnePlus 15 |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ built and checked in CI |
 | **Ace 6** | `6.6.118-android15` (2026-01) | ✅ built and checked in CI |
 | **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
@@ -120,7 +120,7 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 | Устройство | Ядро | Статус |
 |---|---|---|
-| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ собрано и проверено в CI |
+| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ собрано и проверено в CI, загружается на OnePlus 15 |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ собрано и проверено в CI |
 | **Ace 6** | `6.6.118-android15` (2026-01) | ✅ собрано и проверено в CI |
 | **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |

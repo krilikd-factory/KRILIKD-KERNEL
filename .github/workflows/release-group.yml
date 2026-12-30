@@ -35,11 +35,11 @@ on:
         type: boolean
         default: true
       tested_asb:
-        description: 'AutoSystemBoost version tested together with this release, e.g. v5.2 (empty: not tested together)'
+        description: 'AutoSystemBoost version tested together with this release, e.g. v5.2 (empty: a dash)'
         required: false
         type: string
       tested_krizygisk:
-        description: 'KriZygisk version tested together with this release, e.g. v3.4 (empty: not tested together)'
+        description: 'KriZygisk version tested together with this release, e.g. v3.4 (empty: a dash)'
         required: false
         type: string
 
