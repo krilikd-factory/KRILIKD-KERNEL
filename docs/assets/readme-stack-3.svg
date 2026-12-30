@@ -91,7 +91,7 @@
 <rect class="halo" x="13.2" y="989" width="308" height="184" rx="26" fill="none" stroke="#5eead4" stroke-width="4" filter="url(#glow)"/>
 <rect x="19.2" y="995" width="296" height="172" rx="22" fill="url(#card)" stroke="#6ee7b7" stroke-width="3"/>
 <text class="t name" x="167.2" y="1126" text-anchor="middle" fill="#a7f3d0">KRILIKD Kernel</text>
-<text class="t sub" x="167.2" y="1152" text-anchor="middle">GKI · KernelSU-Next · SUSFS</text>
+<text class="t sub" x="167.2" y="1152" text-anchor="middle">GKI · SukiSU Nova · SUSFS</text>
 <circle cx="289.2" cy="1021" r="7" fill="#34d399" filter="url(#glow)"><animate attributeName="opacity" values="1;.25;1" dur="1.6s" repeatCount="indefinite"/></circle>
 <rect x="353.6" y="995" width="296" height="172" rx="22" fill="url(#card)" stroke="#1f5a48" stroke-width="2"/>
 <text class="t name" x="501.6" y="1126" text-anchor="middle">KriSUSFS</text>
