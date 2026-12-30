@@ -185,6 +185,21 @@ class ReleaseChangesTests(unittest.TestCase):
             self.assertIsNone(rc.previous_release({11}, {"SukiSU-Ultra"}))
             self.assertEqual(rc.previous_release({9})[0], "nova")
 
+    def test_a_release_whose_builds_are_gone_is_skipped(self):
+        rels = [{"tag_name": "old-gone", "assets": [], "body": "https://github.com/o/r/actions/runs/5"},
+                {"tag_name": "older", "assets": [{"name": "build-pins.json", "id": 1}]}]
+        snap = {"runs": [4], "families": {"f": {"root_flavor": "SukiSU-Ultra"}}}
+
+        def gh(*args, **_):
+            path = args[-1]
+            if "/runs/5/" in path:
+                raise rc.subprocess.CalledProcessError(1, "gh")
+            return json.dumps(snap) if "/assets/" in path else rels
+        with patch.object(rc, "gh", side_effect=gh), patch.object(rc, "repo", return_value="o/r"):
+            self.assertEqual(rc.previous_release({9}, {"SukiSU-Ultra"})[0], "older")
+            rels.pop()
+            self.assertIsNone(rc.previous_release({9}, {"SukiSU-Ultra"}))
+
     def test_other_root_flavours_are_their_own_family(self):
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU-Next"), "android16-6.12")
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU"), "android16-6.12/KernelSU")

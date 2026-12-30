@@ -206,7 +206,12 @@ def previous_release(current_runs: set[int], flavors: set[str] | None = None) ->
             ids = list(dict.fromkeys(re.findall(r"/actions/runs/(\d+)", rel.get("body") or "")))
             if not ids:
                 continue
-            snap = snapshot_from_runs(ids)
+            try:
+                snap = snapshot_from_runs(ids)
+            except subprocess.CalledProcessError:
+                # Its builds are gone from Actions: this release cannot be a base, an older one may.
+                print(f"{tag}: its build runs are no longer available, skipped", file=sys.stderr)
+                continue
         if set(snap.get("runs", [])) == current_runs or not snap.get("families"):
             continue
         if flavors and not flavors & root_flavors(snap):
