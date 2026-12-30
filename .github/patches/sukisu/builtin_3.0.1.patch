@@ -104,6 +104,20 @@ index 0000000..1617870
 +}
 +#endif
 +#endif
+diff --git a/kernel/kbuild-config/cflags.mk b/kernel/kbuild-config/cflags.mk
+index 5bf1f65..27d6539 100644
+--- a/kernel/kbuild-config/cflags.mk
++++ b/kernel/kbuild-config/cflags.mk
+@@ -62,7 +62,8 @@ endif
+ ifneq ($(CONFIG_KSU_DEBUG),y)
+ # strip, remove tracing / profiling
+ # comment out if proper backtrace is needed
+-CFLAGS_core/init.o += -g0 -fno-unwind-tables -fno-asynchronous-unwind-tables -fomit-frame-pointer
++# KRILIKD: no -g0, from 6.12 on the CRCs of exported symbols are computed from the debug info
++CFLAGS_core/init.o += -fno-unwind-tables -fno-asynchronous-unwind-tables -fomit-frame-pointer
+ CFLAGS_core/init.o += $(call cc-option, -momit-leaf-frame-pointer)
+ 
+ # no profiling
 diff --git a/kernel/kbuild-config/version.mk b/kernel/kbuild-config/version.mk
 index 9d0e0d7..f14fb37 100644
 --- a/kernel/kbuild-config/version.mk

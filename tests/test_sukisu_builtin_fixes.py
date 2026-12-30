@@ -97,6 +97,9 @@ class SukisuBuiltinFixesTest(unittest.TestCase):
         self.assertIn("+	WRITE_ONCE(answer, known);\n", patch)
         self.assertEqual(patch.count("\n-		disable_seccomp();"), 4)
         self.assertEqual(patch.count("\n+		ksu_seccomp_keep_filter();"), 4)
+        # -g0 leaves gendwarfksyms without debug info and stops the 6.12 build.
+        self.assertIn("\n-CFLAGS_core/init.o += -g0 ", patch)
+        self.assertNotIn("\n+CFLAGS_core/init.o += -g0", patch)
 
     def test_build_runs_it_for_sukisu(self):
         text = (ROOT / ".github/workflows/build.yml").read_text()
