@@ -31,7 +31,7 @@ runs:
         rm -rf "$OUT_APKS" "$MANIFEST"
         mkdir -p "$OUT_APKS"
         : > "$MANIFEST"
-        echo "$MANAGER_LIST" | jq -c '.[] | select(.run_id != null and .run_id != "null")' | while read -r M; do
+        echo "$MANAGER_LIST" | jq -c '.[] | select(.source == "release" or (.run_id != null and .run_id != "null"))' | while read -r M; do
           OWNER=$(echo "$M" | jq -r .owner)
           REPO=$(echo "$M" | jq -r .repo)
           SRC=$(echo "$M" | jq -r .source)
@@ -45,7 +45,7 @@ runs:
               curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
                 -H "Authorization: Bearer ${GH_TOKEN}" \
                 "https://api.github.com/repos/${OWNER}/${REPO}/releases/latest" > rel.json
-              for URL in $(jq -r '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' rel.json); do
+              for URL in $(jq -r '.assets[] | select(.name | (endswith(".apk") and (test("debug"; "i") | not))) | .browser_download_url' rel.json); do
                 NAME="${URL##*/}"
                 curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$NAME" "$URL"
                 cp -f "$NAME" "$OUT_APKS/$NAME"

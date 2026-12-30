@@ -126,6 +126,13 @@ runs:
             "$(echo "$fb" | jq -r '.workflow_runs[0].head_sha // empty')"
         }
 
+        # Tag of the latest official release that carries a non-debug APK, else empty.
+        release_tag() { # owner repo
+          gh api "repos/$1/$2/releases/latest" \
+            --jq 'select(any(.assets[]; .name | (endswith(".apk") and (test("debug"; "i") | not)))) | .tag_name' \
+            2>/dev/null || true
+        }
+
         # Emits into REC (never stdout): a function called as $(resolve_one) runs
         # in a subshell, where `exit 1` would only kill the substitution and the
         # strict-mode/validation failures below would silently pass.
@@ -228,6 +235,26 @@ runs:
                 "$flavor" "$owner" "$repo" "$stock" "$want"
               return 0
             fi
+            # FinaSU and SukiSU publish releases without a CI build for that commit
+            # (30.12.2026: 2.2.1 came with a 2.2.3 kernel). Take the official release
+            # APK then; an older CI build only when there is no release either.
+            case "$flavor" in
+              finasu|sukisu-ultra)
+                local rel_tag rel_sha
+                rel_tag="$(release_tag "$owner" "$repo")"
+                rel_sha=""
+                if [[ -n "$rel_tag" ]]; then
+                  rel_sha="$(gh api "repos/$owner/$repo/commits/$rel_tag" --jq '.sha // empty' 2>/dev/null)" || rel_sha=""
+                fi
+                if [[ -n "$rel_tag" ]] && { [[ "$pinned" != "1" || "${INPUT_ALLOW_FALLBACK:-true}" == "true" ]] \
+                     || [[ -n "$rel_sha" && "$rel_sha" == "$stock" ]]; }; then
+                  echo "No manager build for ${stock:-unknown tip}, using the ${repo} release ${rel_tag} (${rel_sha:-commit unknown})" >&2
+                  printf -v REC '{"flavor":"%s","owner":"%s","repo":"%s","source":"release","run_id":null,"stock":"%s","want":"","note":"release"}' \
+                    "$flavor" "$owner" "$repo" "$rel_sha"
+                  return 0
+                fi
+                ;;
+            esac
             if [[ "$pinned" == "1" && "${INPUT_ALLOW_FALLBACK:-true}" != "true" ]]; then
               echo "ERROR: no ${owner}/${repo} manager build exists for pinned commit ${stock}" >&2
               exit 1
