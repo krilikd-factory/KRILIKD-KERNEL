@@ -9,6 +9,6 @@
   "stock_patch_level": "2026-03",
   "oneplus_kernel_repo": "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8850",
   "oneplus_branch_match": "oneplus/sm8850_*_oneplus_15",
-  "auto_root": "FinaSU",
-  "note": "auto_root = the root manager on the phone: the scheduled Update Check follows it and builds kernels with it (KernelSU-Next or FinaSU). stock_* = the kernel ColorOS on the phone actually runs (uname -r). kernel_source=oneplus refuses OnePlus sources older than this, because the stock vendor modules would then need KMI symbols the older kernel does not have (boot-logo hang). Update these fields after an OTA that moves the stock kernel."
+  "auto_root": "SukiSU-Ultra",
+  "note": "auto_root = the root manager on the phone: the scheduled Update Check follows it and builds kernels with it (KernelSU-Next, FinaSU or SukiSU-Ultra). stock_* = the kernel ColorOS on the phone actually runs (uname -r). kernel_source=oneplus refuses OnePlus sources older than this, because the stock vendor modules would then need KMI symbols the older kernel does not have (boot-logo hang). Update these fields after an OTA that moves the stock kernel."
 }

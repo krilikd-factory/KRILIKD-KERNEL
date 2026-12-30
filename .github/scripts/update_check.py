@@ -80,6 +80,7 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
 ROOT_SOURCES = {
     "KernelSU-Next": ("KernelSU-Next (pershoot dev-susfs)", "https://github.com/pershoot/KernelSU-Next", "refs/heads/dev-susfs"),
     "FinaSU": ("FinaSU", "https://github.com/LyraVoid/FinaSU.git", "refs/heads/master"),
+    "SukiSU-Ultra": ("SukiSU Nova (builtin)", "https://github.com/SukiSU-Ultra/SukiSU-Ultra.git", "refs/heads/builtin"),
 }
 
 

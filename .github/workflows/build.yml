@@ -480,6 +480,17 @@ jobs:
           set -euo pipefail
           python3 "${GITHUB_WORKSPACE}/.github/scripts/sukisu_lsm_id.py" SukiSU-Ultra
 
+      - name: SukiSU version number and safe mode keys
+        # The builtin branch still counts its version on a scale upstream dropped (30201 beside a
+        # 35000 manager), and takes a held volume key for three presses, which is safe mode.
+        if: inputs.root_flavor == 'sukisu-ultra'
+        shell: bash
+        working-directory: ${{ github.workspace }}/kernel
+        run: |
+          set -euo pipefail
+          version="$(python3 "${GITHUB_WORKSPACE}/.github/scripts/sukisu_builtin_fixes.py" SukiSU-Ultra)"
+          [ -z "$version" ] || echo "ROOT_VERSION_CODE=$version" >> "$GITHUB_ENV"
+
       - name: Single manager for FinaSU (dynamic manager off)
         # Upstream ships CONFIG_KSU_DYNAMIC_MANAGER=y, which compiles a
         # nine-row signature table: FINASU_TRUSTED_* as the only trusted row

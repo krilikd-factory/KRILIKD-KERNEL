@@ -268,7 +268,8 @@ class AutomaticRootTest(unittest.TestCase):
         options = yaml.safe_load(text)[True]["workflow_dispatch"]["inputs"]["root_flavor"]["options"]
         for label in update_check.ROOT_SOURCES:
             self.assertIn(label, options)
-        self.assertIn("LyraVoid/FinaSU.git " + update_check.ROOT_SOURCES["FinaSU"][2], text)
+        for repo, label in (("LyraVoid/FinaSU.git ", "FinaSU"), ("SukiSU-Ultra/SukiSU-Ultra.git ", "SukiSU-Ultra")):
+            self.assertIn(repo + update_check.ROOT_SOURCES[label][2], text)
 
     def _run(self, built, tips):
         """main() against a fake network; returns the summary."""
@@ -295,22 +296,22 @@ class AutomaticRootTest(unittest.TestCase):
                 self.assertEqual(update_check.main(), 0)
             return json.loads(out.read_text()), asked
 
-    def test_live_configuration_follows_finasu_and_not_kernelsu_next(self):
+    def test_live_configuration_follows_sukisu_and_not_kernelsu_next(self):
         known = json.loads((ROOT / ".github/known-good.json").read_text())
         device = json.loads((ROOT / ".github/device.json").read_text())
         sets, root = update_check.automatic_sets(known, device)
-        self.assertEqual(root, "FinaSU")
+        self.assertEqual(root, "SukiSU-Ultra")
         key, features, _ = update_check.select_automatic_candidate_composition(sets)
         entry = {f: "d" * 40 for f in sets[key] if f.endswith("_commit")}
         built = {key: {**sets[key], **entry, "feature_set": features}}
         summary, asked = self._run(built, {})
         self.assertEqual(summary["updates"], 0)
-        self.assertEqual(summary["build_inputs"]["root_flavor"], "FinaSU")
-        self.assertFalse(any("KernelSU-Next" in u for u in asked))
-        moved, _ = self._run(built, {update_check.ROOT_SOURCES["FinaSU"][1]: "e" * 40})
+        self.assertEqual(summary["build_inputs"]["root_flavor"], "SukiSU-Ultra")
+        self.assertFalse(any("KernelSU-Next" in u or "FinaSU" in u for u in asked))
+        moved, _ = self._run(built, {update_check.ROOT_SOURCES["SukiSU-Ultra"][1]: "e" * 40})
         self.assertEqual((moved["updates"], moved["update_plan"]["action"]), (1, "full_build"))
         first, _ = self._run(None, {})
-        self.assertEqual(first["sets"][key]["FinaSU"]["status"], "newer")
+        self.assertEqual(first["sets"][key][update_check.ROOT_SOURCES["SukiSU-Ultra"][0]]["status"], "newer")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

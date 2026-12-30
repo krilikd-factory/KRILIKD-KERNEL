@@ -1,0 +1,75 @@
+"""The version number and safe mode corrections for SukiSU's builtin branch."""
+import importlib.util
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / ".github/scripts/sukisu_builtin_fixes.py"
+spec = importlib.util.spec_from_file_location("sukisu_builtin_fixes", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+MAKEFILE = "VERSION_BASE    := 30000\n" + mod.OLD_OFFSET + mod.OLD_VERSION
+KSUD = ("static bool safe_mode_flag = false;\nbool ksu_is_safe_mode(void)\n{\n" + mod.OLD_CHECK + "}\n"
+        "static void vol_detector_event(int code, int value)\n{\n    static int vol_up_cnt = 0;\n"
+        + mod.OLD_EVENT + "    if (code == 114) vol_down_cnt++;\n    if (code == 115) vol_up_cnt++;\n"
+        "    if (vol_up_cnt >= 3 || vol_down_cnt >= 3)\n        safe_mode_flag = true;\n}\n")
+HARNESS = """#include <stdbool.h>
+#define READ_ONCE(x) (*(volatile __typeof__(x) *)&(x))
+#define WRITE_ONCE(x, v) (*(volatile __typeof__(x) *)&(x) = (v))
+#define pr_info(...) do {} while (0)
+static void stop_input_hook(void) {}
+"""
+
+
+class SukisuBuiltinFixesTest(unittest.TestCase):
+    def run_c(self, body):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, binary = pathlib.Path(tmp, "t.c"), pathlib.Path(tmp, "t")
+            source.write_text(HARNESS + mod.patch_safe_mode(KSUD)[0] + "int main(void) {" + body + "}\n")
+            subprocess.run(["cc", "-Wall", "-Werror", "-Wno-unused-function", "-o", binary, source], check=True)
+            return subprocess.run([binary]).returncode
+
+    def test_held_key_is_not_safe_mode(self):
+        hold = "vol_detector_event(114, 1); for (int i = 0; i < 50; i++) vol_detector_event(114, 2);"
+        self.assertEqual(self.run_c(hold + "vol_detector_event(114, 0); return ksu_is_safe_mode();"), 0)
+
+    def test_three_presses_still_are(self):
+        self.assertEqual(self.run_c("for (int i = 0; i < 3; i++) { vol_detector_event(114, 1);"
+                                    " vol_detector_event(114, 0); } return !(ksu_is_safe_mode() && ksu_is_safe_mode());"), 0)
+
+    def test_first_answer_is_final(self):
+        self.assertEqual(self.run_c("if (ksu_is_safe_mode()) return 1; safe_mode_flag = true;"
+                                    " return ksu_is_safe_mode();"), 0)
+
+    def test_version(self):
+        text, result = mod.patch_version(MAKEFILE)
+        self.assertEqual((result, "KSU_VERSION     := 35000\n" in text), ("applied", True))
+        self.assertEqual(mod.patch_version(text), (text, "already_applied"))
+        newer = MAKEFILE.replace(":= 4001", ":= 996")
+        self.assertEqual(mod.patch_version(newer), (newer, "not_needed"))
+
+    def test_drift_fails_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kernel = pathlib.Path(tmp, "kernel")
+            (kernel / "runtime").mkdir(parents=True)
+            (kernel / "Makefile").write_text(MAKEFILE)
+            (kernel / "runtime/ksud.c").write_text(KSUD.replace("if (!value)", "if (value == 0)"))
+            run = subprocess.run([sys.executable, SCRIPT, tmp], capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("changed upstream", run.stderr)
+            self.assertEqual((kernel / "Makefile").read_text(), MAKEFILE)
+
+    def test_build_runs_it_for_sukisu(self):
+        text = (ROOT / ".github/workflows/build.yml").read_text()
+        step = text[text.index("- name: SukiSU version number and safe mode keys"):]
+        step = step[:step.index("\n      - name:", 1)]
+        self.assertIn("if: inputs.root_flavor == 'sukisu-ultra'", step)
+        self.assertIn('ROOT_VERSION_CODE=$version" >> "$GITHUB_ENV"', step)
+
+
+if __name__ == "__main__":
+    unittest.main()
