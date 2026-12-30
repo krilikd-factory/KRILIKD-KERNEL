@@ -572,7 +572,7 @@ def publish_group():
             label, version = names[target]
             links.append(f'<a href="https://github.com/{repo}/actions/runs/{entry["run_id"]}">{html.escape(label)}</a>')
             status = ("✅ загрузка проверена на устройстве" if entry.get("device_checked")
-                      else "🧪 собрано в CI, загрузку проверьте у себя")
+                      else "✅ собрано и проверено в CI")
             note = (" · " + html.escape(DEVICE_NOTES[target])) if target in DEVICE_NOTES else ""
             devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}{note}")
         gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")

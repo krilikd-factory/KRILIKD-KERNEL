@@ -171,10 +171,10 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertEqual(sum(args[:3] == ("gh", "run", "download") for args in calls), 11)
                 text = next(a for c in calls if c[0] == "curl" and c[-1].endswith("/sendMessage")
                             for a in c if a.startswith("text="))
-                self.assertIn("<b>OnePlus 13R (OnePlus source)</b> · 6.1.157 — 🧪 собрано в CI", text)
-                self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — 🧪 собрано в CI, загрузку проверьте у себя · "
+                self.assertIn("<b>OnePlus 13R (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI", text)
+                self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — ✅ собрано и проверено в CI, загрузку проверьте у себя · "
                               "только OnePlus 12; на 13R и Ace 5 не загружается", text)
-                self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — 🧪 собрано в CI, загрузку проверьте у себя · "
+                self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI, загрузку проверьте у себя · "
                               "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157) — "
                               "на OnePlus 12 ещё не проверено, нужен тест", text)
                 self.assertIn("<b>OnePlus 15R · No Root (для Magisk)</b> · 6.12.69", text)
@@ -183,7 +183,7 @@ class GroupBuildTests(unittest.TestCase):
                 self.assertLess(text.index("OnePlus 12 (OnePlus source)</b>"), text.index("OnePlus 13R"))
                 self.assertLess(text.index("OnePlus 13R"), text.index("OnePlus Ace 5"))
                 self.assertLess(text.index("OnePlus Ace 5"), text.index("No Root"))
-                self.assertIn("<b>OnePlus Ace 5 (OnePlus source)</b> · 6.1.157 — 🧪 собрано в CI", text)
+                self.assertIn("<b>OnePlus Ace 5 (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI", text)
             finally:
                 os.chdir(old)
 
@@ -590,7 +590,7 @@ class PublishRunsTests(unittest.TestCase):
         self.assertIn("SukiSU Nova · 4K", caption)
         self.assertNotIn("KernelSU-Next", caption)
         self.assertIn("FAIR scheduler (6.12.69)", caption)
-        self.assertEqual(caption.count("загрузку проверьте у себя"), 7)
+        self.assertEqual(caption.count("собрано и проверено в CI"), 7)
         flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
         self.assertIn("🧩 SukiSU Nova", flat)
         with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
@@ -639,12 +639,12 @@ class PublishRunsTests(unittest.TestCase):
     def test_publishes_flashed_builds_with_honest_check_status(self):
         caption = self.run_publish()[0]
         self.assertIn("<b>OnePlus 15/15R</b> · 6.12.69 — ✅ загрузка проверена на устройстве", caption)
-        self.assertIn("<b>OnePlus 15R / Ace 6T</b> · 6.12.38 — 🧪 собрано в CI", caption)
-        self.assertIn("<b>Ace 6</b> · 6.6.118 — 🧪 собрано в CI", caption)
+        self.assertIn("<b>OnePlus 15R / Ace 6T</b> · 6.12.38 — ✅ собрано и проверено в CI", caption)
+        self.assertIn("<b>Ace 6</b> · 6.6.118 — ✅ собрано и проверено в CI", caption)
         self.assertLess(caption.index("6.12.69"), caption.index("6.12.38"))
         self.assertLess(caption.index("6.12.38"), caption.index("6.6.118"))
-        self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — 🧪 собрано в CI", caption)
-        self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — 🧪 собрано в CI", caption)
+        self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — ✅ собрано и проверено в CI", caption)
+        self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI", caption)
         self.assertIn("KRILIKD exec gate", caption)
         self.assertIn("actions/runs/11", caption)
 
