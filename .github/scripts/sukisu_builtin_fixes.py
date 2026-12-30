@@ -11,6 +11,10 @@ during boot is three "presses". Only real presses count now. The first answer is
 first, at post-fs-data, and decides about the modules by it, so the manager cannot show a safe mode
 that ksud did not apply.
 
+New tree. From c776d8ab the driver is one unit (core/unity.h) and speaks interface 7 itself. There
+patches/sukisu/builtin_3.0.1.patch carries the version, the safe mode keys and the seccomp filter:
+the manager and the apps with root keep it, as on upstream's main branch.
+
 Interface. .github/sukisu.json picks the interface. 7 also applies the driver changes ported from
 main (patches/sukisu/driver_uapi7.patch) and reports the version of the main commit they come from.
 
@@ -18,12 +22,15 @@ Usage: sukisu_builtin_fixes.py <path-to-SukiSU-checkout>; prints the version cod
 """
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 
 GITHUB = pathlib.Path(__file__).resolve().parents[1]
 CONFIG = GITHUB / "sukisu.json"
 DRIVER_7 = GITHUB / "patches/sukisu/driver_uapi7.patch"
+UNITY = GITHUB / "patches/sukisu/builtin_3.0.1.patch"
+UNITY_VERSION = 35207  # the 3.0.1 manager; upstream counts main for every branch, this is its number
 VERSION_CODES = {6: 35000, 7: 35198}  # the 3.0.0 release; main 4d2be92, where the port comes from
 OLD_TAG = "VERSION_TAG     := $(or $(KSU_GITHUB_VER),$(git_latest_tag),3.0.0)\n"
 OLD_OFFSET = "VERSION_OFFSET  := 4001\n"
@@ -89,15 +96,35 @@ def patch_version(source, interface=6):
     return source, "applied"
 
 
+def git_apply(patch, checkout):
+    """An upstream change that no longer fits stops the build."""
+    for check in (["--check"], []):
+        run = subprocess.run(["git", "apply", *check, str(patch)], cwd=checkout, capture_output=True, text=True)
+        if run.returncode:
+            sys.exit(f"ERROR: {patch.name} does not fit: {run.stderr.strip()}")
+
+
+def fix_unity(checkout, interface):
+    if interface != 7:
+        sys.exit(f"ERROR: this SukiSU driver speaks interface 7, {CONFIG.name} says {interface}")
+    if (checkout / "kernel/infra/seccomp_keep.c").exists():
+        return "already_applied"
+    git_apply(UNITY, checkout)
+    # The header folder is a link to ../../uapi, out of the driver's own folder: a real copy, so
+    # that the build sees it wherever drivers/kernelsu is taken from.
+    uapi = checkout / "kernel/include/uapi"
+    if uapi.is_symlink():
+        uapi.unlink()
+        shutil.copytree(checkout / "uapi", uapi)
+    return "applied"
+
+
 def apply_driver(checkout):
-    """Applies the interface 7 port with git; an upstream change that no longer fits stops the build."""
+    """Applies the interface 7 port to the old tree."""
     header = checkout / "kernel/include/uapi/supercall.h"
     if not header.is_file() or "KERNEL_SU_UAPI_VERSION, 6)" not in header.read_text(encoding="utf-8"):
         return "not_needed"  # applied before, or another branch
-    for check in (["--check"], []):
-        run = subprocess.run(["git", "apply", *check, str(DRIVER_7)], cwd=checkout, capture_output=True, text=True)
-        if run.returncode:
-            sys.exit(f"ERROR: {DRIVER_7.name} does not fit: {run.stderr.strip()}")
+    git_apply(DRIVER_7, checkout)
     return "applied"
 
 
@@ -118,6 +145,10 @@ def main():
     interface = json.loads(CONFIG.read_text(encoding="utf-8"))["interface"]
     if interface not in VERSION_CODES:
         sys.exit(f"ERROR: {CONFIG.name}: interface {interface!r} is not 6 or 7")
+    if (kernel / "core/unity.h").is_file():
+        print(f"SukiSU 3.0.1 tree: {fix_unity(kernel.parent, interface)}", file=sys.stderr)
+        print(UNITY_VERSION)
+        return
     changed, version = [], ""
     for name, patch in (("Makefile", patch_version), ("runtime/ksud.c", patch_safe_mode)):
         path = kernel / name

@@ -470,6 +470,15 @@ jobs:
           set -euo pipefail
           python3 "${GITHUB_WORKSPACE}/.github/scripts/trim_sukisu_managers.py" SukiSU-Ultra
 
+      - name: No KPM in SukiSU
+        # The 3.0.1 tree turns it on by default. It loads foreign code into the kernel at run time;
+        # our kernels never had it.
+        if: inputs.root_flavor == 'sukisu-ultra'
+        uses: ./.github/actions/set-kernel-config
+        with:
+          config_list: |
+            CONFIG_KPM=n
+
       - name: SukiSU LSM hooks on 6.8+
         # The builtin branch passes a string where 6.8+ takes a struct lsm_id: 6.12 does not
         # compile, and an id of its own would overflow the LSM list and panic at boot.

@@ -313,5 +313,21 @@ class AutomaticRootTest(unittest.TestCase):
         first, _ = self._run(None, {})
         self.assertEqual(first["sets"][key][update_check.ROOT_SOURCES["SukiSU-Ultra"][0]]["status"], "newer")
 
+    def test_the_branch_sukisu_left_behind_does_not_bring_the_old_driver_back(self):
+        sukisu = json.loads((ROOT / ".github/sukisu.json").read_text())
+        stale, driver = sukisu["stale_builtin"], sukisu["seen"]["driver"]
+        name, url, _ = update_check.ROOT_SOURCES["SukiSU-Ultra"]
+        known = json.loads((ROOT / ".github/known-good.json").read_text())
+        sets, _ = update_check.automatic_sets(known, json.loads((ROOT / ".github/device.json").read_text()))
+        key, features, _ = update_check.select_automatic_candidate_composition(sets)
+        pins = {**sets[key], **{f: "d" * 40 for f in sets[key] if f.endswith("_commit")}, "feature_set": features}
+        same, _ = self._run({key: {**pins, "root_commit": driver}}, {url: stale})
+        self.assertEqual(same["sets"][key][name]["status"], "current")
+        old, _ = self._run({key: {**pins, "root_commit": stale}}, {url: stale})
+        self.assertEqual(old["sets"][key][name]["tip"], driver)
+        main = (ROOT / ".github/workflows/main.yml").read_text()
+        self.assertIn(f'PIN_SUKISU_ULTRA="{driver}"', main)
+        self.assertIn(f'!= {stale} ] || SUKISU_ULTRA_COMMIT="$PIN_SUKISU_ULTRA"', main)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

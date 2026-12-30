@@ -14,7 +14,8 @@ kernel's own check then adds no list entry and no name to /sys/kernel/security/l
 used by the lsm_*_self_attr calls, which these hooks do not implement.
 
 Kernels before 6.8 keep the upstream call. Nothing is done when the tree does not call
-security_add_hooks() at all (the main branch); any other shape fails the build.
+security_add_hooks() at all (the main branch), nor in the 3.0.1 builtin tree, which patches the
+hooks in place on 6.8+ (hook/lsm/static.c); any other shape fails the build.
 Usage: sukisu_lsm_id.py <path-to-SukiSU-checkout>
 """
 import pathlib
@@ -49,7 +50,11 @@ def patch(source):
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: sukisu_lsm_id.py <path-to-SukiSU-checkout>")
-    path = pathlib.Path(sys.argv[1]) / "kernel/hook/lsm_hook.c"
+    hook = pathlib.Path(sys.argv[1]) / "kernel/hook"
+    path = hook / "lsm_hook.c"
+    if (hook / "lsm/static.c").is_file() and not path.exists():
+        print("SukiSU lsm_id: not_needed")
+        return
     if not path.is_file():
         sys.exit(f"ERROR: {path} not found")
     try:

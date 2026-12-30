@@ -323,6 +323,7 @@ def main() -> int:
 
     kg_all = json.loads((root / ".github/known-good.json").read_text())
     device = json.loads((root / ".github/device.json").read_text())
+    sukisu = json.loads((root / ".github/sukisu.json").read_text())
     try:
         if not a.key:
             kg_all, _ = automatic_sets(kg_all, device)
@@ -392,6 +393,8 @@ def main() -> int:
             if not url:
                 continue
             tip = ls_remote(url, ref).get(ref, "")
+            if url == ROOT_SOURCES["SukiSU-Ultra"][1] and tip == sukisu["stale_builtin"]:
+                tip = sukisu["seen"]["driver"]  # the branch on GitHub is left behind, see sukisu.json
             if not tip:
                 row(name, pinned, "", "?", "unreachable")
                 sets[name] = {"status": "unreachable"}

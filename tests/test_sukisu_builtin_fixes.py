@@ -76,6 +76,28 @@ class SukisuBuiltinFixesTest(unittest.TestCase):
             self.assertIn("changed upstream", run.stderr)
             self.assertEqual((kernel / "Makefile").read_text(), MAKEFILE)
 
+    def test_new_tree_needs_interface_7_and_an_exact_fit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            core = pathlib.Path(tmp, "kernel/core")
+            core.mkdir(parents=True)
+            (core / "unity.h").write_text("changed\n")
+            run = subprocess.run([sys.executable, SCRIPT, tmp], capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("builtin_3.0.1.patch does not fit", run.stderr)
+            self.assertEqual((core / "unity.h").read_text(), "changed\n")
+            with self.assertRaises(SystemExit):
+                mod.fix_unity(pathlib.Path(tmp), 6)
+
+    def test_new_tree_patch_carries_all_three_changes(self):
+        patch = mod.UNITY.read_text()
+        self.assertIn(f"+KSU_VERSION      := {mod.UNITY_VERSION}\n", patch)
+        self.assertNotIn("+KSU_RELEASE_VER", patch)
+        self.assertIn("+	if (value != 1)\n", patch)
+        self.assertIn("+	WRITE_ONCE(answer, known);\n", patch)
+        self.assertEqual(patch.count("\n-		disable_seccomp();"), 4)
+        self.assertEqual(patch.count("\n+		ksu_seccomp_keep_filter();"), 4)
+
     def test_build_runs_it_for_sukisu(self):
         text = (ROOT / ".github/workflows/build.yml").read_text()
         step = text[text.index("- name: SukiSU version number and safe mode keys"):]

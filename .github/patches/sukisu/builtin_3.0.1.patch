@@ -1,0 +1,177 @@
+diff --git a/kernel/core/unity.h b/kernel/core/unity.h
+index eb4162e..6e90473 100644
+--- a/kernel/core/unity.h
++++ b/kernel/core/unity.h
+@@ -187,6 +187,7 @@
+ #include "sulog/event.c"
+ #include "sulog/fd.c"
+ 
++#include "infra/seccomp_keep.c"
+ #include "hook/setuid_hook.c"
+ 
+ #ifdef CONFIG_KSU_LSM_SECURITY_HOOKS
+diff --git a/kernel/hook/setuid_hook.c b/kernel/hook/setuid_hook.c
+index bd55641..6f5e929 100644
+--- a/kernel/hook/setuid_hook.c
++++ b/kernel/hook/setuid_hook.c
+@@ -67,9 +67,9 @@ static int handle_zygote_setresuid(uid_t ruid)
+ 	// - Since ksu manager app uid is excluded in allow_list_arr, so ksu_uid_should_umount(manager_uid)
+ 	//   will always return true, that's why we need to explicitly check if new_uid belongs to
+ 	//   ksu manager.
+-	// - Disable seccomp restriction for KSU manager since running with "su" will disable seccomp anyway
++	// - KRILIKD: the manager keeps its seccomp filter, as in SukiSU's main branch
+ 	if (likely(ksu_is_manager_appid_valid()) && unlikely(is_uid_manager(ruid))) {
+-		disable_seccomp();
++		ksu_seccomp_keep_filter();
+ 		pr_info("install fd for manager: %d\n", ruid);
+ 		ksu_install_fd();
+ 		return 0;
+@@ -83,9 +83,9 @@ static int handle_zygote_setresuid(uid_t ruid)
+ 		goto do_umount;
+ 	}
+ 
+-	// Disable seccomp restriction for root allowed apps since running with "su" will disable seccomp anyway
++	// KRILIKD: root allowed apps keep their seccomp filter, escape_to_root() drops it for su itself
+ 	if (ksu_is_allow_uid_for_current(ruid)) {
+-		disable_seccomp();
++		ksu_seccomp_keep_filter();
+ 		return 0;
+ 	}
+ 
+@@ -115,9 +115,9 @@ static int handle_zygote_next_setresuid(uid_t ruid)
+ 	// - Since ksu manager app uid is excluded in allow_list_arr, so ksu_uid_should_umount(manager_uid)
+ 	//   will always return true, that's why we need to explicitly check if new_uid belongs to
+ 	//   ksu manager.
+-	// - Disable seccomp restriction for KSU manager since running with "su" will disable seccomp anyway
++	// - KRILIKD: the manager keeps its seccomp filter, as in SukiSU's main branch
+ 	if (likely(ksu_is_manager_appid_valid()) && unlikely(is_uid_manager(ruid))) {
+-		disable_seccomp();
++		ksu_seccomp_keep_filter();
+ 		pr_info("install fd for manager: %d\n", ruid);
+ 		ksu_install_fd();
+ 		return 0;
+@@ -132,9 +132,9 @@ static int handle_zygote_next_setresuid(uid_t ruid)
+ 		goto do_susfs_work;
+ 	}
+ 
+-	// Disable seccomp restriction for root allowed apps since running with "su" will disable seccomp anyway
++	// KRILIKD: root allowed apps keep their seccomp filter, escape_to_root() drops it for su itself
+ 	if (ksu_is_allow_uid_for_current(ruid)) {
+-		disable_seccomp();
++		ksu_seccomp_keep_filter();
+ 		return 0;
+ 	}
+ 
+diff --git a/kernel/infra/seccomp_keep.c b/kernel/infra/seccomp_keep.c
+new file mode 100644
+index 0000000..1617870
+--- /dev/null
++++ b/kernel/infra/seccomp_keep.c
+@@ -0,0 +1,36 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * KRILIKD: keep the seccomp filter of the manager and of root allowed apps.
++ *
++ * Ported from infra/seccomp_cache.c of SukiSU's main branch. Instead of switching seccomp off, the
++ * one syscall the driver listens on (reboot, for the supercall fd) is marked as allowed in the
++ * filter's own cache. The filter belongs to the process: zygote installs it after the fork.
++ * struct seccomp_filter is private to kernel/seccomp.c; this is its head on 5.19 and later.
++ */
++#ifdef CONFIG_KSU_SUSFS
++#if defined(CONFIG_SECCOMP_FILTER) && defined(SECCOMP_ARCH_NATIVE) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0)
++struct ksu_seccomp_filter_head {
++	refcount_t refs;
++	refcount_t users;
++	bool log;
++	bool wait_killable_recv;
++	DECLARE_BITMAP(allow_native, SECCOMP_ARCH_NATIVE_NR);
++};
++
++static void ksu_seccomp_keep_filter(void)
++{
++	struct ksu_seccomp_filter_head *head;
++
++	spin_lock_irq(&current->sighand->siglock);
++	head = (struct ksu_seccomp_filter_head *)current->seccomp.filter;
++	if (current->seccomp.mode == SECCOMP_MODE_FILTER && head)
++		set_bit(__NR_reboot, head->allow_native);
++	spin_unlock_irq(&current->sighand->siglock);
++}
++#else
++static void ksu_seccomp_keep_filter(void)
++{
++	disable_seccomp();
++}
++#endif
++#endif
+diff --git a/kernel/kbuild-config/version.mk b/kernel/kbuild-config/version.mk
+index 9d0e0d7..f14fb37 100644
+--- a/kernel/kbuild-config/version.mk
++++ b/kernel/kbuild-config/version.mk
+@@ -24,15 +24,11 @@ git_branch       = $(if $(strip $(KSU_BUILD_REF)),$(KSU_BUILD_REF),$(shell cd $(
+ git_commit_count = $(shell cd $(KSU_SRC) && { $(GIT_BIN) rev-list --count $(REPO_BRANCH) 2>/dev/null || $(GIT_BIN) rev-list --count origin/$(REPO_BRANCH) 2>/dev/null; })
+ git_latest_tag   = $(shell cd $(KSU_SRC) && $(GIT_BIN) describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
+ 
+-$(shell cd $(KSU_SRC) 2>/dev/null && [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow 2>/dev/null)
+-
+-RELEASE_API_BASE := https://git.nya.shirkneko.top:20003/api/v1/repos/$(REPO_OWNER)/$(REPO_NAME)
+-KSU_RELEASE_VER  := $(shell $(CURL_BIN) -s "$(RELEASE_API_BASE)/releases/latest" 2>/dev/null | grep -o '"tag_name":"[^"]*"' | head -1 | cut -d'"' -f4 | sed 's/^v//')
+-RELEASE_COMMITS  := $(shell $(CURL_BIN) -s -D - -o /dev/null "$(RELEASE_API_BASE)/commits?sha=$(REPO_BRANCH)&limit=1" 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Tt]otal-[Cc]ount:[[:space:]]*\([0-9]*\).*/\1/p')
+-LOCAL_COUNT     := $(if $(RELEASE_COMMITS),$(RELEASE_COMMITS),$(git_commit_count))
+-KSU_VERSION     := $(if $(LOCAL_COUNT),$(shell expr $(VERSION_BASE) + $(LOCAL_COUNT) + $(VERSION_OFFSET)),$(VERSION_BASE))
+-VERSION_TAG     := $(or $(KSU_RELEASE_VER),$(git_latest_tag),3.0.0)
+-KSU_VERSION_FULL := $(if $(call git_short_sha),v$(VERSION_TAG)-$(call git_short_sha)@$(call git_branch),v$(VERSION_TAG)-$(REPO_NAME)-unknown@unknown)
++# KRILIKD: upstream asks its own server for the newest release and the commit count of main at build
++# time. Fixed here, so that one commit always gives one driver: 35207 is that count for the 3.0.1
++# manager this driver ships with.
++KSU_VERSION      := 35207
++KSU_VERSION_FULL := v3.0.1-c776d8ab@builtin
+ $(info -- $(REPO_NAME) version: $(KSU_VERSION) [$(KSU_VERSION_FULL)])
+ 
+ CFLAGS_core/init.o += -DKSU_VERSION=$(KSU_VERSION)
+diff --git a/kernel/runtime/ksud_integration.c b/kernel/runtime/ksud_integration.c
+index d5dfdbd..1d4be42 100644
+--- a/kernel/runtime/ksud_integration.c
++++ b/kernel/runtime/ksud_integration.c
+@@ -572,20 +572,21 @@ static bool safe_mode_flag = false;
+ #define VOLUME_PRESS_THRESHOLD_COUNT 3
+ bool ksu_is_safe_mode()
+ {
+-	// don't need to check again, userspace may call multiple times
+-	static bool already_checked = false;
+-	if (already_checked)
+-		return true;
++	/* KRILIKD: the first answer is final, ksud acts on it at post-fs-data */
++	static int answer = -1;
++	int known = READ_ONCE(answer);
++
++	if (known >= 0)
++		return known;
+ 
+ 	// stop hook first!
+ 	ksu_stop_input_hook_runtime();
+ 
+-	if (!safe_mode_flag)
+-		return false;
+-		
+-	pr_info("volume keys pressed max times, safe mode detected!\n");
+-	already_checked = true;
+-	return true;
++	known = READ_ONCE(safe_mode_flag);
++	WRITE_ONCE(answer, known);
++	if (known)
++		pr_info("volume keys pressed max times, safe mode detected!\n");
++	return known;
+ }
+ 
+ static void vol_detector_event(struct input_handle *handle, unsigned int type, unsigned int code, int value)
+@@ -593,7 +594,8 @@ static void vol_detector_event(struct input_handle *handle, unsigned int type, u
+ 	static int vol_up_cnt = 0;
+ 	static int vol_down_cnt = 0;
+ 
+-	if (!value)
++	/* KRILIKD: 2 is autorepeat, a held key is one press */
++	if (value != 1)
+ 		return;
+ 	
+ 	if (type != EV_KEY)

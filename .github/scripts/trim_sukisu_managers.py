@@ -20,6 +20,10 @@ trusted equally, and the signature-fallback crowner
 (kernel/extension/dynamic_sig_fallback.c) reuses `is_manager_apk()` - meaning a
 one-row table also narrows that fallback to the single cert.
 
+The 3.0.1 tree has no table: is_manager_apk() asks about five keys one after another, the first of
+them the public debug key ("dummy.keystore"), with which anybody can sign an app. Only the question
+about EXPECTED_HASH stays, and kbuild-config/manager.mk must set it to the SukiSU key.
+
 Usage:  trim_sukisu_managers.py <path-to-SukiSU-Ultra-checkout>
 
 Fails loudly (exit 1) if the table cannot be found exactly once, if the SukiSU
@@ -61,15 +65,46 @@ def table_bounds(lines: list[str], what: str) -> tuple[int, int]:
     fail(f"{what}: could not find the closing brace of apk_sign_keys[]")
 
 
+CHECKS_RE = re.compile(r"^bool is_manager_apk\(char \*path\)\n\{\n(?P<body>.*?)^\}\n", re.M | re.S)
+CHECK_RE = re.compile(r"check_v2_signature\(path, (\w+), ([^)]+)\)")
+CHECKS_BODY = """	/* KRILIKD: SukiSU's own key only */
+	return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);
+"""
+
+
+def trim_checks(text: str, manager_mk: str) -> tuple[str, int]:
+    """The 3.0.1 shape. Returns the new source and the number of keys dropped."""
+    found = CHECKS_RE.findall(text)
+    if len(found) != 1:
+        fail(f"expected exactly one is_manager_apk(), found {len(found)}")
+    keys = CHECK_RE.findall(found[0])
+    if ("EXPECTED_SIZE", "EXPECTED_HASH") not in keys or len(keys) != found[0].count("return true;"):
+        fail("is_manager_apk() changed upstream, review trim_sukisu_managers.py")
+    if (f"KSU_EXPECTED_HASH := {SUKISU_HASH}\n" not in manager_mk
+            or f"KSU_EXPECTED_SIZE := {SUKISU_CERT_SIZE}\n" not in manager_mk):
+        fail("kbuild-config/manager.mk does not set the SukiSU key")
+    return CHECKS_RE.sub(lambda m: m.group(0).replace(m.group("body"), CHECKS_BODY), text), len(keys) - 1
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         fail("usage: trim_sukisu_managers.py <path-to-SukiSU-Ultra-checkout>")
 
     path = f"{sys.argv[1].rstrip('/')}/kernel/manager/apk_sign.c"
     try:
-        lines = open(path, encoding="utf-8").read().split("\n")
+        source = open(path, encoding="utf-8").read()
     except OSError as exc:
         fail(f"cannot read {path}: {exc}")
+    if "apk_sign_keys" not in source:
+        try:
+            manager_mk = open(f"{sys.argv[1].rstrip('/')}/kernel/kbuild-config/manager.mk", encoding="utf-8").read()
+        except OSError as exc:
+            fail(f"no key table and no manager.mk: {exc}")
+        text, dropped = trim_checks(source, manager_mk)
+        open(path, "w", encoding="utf-8").write(text)
+        print(f"SukiSU manager keys trimmed: dropped {dropped}, kept {SUKISU_CERT_SIZE} {SUKISU_HASH[:8]}")
+        return
+    lines = source.split("\n")
 
     start, end = table_bounds(lines, "pre-write")
     rows = [i for i in range(start + 1, end) if ROW_RE.match(lines[i])]
