@@ -581,6 +581,26 @@ class PublishRunsTests(unittest.TestCase):
                 os.chdir(old)
         return captions
 
+    def test_seven_nova_builds_are_posted_under_their_own_name(self):
+        nova = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
+        edits = []
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra", "ASB_PERF_MODE": "bore_adios_fair"}):
+            caption = self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova, edits=edits)[0]
+        self.assertIn("SukiSU Nova · 4K", caption)
+        self.assertNotIn("KernelSU-Next", caption)
+        self.assertIn("FAIR scheduler (6.12.69)", caption)
+        self.assertEqual(caption.count("загрузку проверьте у себя"), 7)
+        flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
+        self.assertIn("🧩 SukiSU Nova", flat)
+        with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
+            self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova)
+
+    def test_a_named_release_is_found_without_its_pins(self):
+        rels = [{"tag_name": "ksun", "assets": []}, {"tag_name": "nova", "assets": [], "html_url": "u"}]
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "ASB_RELEASE_TAG": "nova"}), \
+                patch.object(subject, "run", return_value=json.dumps(rels)):
+            self.assertEqual(subject.group_release([1])["tag_name"], "nova")
+
     def test_rich_card_gets_a_button_per_kernel_linking_its_file(self):
         edits = []
         caption = self.run_publish(edits=edits)[0]

@@ -12,6 +12,26 @@ on:
         type: string
         required: false
         default: ''
+      runs_root:
+        description: 'With build_runs: root manager the seven kernels were built with'
+        type: choice
+        options:
+          - KernelSU-Next
+          - SukiSU-Ultra
+          - FinaSU
+        default: KernelSU-Next
+        required: false
+      runs_perf:
+        description: 'With build_runs: 6.12 performance set of these builds'
+        type: choice
+        options: [bore_adios, bore_adios_fair]
+        default: bore_adios
+        required: false
+      release_tag:
+        description: 'With build_runs: GitHub release of these builds, when it has no build-pins.json'
+        type: string
+        required: false
+        default: ''
       device_checked:
         description: 'With build_runs: targets whose boot the owner confirmed on a device (612,61238,66,61,6113r,61ace5,612noroot)'
         type: string
@@ -78,6 +98,9 @@ jobs:
           ASB_RESUME_CARD: ${{ inputs.resume_card }}
           ASB_RESUME_SENT: ${{ inputs.resume_sent }}
           ASB_BUILD_RUNS: ${{ inputs.build_runs }}
+          ASB_RUNS_ROOT: ${{ inputs.runs_root }}
+          ASB_RELEASE_TAG: ${{ inputs.release_tag }}
+          ASB_PERF_MODE: ${{ inputs.runs_perf }}
           ASB_DEVICE_CHECKED: ${{ inputs.device_checked }}
           ASB_EXEC_GATE: ${{ inputs.exec_gate }}
         run: python3 -I .github/scripts/asb_group_build.py publish-runs

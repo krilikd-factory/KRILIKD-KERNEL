@@ -283,10 +283,13 @@ def references_from_runs():
     if checked - set(TARGET_IDS.values()):
         raise ValueError("ASB_DEVICE_CHECKED takes " + ", ".join(TARGET_IDS.values()))
     gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() == "true"
+    flavor = os.environ.get("ASB_RUNS_ROOT", "").strip() or "KernelSU-Next"
+    if flavor not in ROOT_FLAVORS:
+        raise ValueError("ASB_RUNS_ROOT takes " + ", ".join(ROOT_FLAVORS))
     prefixes = TARGET_PREFIX
     out = Path("build-references")
     for target, run_id in zip(TARGET_ORDER, ids):
-        root = EXTRA_TARGETS.get(target, "KernelSU-Next")
+        root = EXTRA_TARGETS.get(target, flavor)
         info = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}"))
         # Group builds dispatch main.yml with a run-name (ASB-group-...), so the workflow file
         # identifies a Build Kernels run, not the run's name.
@@ -313,6 +316,14 @@ def references_from_runs():
         (folder / "asb-build-reference.json").write_text(json.dumps(ref))
 
 
+# The name readers know, where it is not the build system's own.
+ROOT_TITLES = {"SukiSU-Ultra": "SukiSU Nova"}
+
+
+def root_title(root):
+    return ROOT_TITLES.get(root, root)
+
+
 BUGS_URL = "https://t.me/KRILIKD/3"
 DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]: ("OnePlus 15R / Ace 6T", "6.12.38"),
                 TARGET_ORDER[2]: ("Ace 6", "6.6.118"), TARGET_ORDER[3]: ("OnePlus 12 (AOSP GKI)", "6.1.157"),
@@ -329,7 +340,7 @@ DEVICE_NOTES = {TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 н�
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
-                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "Re-Kernel": "Re-Kernel",
+                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "FAIR": "FAIR scheduler (6.12.69)", "Re-Kernel": "Re-Kernel",
                  "ASB wakeup blocker": "ASB wakeup blocker", "SDP900": "SDP 900 mA", "KRILIKD exec gate": "KRILIKD exec gate"}
 
 
@@ -351,7 +362,7 @@ def rich_card(roots, references, enabled, feature_scope, gate, changes, device_l
     e = html.escape
     parts = ["<h3>⚡ KRILIKD Kernels</h3>",
              "<p><i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i></p>",
-             '<table bordered><tr><th colspan="2" align="center">' + e(" · ".join(roots)) + " · 4K</th></tr>"
+             '<table bordered><tr><th colspan="2" align="center">' + e(" · ".join(root_title(r) for r in roots)) + " · 4K</th></tr>"
              "<tr><td>Ветка</td><td>main</td></tr>"
              f"<tr><td>Ядер</td><td>{len(references)} собрано</td></tr></table>",
              "<p>Сборки: " + " · ".join(run_links) + "</p>"]
@@ -397,10 +408,18 @@ def group_release(run_ids):
     """The published GitHub release made of exactly these runs (its build-pins.json lists them),
     or None. Never raises: the post goes out without it."""
     repo = os.environ["GITHUB_REPOSITORY"]
+    named = os.environ.get("ASB_RELEASE_TAG", "").strip()
     try:
         for rel in json.loads(run("gh", "api", f"repos/{repo}/releases?per_page=10")):
             pins = next((a for a in rel.get("assets", []) if a["name"] == "build-pins.json"), None)
-            if rel.get("draft") or not pins:
+            if rel.get("draft"):
+                continue
+            if named:
+                # The caller names it: a release that went out without build-pins.json.
+                if rel.get("tag_name") == named:
+                    return rel
+                continue
+            if not pins:
                 continue
             snap = json.loads(run("gh", "api", "-H", "Accept: application/octet-stream",
                                   f"repos/{repo}/releases/assets/{pins['id']}"))
@@ -504,10 +523,10 @@ def publish_group():
                 kind = 0 if name.endswith("-AnyKernel3") else 1 if name.endswith(".apk") else 2
                 if kind == 0:
                     label, version = DEVICE_NAMES[entry["target"]]
-                    text = f"🔨 {label} · {version}" + (f" · {root}" if len(roots) > 1 and
+                    text = f"🔨 {label} · {version}" + (f" · {root_title(root)}" if len(roots) > 1 and
                                                          entry["target"] not in EXTRA_TARGETS else "")
                 elif kind == 1:
-                    text = "🧩 " + root + (" · spoofed" if "-spoofed_" in name else "")
+                    text = "🧩 " + root_title(root) + (" · spoofed" if "-spoofed_" in name else "")
                 else:
                     text = "📦 " + ("VPN Hide" if name.startswith("VPNHide") else name.split("-")[0])
                 attachments.append((kind, len(attachments), file, text))
@@ -565,7 +584,7 @@ def publish_group():
             changes = release_changes.tg_block(list(dict.fromkeys(ids)))
         except Exception as exc:  # noqa: BLE001 - the post goes out without the block
             print("Changes since the previous release unavailable: " + type(exc).__name__, flush=True)
-        text = ("⚡ <b>KRILIKD · ядра " + html.escape(", ".join(root for root in root_order if root in roots)) + "</b>\n"
+        text = ("⚡ <b>KRILIKD · ядра " + html.escape(", ".join(root_title(root) for root in root_order if root in roots)) + "</b>\n"
                 "<i>GKI-ядра для OnePlus, связанные с AutoSystemBoost и KriZygisk</i>\n\n"
                 + "\n".join(devices) + "\n\n"
                 "🔑 4K · " + "ниже: " + ", ".join(
