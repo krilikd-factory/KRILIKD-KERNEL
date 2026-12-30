@@ -236,5 +236,81 @@ class UpdateCheckFeatureInheritanceTest(unittest.TestCase):
         started = (ROOT / ".github/workflows/update-check.yml").read_text()
         self.assertEqual(started.count("-f commit_mode=latest "), 2)
 
+
+class AutomaticRootTest(unittest.TestCase):
+    KSUN = "android16-6.12-2026-03/KernelSU-Next"
+    FINA = "android16-6.12-2026-03/FinaSU"
+
+    def test_auto_root_takes_over_everything_but_the_root_commit(self):
+        known = {self.KSUN: {"feature_set": BASE, "root_commit": "a" * 40, "bbg_commit": "b" * 40},
+                 self.KSUN + "@previous": {"feature_set": "SUSFS"}}
+        sets, root = update_check.automatic_sets(known, {"auto_root": "FinaSU"})
+        self.assertEqual(root, "FinaSU")
+        self.assertEqual(sets, {self.FINA: {"feature_set": BASE, "root_commit": "", "bbg_commit": "b" * 40}})
+        self.assertEqual(known[self.KSUN]["root_commit"], "a" * 40)
+        key, features, _ = update_check.select_automatic_candidate_composition(sets)
+        self.assertEqual((key, features), (self.FINA, BASE.replace("+Perf", "+Perf+BORE+ADIOS") + "+EXECGATE"))
+
+    def test_a_booted_set_of_the_same_manager_wins(self):
+        known = {self.KSUN: {"root_commit": "a" * 40}, self.FINA: {"root_commit": "c" * 40}}
+        self.assertEqual(update_check.automatic_sets(known, {"auto_root": "FinaSU"})[0],
+                         {self.FINA: {"root_commit": "c" * 40}})
+
+    def test_default_is_kernelsu_next_and_unknown_managers_are_refused(self):
+        known = {self.KSUN: {"root_commit": "a" * 40}}
+        self.assertEqual(update_check.automatic_sets(known, {}), (known, "KernelSU-Next"))
+        with self.assertRaisesRegex(ValueError, "auto_root"):
+            update_check.automatic_sets(known, {"auto_root": "Other"})
+
+    def test_every_manager_is_a_root_flavor_and_uses_the_branch_the_build_takes(self):
+        import yaml
+        text = (ROOT / ".github/workflows/main.yml").read_text()
+        options = yaml.safe_load(text)[True]["workflow_dispatch"]["inputs"]["root_flavor"]["options"]
+        for label in update_check.ROOT_SOURCES:
+            self.assertIn(label, options)
+        self.assertIn("LyraVoid/FinaSU.git " + update_check.ROOT_SOURCES["FinaSU"][2], text)
+
+    def _run(self, built, tips):
+        """main() against a fake network; returns the summary."""
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            pins, out = Path(d) / "pins.json", Path(d) / "out.json"
+            argv = ["update_check.py", "--repo-root", str(ROOT), "--json", str(out)]
+            if built:
+                pins.write_text(json.dumps(built))
+                argv += ["--built-pins", str(pins)]
+            asked = []
+
+            def ls(url, *refs, opts=()):
+                asked.append(url)
+                return {refs[0]: tips.get(url, "d" * 40)} if refs else {}
+            failed = type("R", (), {"returncode": 1, "stdout": "", "stderr": ""})()
+            with patch.object(update_check, "ls_remote", side_effect=ls), \
+                 patch.object(update_check, "commits_between", return_value=(["x"], "")), \
+                 patch.object(update_check, "changed_paths_between", return_value=([], "no")), \
+                 patch.object(update_check, "git", return_value=""), \
+                 patch.object(update_check.subprocess, "run", return_value=failed), \
+                 patch.object(update_check.sys, "argv", argv), patch("builtins.print"):
+                self.assertEqual(update_check.main(), 0)
+            return json.loads(out.read_text()), asked
+
+    def test_live_configuration_follows_finasu_and_not_kernelsu_next(self):
+        known = json.loads((ROOT / ".github/known-good.json").read_text())
+        device = json.loads((ROOT / ".github/device.json").read_text())
+        sets, root = update_check.automatic_sets(known, device)
+        self.assertEqual(root, "FinaSU")
+        key, features, _ = update_check.select_automatic_candidate_composition(sets)
+        entry = {f: "d" * 40 for f in sets[key] if f.endswith("_commit")}
+        built = {key: {**sets[key], **entry, "feature_set": features}}
+        summary, asked = self._run(built, {})
+        self.assertEqual(summary["updates"], 0)
+        self.assertEqual(summary["build_inputs"]["root_flavor"], "FinaSU")
+        self.assertFalse(any("KernelSU-Next" in u for u in asked))
+        moved, _ = self._run(built, {update_check.ROOT_SOURCES["FinaSU"][1]: "e" * 40})
+        self.assertEqual((moved["updates"], moved["update_plan"]["action"]), (1, "full_build"))
+        first, _ = self._run(None, {})
+        self.assertEqual(first["sets"][key]["FinaSU"]["status"], "newer")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

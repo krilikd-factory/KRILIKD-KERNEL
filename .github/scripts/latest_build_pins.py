@@ -14,7 +14,10 @@ def gh(*args):
     return json.loads(result.stdout)
 
 def main():
-    known = json.loads(Path(".github/known-good.json").read_text())
+    device = Path(".github/device.json")
+    known, _ = update_check.automatic_sets(
+        json.loads(Path(".github/known-good.json").read_text()),
+        json.loads(device.read_text()) if device.is_file() else {})
     selected = update_check.select_automatic_candidate_composition(known, "")
     if not selected:
         return 0
@@ -44,7 +47,8 @@ def main():
                 if not isinstance(pins, dict) or pins.get("feature_set") != features:
                     continue
                 required = [field for field, value in known[key].items()
-                            if field.endswith("_commit") and re.fullmatch(r"[0-9a-f]{40}", str(value))]
+                            if field == "root_commit"
+                            or field.endswith("_commit") and re.fullmatch(r"[0-9a-f]{40}", str(value))]
                 if any(not re.fullmatch(r"[0-9a-f]{40}", str(pins.get(field, ""))) for field in required):
                     continue
                 Path("latest-built-pins.json").write_text(json.dumps({key: pins}))

@@ -15,13 +15,14 @@ spec.loader.exec_module(latest)
 
 
 class LatestPinsTest(unittest.TestCase):
-    def test_selects_successful_matching_feature_set(self):
+    def test_selects_the_newest_successful_build_of_the_owners_manager(self):
         with tempfile.TemporaryDirectory() as directory:
             previous = Path.cwd()
             os.chdir(directory)
             try:
                 Path(".github").mkdir()
-                Path(".github/known-good.json").write_text(json.dumps({"key": {"bbg_commit": "a" * 40}}))
+                Path(".github/known-good.json").write_text(json.dumps({"a-1/KernelSU-Next": {"bbg_commit": "a" * 40, "root_commit": "b" * 40}}))
+                Path(".github/device.json").write_text(json.dumps({"auto_root": "FinaSU"}))
                 runs = [
                     {"databaseId": 3, "status": "completed", "conclusion": "failure"},
                     {"databaseId": 2, "status": "completed", "conclusion": "success"},
@@ -35,20 +36,22 @@ class LatestPinsTest(unittest.TestCase):
                 def download(args, **kwargs):
                     run_id = args[3]
                     folder = Path(args[args.index("--dir") + 1])
-                    feature_set = "other" if run_id == "2" else "SUSFS"
+                    feature_set = "SUSFS"
                     (folder / "known-good-candidate.json").write_text(
-                        json.dumps({"key": {"feature_set": feature_set, "bbg_commit": "a" * 40}}))
+                        json.dumps({"a-1/FinaSU" if run_id == "1" else "a-1/KernelSU-Next": {
+                            "feature_set": feature_set, "bbg_commit": "a" * 40, "root_commit": "c" * 40}}))
                     return type("Result", (), {"returncode": 0})()
 
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"}), \
                      patch.object(latest.update_check, "select_automatic_candidate_composition",
-                                  return_value=("key", "SUSFS", {})), \
+                                  return_value=("a-1/FinaSU", "SUSFS", {})), \
                      patch.object(latest, "gh", side_effect=fake_gh), \
                      patch.object(latest.subprocess, "run", side_effect=download):
                     self.assertEqual(latest.main(), 0)
                 pins = json.loads(Path("latest-built-pins.json").read_text())
-                self.assertEqual(pins["key"]["feature_set"], "SUSFS")
-                self.assertEqual(pins["key"]["bbg_commit"], "a" * 40)
+                self.assertEqual(pins["a-1/FinaSU"]["feature_set"], "SUSFS")
+                self.assertEqual(pins["a-1/FinaSU"]["bbg_commit"], "a" * 40)
+                self.assertEqual(pins["a-1/FinaSU"]["root_commit"], "c" * 40)
             finally:
                 os.chdir(previous)
 

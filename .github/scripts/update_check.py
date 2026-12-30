@@ -75,6 +75,44 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
     return canonical, inputs
 
 
+# Root managers the automatic check can follow: label in known-good keys and main.yml's
+# root_flavor -> (name in the report, repository, branch Build Kernels takes with commit_mode=latest).
+ROOT_SOURCES = {
+    "KernelSU-Next": ("KernelSU-Next (pershoot dev-susfs)", "https://github.com/pershoot/KernelSU-Next", "refs/heads/dev-susfs"),
+    "FinaSU": ("FinaSU", "https://github.com/LyraVoid/FinaSU.git", "refs/heads/master"),
+}
+
+
+def automatic_sets(kg_all: dict, device: dict) -> tuple[dict, str]:
+    """The sets the automatic check works on, and the root manager it builds.
+
+    device.json auto_root names the manager on the owner's phone. A set recorded for another
+    manager then stands in for it with everything but the root commit, which it cannot know: that
+    one comes from the last matching build. known-good.json itself is not changed.
+    """
+    root = device.get("auto_root") or "KernelSU-Next"
+    if root not in ROOT_SOURCES:
+        raise ValueError(f"device.json auto_root {root!r} is not one of {', '.join(ROOT_SOURCES)}")
+    sets = {}
+    for key, entry in kg_all.items():
+        prefix, sep, tail = key.partition("/")
+        if "@previous" in key or not sep:
+            continue
+        label, plus, source = tail.partition("+")
+        target = f"{prefix}/{root}{plus}{source}"
+        if label == root:
+            sets[target] = entry
+        elif target not in kg_all:
+            sets[target] = {**entry, "root_commit": ""}
+    return sets, root
+
+
+def root_of(key: str) -> str:
+    """Root manager label of a known-good key (android16-6.12-2026-03/FinaSU+oneplus)."""
+    label = key.partition("/")[2].partition("+")[0].partition("@")[0]
+    return label if label in ROOT_SOURCES else "KernelSU-Next"
+
+
 def select_build_composition(kg_all: dict, requested_key: str = "") -> tuple[str, str, dict[str, str]] | None:
     """Select one unambiguous non-@previous composition for the automatic build."""
     if not isinstance(kg_all, dict):
@@ -284,8 +322,10 @@ def main() -> int:
 
     kg_all = json.loads((root / ".github/known-good.json").read_text())
     device = json.loads((root / ".github/device.json").read_text())
-    keys = [a.key] if a.key else [k for k in kg_all if "@previous" not in k]
     try:
+        if not a.key:
+            kg_all, _ = automatic_sets(kg_all, device)
+        keys = [a.key] if a.key else list(kg_all)
         composition = select_automatic_candidate_composition(kg_all, a.key)
     except ValueError as exc:
         print(f"::error::Update Check candidate composition failed: {exc}", file=sys.stderr)
@@ -294,6 +334,7 @@ def main() -> int:
     summary: dict = {"sets": {}, "updates": 0}
     if composition:
         selected_key, feature_set, build_inputs = composition
+        build_inputs["root_flavor"] = root_of(selected_key)
         attested = kg_all[selected_key].get("feature_set", "")
         summary.update({"known_good_key": selected_key, "known_good_feature_set": attested,
                         "feature_set": feature_set, "candidate_policy": "automatic_bore",
@@ -318,7 +359,7 @@ def main() -> int:
         oneplus = key.endswith("+oneplus") or kg.get("kernel_source") == "oneplus"
 
         comps = [
-            ("KernelSU-Next (pershoot dev-susfs)", "https://github.com/pershoot/KernelSU-Next", "refs/heads/dev-susfs", "root_commit"),
+            (*ROOT_SOURCES[root_of(key)], "root_commit"),
             ("SUSFS", "https://gitlab.com/simonpunk/susfs4ksu.git", f"refs/heads/gki-{family}", "susfs_commit"),
             ("NoMount", "https://github.com/maxsteeel/nomount.git", "refs/heads/dev", "nomount_commit"),
             ("Baseband-guard", "https://github.com/vc-teahouse/Baseband-guard.git", "refs/heads/main", "bbg_commit"),
@@ -357,6 +398,9 @@ def main() -> int:
             if not pinned:
                 row(name, pinned, tip, "-", "not recorded in known-good")
                 sets[name] = {"status": "unpinned", "tip": tip}
+                if field == "root_commit":  # no build with this manager yet: build one
+                    sets[name] = {"status": "newer", "tip": tip, "commits": []}
+                    summary["updates"] += 1
                 continue
             if pinned == tip:
                 row(name, pinned, tip, "0")
