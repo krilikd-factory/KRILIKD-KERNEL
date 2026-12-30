@@ -470,6 +470,16 @@ jobs:
           set -euo pipefail
           python3 "${GITHUB_WORKSPACE}/.github/scripts/trim_sukisu_managers.py" SukiSU-Ultra
 
+      - name: SukiSU LSM hooks on 6.8+
+        # The builtin branch passes a string where 6.8+ takes a struct lsm_id: 6.12 does not
+        # compile, and an id of its own would overflow the LSM list and panic at boot.
+        if: inputs.root_flavor == 'sukisu-ultra'
+        shell: bash
+        working-directory: ${{ github.workspace }}/kernel
+        run: |
+          set -euo pipefail
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/sukisu_lsm_id.py" SukiSU-Ultra
+
       - name: Single manager for FinaSU (dynamic manager off)
         # Upstream ships CONFIG_KSU_DYNAMIC_MANAGER=y, which compiles a
         # nine-row signature table: FINASU_TRUSTED_* as the only trusted row
