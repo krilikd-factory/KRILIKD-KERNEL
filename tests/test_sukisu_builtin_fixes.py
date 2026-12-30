@@ -97,6 +97,10 @@ class SukisuBuiltinFixesTest(unittest.TestCase):
         self.assertIn("+	WRITE_ONCE(answer, known);\n", patch)
         self.assertEqual(patch.count("\n-		disable_seccomp();"), 4)
         self.assertEqual(patch.count("\n+		ksu_seccomp_keep_filter();"), 4)
+        # The second setresuid hook of 6.8+ switched the filter off after the first one had kept it.
+        static = patch[patch.index("a/kernel/hook/lsm/static.c"):patch.index("a/kernel/hook/setuid_hook.c")]
+        self.assertIn('+#ifndef CONFIG_KSU_SUSFS\n 	target_callsite = kallsyms_lookup_retry("__sys_setresuid");', static)
+        self.assertIn("security_task_fix_setuid: ret %d \\n\", ret);\n+#endif // CONFIG_KSU_SUSFS\n", static)
         # -g0 leaves gendwarfksyms without debug info and stops the 6.12 build.
         self.assertIn("\n-CFLAGS_core/init.o += -g0 ", patch)
         self.assertNotIn("\n+CFLAGS_core/init.o += -g0", patch)

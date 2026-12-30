@@ -10,6 +10,38 @@ index eb4162e..6e90473 100644
  #include "hook/setuid_hook.c"
  
  #ifdef CONFIG_KSU_LSM_SECURITY_HOOKS
+diff --git a/kernel/hook/lsm/static.c b/kernel/hook/lsm/static.c
+index c78d78ac..d72e24b5 100644
+--- a/kernel/hook/lsm/static.c
++++ b/kernel/hook/lsm/static.c
+@@ -223,6 +223,11 @@ static void __init ksu_lsm_hook_init(void)
+ 	pr_info("LSM: security_inode_rename: ret %d \n", ret);
+ rename_hook_done:
+ 
++	/*
++	 * KRILIKD: SUSFS handles setresuid by its own inline hook, as in list.c and manual.c. Hooked here
++	 * too, the manager and root allowed apps lost their seccomp filter after that hook had kept it.
++	 */
++#ifndef CONFIG_KSU_SUSFS
+ 	target_callsite = kallsyms_lookup_retry("__sys_setresuid");
+ 	if (!target_callsite)
+ 		target_callsite = kallsyms_lookup_retry("__arm64_sys_setresuid");
+@@ -230,14 +235,13 @@ rename_hook_done:
+ 	ret = patch_arm64_branches_trampolined(target_callsite, symbol_addr, ksu_task_fix_setuid);
+ 	if (ret) {
+ 		pr_info("LSM: security_task_fix_setuid: err: %d ! fallback to sys_setresuid!\n", ret);
+-#ifndef CONFIG_KSU_SUSFS
+ 		replace_syscall((void *)&aarch64_setresuid, __AARCH64_setresuid, (void *)hook_aarch64_setresuid, native_sct);
+ 	#ifdef CONFIG_COMPAT
+ 		replace_syscall((void *)&armeabi_setresuid, __ARMEABI_setresuid, (void *)hook_armeabi_setresuid, compat_sct);
+ 	#endif
+-#endif // CONFIG_KSU_SUSFS
+ 	} else
+ 		pr_info("LSM: security_task_fix_setuid: ret %d \n", ret);
++#endif // CONFIG_KSU_SUSFS
+ 
+ #if !defined(CONFIG_KSU_TAMPER_SYSCALL_TABLE) && !defined(CONFIG_KSU_HACK_ARM64_BRANCH_LINK) && !defined(CONFIG_KSU_SUSFS)
+ #ifdef CONFIG_COMPAT
 diff --git a/kernel/hook/setuid_hook.c b/kernel/hook/setuid_hook.c
 index bd55641..6f5e929 100644
 --- a/kernel/hook/setuid_hook.c
