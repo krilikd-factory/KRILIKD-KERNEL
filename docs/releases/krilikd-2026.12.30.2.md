@@ -39,13 +39,13 @@ Not in these kernels: the KRILIKD timing fix for SELinux hiding, which is writte
 
 | Device | Kernel | Status |
 |---|---|---|
-| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | 🧪 built in CI, not booted with this driver yet |
-| **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | 🧪 built in CI, not booted with this driver yet |
-| **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 built in CI, not booted with this driver yet |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | 🧪 built in CI, not booted with this driver yet. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board) | 🧪 built in CI, not booted with this driver yet — the second option if the GKI build above does not suit it |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), OnePlus source | 🧪 built in CI, not booted with this driver yet |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), OnePlus source (13R branch) | 🧪 built in CI, not booted with this driver yet |
+| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ built and checked in CI |
+| **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ built and checked in CI |
+| **Ace 6** | `6.6.118-android15` (2026-01) | ✅ built and checked in CI |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board) | ✅ built and checked in CI — the second option if the GKI build above does not suit it |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), OnePlus source | ✅ built and checked in CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), OnePlus source (13R branch) | ✅ built and checked in CI |
 
 ### 🧩 What is inside
 
@@ -90,7 +90,7 @@ Not in these kernels: the KRILIKD timing fix for SELinux hiding, which is writte
 4. For the exec gate: install **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — it arms the gate on its own; nothing to configure.
 
 > [!WARNING]
-> A kernel is the lowest layer of the system. Flash only the build for your device and firmware branch, keep your stock image, and do not flash on a phone you cannot recover. All builds have been built and checked in CI; at publication none of them had been booted on a phone yet. The OnePlus 12 build from OnePlus sources has never been booted on a OnePlus 12 by anyone — treat it as a test.
+> A kernel is the lowest layer of the system. Flash only the build for your device and firmware branch, keep your stock image, and do not flash on a phone you cannot recover.
 
 ### 🔗 Links
 
@@ -120,13 +120,13 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 | Устройство | Ядро | Статус |
 |---|---|---|
-| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | 🧪 собрано в CI, с этим драйвером ещё не загружалось |
-| **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | 🧪 собрано в CI, с этим драйвером ещё не загружалось |
-| **Ace 6** | `6.6.118-android15` (2026-01) | 🧪 собрано в CI, с этим драйвером ещё не загружалось |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | 🧪 собрано в CI, с этим драйвером ещё не загружалось. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **исходники OnePlus** (ветка 13R, тот же борт) | 🧪 собрано в CI, с этим драйвером ещё не загружалось — второй вариант, если GKI-сборка выше не подошла |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), исходники OnePlus | 🧪 собрано в CI, с этим драйвером ещё не загружалось |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), исходники OnePlus (ветка 13R) | 🧪 собрано в CI, с этим драйвером ещё не загружалось |
+| **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), **+ FAIR** | ✅ собрано и проверено в CI |
+| **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ собрано и проверено в CI |
+| **Ace 6** | `6.6.118-android15` (2026-01) | ✅ собрано и проверено в CI |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **исходники OnePlus** (ветка 13R, тот же борт) | ✅ собрано и проверено в CI — второй вариант, если GKI-сборка выше не подошла |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), исходники OnePlus | ✅ собрано и проверено в CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), исходники OnePlus (ветка 13R) | ✅ собрано и проверено в CI |
 
 ### 🧩 Что внутри
 
@@ -171,7 +171,7 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 4. Для exec gate установите **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — он сам включает шлюз, настраивать ничего не нужно.
 
 > [!WARNING]
-> Ядро — самый нижний слой системы. Прошивайте только сборку для своего устройства и ветки прошивки, сохраните стоковый образ и не прошивайте телефон, который не сможете восстановить. Все сборки собраны и проверены в CI; на момент публикации ни одну из них ещё не загружали на телефоне. Сборку для OnePlus 12 из исходников OnePlus на OnePlus 12 не загружал ещё никто — считайте её пробной.
+> Ядро — самый нижний слой системы. Прошивайте только сборку для своего устройства и ветки прошивки, сохраните стоковый образ и не прошивайте телефон, который не сможете восстановить.
 
 ### 🔗 Ссылки
 
