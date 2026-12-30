@@ -183,8 +183,16 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
     return {"schema": 1, "runs": [int(r) for r in run_ids], "families": families}
 
 
-def previous_release(current_runs: set[int]) -> tuple[str, dict] | None:
-    """Newest published release built from other runs, with its snapshot."""
+def root_flavors(snap: dict) -> set[str]:
+    """Root managers a snapshot was built with, without No Root and the OnePlus-source mark."""
+    names = {str(e.get("root_flavor", "")).removesuffix("+oneplus") for e in snap.get("families", {}).values()}
+    return names - {"", "NoRoot"}
+
+
+def previous_release(current_runs: set[int], flavors: set[str] | None = None) -> tuple[str, dict] | None:
+    """Newest published release built from other runs, with its snapshot. With flavors, only a
+    release of the same root manager counts: a SukiSU release beside the KernelSU-Next ones must
+    not become the base either of them is compared with."""
     for rel in gh("api", f"repos/{repo()}/releases?per_page=30"):
         if rel.get("draft"):
             continue
@@ -200,6 +208,8 @@ def previous_release(current_runs: set[int]) -> tuple[str, dict] | None:
                 continue
             snap = snapshot_from_runs(ids)
         if set(snap.get("runs", [])) == current_runs or not snap.get("families"):
+            continue
+        if flavors and not flavors & root_flavors(snap):
             continue
         snap["asset_names"] = [a["name"] for a in rel.get("assets", [])]
         return tag, snap
@@ -613,7 +623,7 @@ def owner_main(a) -> int:
         since = "с прошлой отправки" + (f" ({when})" if when else "")
     elif cur["families"]:
         try:
-            found = previous_release(set())
+            found = previous_release(set(), root_flavors(cur))
         except Exception as exc:  # no release to compare with is not an error
             print(f"previous release unavailable: {type(exc).__name__}")
             found = None
@@ -651,7 +661,7 @@ def insert_into_notes(notes: str, en: str, ru: str) -> str:
 
 def compute(run_ids: list[str]) -> tuple[dict, str | None, dict | None]:
     cur = snapshot_from_runs(run_ids)
-    prev = previous_release(set(cur["runs"]))
+    prev = previous_release(set(cur["runs"]), root_flavors(cur))
     if not prev:
         return cur, None, None
     tag, base = prev

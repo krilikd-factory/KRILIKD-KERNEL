@@ -30,6 +30,10 @@ on:
         description: 'Mark as pre-release'
         type: boolean
         default: false
+      latest:
+        description: 'Make it the "latest" release. Off for a second root manager published beside the KernelSU-Next kernels'
+        type: boolean
+        default: true
       tested_asb:
         description: 'AutoSystemBoost version tested together with this release, e.g. v5.2 (empty: not tested together)'
         required: false
@@ -173,6 +177,7 @@ jobs:
           TITLE: ${{ inputs.title }}
           NOTES: ${{ inputs.notes_path }}
           PRE: ${{ inputs.prerelease }}
+          LATEST: ${{ inputs.latest }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -188,7 +193,7 @@ jobs:
           esac
           [ -n "$TITLE" ] || { echo "::error::empty release title"; exit 1; }
           echo "Release title: $TITLE"
-          flags=(--title "$TITLE" --notes-file "${NOTES_FINAL:-$NOTES}" --target "$GITHUB_SHA" --latest)
+          flags=(--title "$TITLE" --notes-file "${NOTES_FINAL:-$NOTES}" --target "$GITHUB_SHA" "--latest=$LATEST")
           [ "$PRE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" "${flags[@]}" out/*
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'

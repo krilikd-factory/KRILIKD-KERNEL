@@ -103,6 +103,14 @@ class ReleaseFallback(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(apks, [{"owner": "LyraVoid", "repo": "FinaSU", "apk": "m-release.apk"}])
 
+    def test_release_split_per_abi_gives_only_arm64(self):
+        rec = [{"flavor": "sukisu-ultra", "owner": "SukiSU-Ultra", "repo": "SukiSU-Ultra", "source": "release",
+                "run_id": None, "stock": KERNEL, "want": "", "note": "release"}]
+        p, apks = run("list-manager-apks", MANAGER_LIST=json.dumps(rec),
+                      REL_JSON=release("m-arm64-v8a-release.apk", "m-x86_64-release.apk", "m-armeabi-v7a-release.apk"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([a["apk"] for a in apks], ["m-arm64-v8a-release.apk"])
+
 
 if __name__ == "__main__":
     unittest.main()

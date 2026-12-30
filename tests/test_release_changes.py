@@ -168,6 +168,23 @@ class ReleaseChangesTests(unittest.TestCase):
                       "<b>v3.4.2-402-g4db69eac (33757)</b>", text)
         self.assertIn("модуль NoMount", text)
 
+    def test_previous_release_is_of_the_same_root_manager(self):
+        def rel(tag, n):
+            return {"tag_name": tag, "assets": [{"name": "build-pins.json", "id": n}]}
+
+        def snap(run, *flavors):
+            return {"runs": [run], "families": {f: {"root_flavor": f} for f in flavors}}
+        snaps = {1: snap(11, "SukiSU-Ultra", "SukiSU-Ultra+oneplus"), 2: snap(12, "KernelSU-Next", "NoRoot")}
+
+        def gh(*args, **_):
+            path = args[-1]
+            return json.dumps(snaps[int(path.rsplit("/", 1)[1])]) if "/assets/" in path else [rel("nova", 1), rel("ksun", 2)]
+        with patch.object(rc, "gh", side_effect=gh), patch.object(rc, "repo", return_value="o/r"):
+            self.assertEqual(rc.previous_release({9}, {"KernelSU-Next"})[0], "ksun")
+            self.assertEqual(rc.previous_release({9}, {"SukiSU-Ultra"})[0], "nova")
+            self.assertIsNone(rc.previous_release({11}, {"SukiSU-Ultra"}))
+            self.assertEqual(rc.previous_release({9})[0], "nova")
+
     def test_other_root_flavours_are_their_own_family(self):
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU-Next"), "android16-6.12")
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU"), "android16-6.12/KernelSU")
