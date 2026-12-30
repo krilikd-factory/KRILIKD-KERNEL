@@ -51,6 +51,8 @@ def run(action, **env):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         (tmp / "bin").mkdir()
+        (tmp / ".github").mkdir()
+        (tmp / ".github/sukisu.json").write_text('{"interface": 7}', encoding="utf-8")
         for name, text in (("gh", GH), ("curl", CURL)):
             (tmp / "bin" / name).write_text(text, encoding="utf-8")
             (tmp / "bin" / name).chmod(0o755)
@@ -110,6 +112,15 @@ class ReleaseFallback(unittest.TestCase):
                       REL_JSON=release("m-arm64-v8a-release.apk", "m-x86_64-release.apk", "m-armeabi-v7a-release.apk"))
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual([a["apk"] for a in apks], ["m-arm64-v8a-release.apk"])
+
+    def test_interface_7_never_ships_the_3_0_0_manager(self):
+        rec = [{"flavor": "sukisu-ultra", "owner": "SukiSU-Ultra", "repo": "SukiSU-Ultra", "source": "release",
+                "run_id": None, "stock": KERNEL, "want": "", "note": "release"}]
+        for tag, count in (("v3.0.0", 0), ("v3.0.1", 1)):
+            rel = json.loads(release("m-arm64-v8a-release.apk")) | {"tag_name": tag}
+            p, apks = run("list-manager-apks", MANAGER_LIST=json.dumps(rec), REL_JSON=json.dumps(rel))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(len(apks), count, tag)
 
 
 if __name__ == "__main__":

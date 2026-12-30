@@ -1,5 +1,6 @@
 """The version number and safe mode corrections for SukiSU's builtin branch."""
 import importlib.util
+import json
 import pathlib
 import subprocess
 import sys
@@ -51,6 +52,18 @@ class SukisuBuiltinFixesTest(unittest.TestCase):
         self.assertEqual(mod.patch_version(text), (text, "already_applied"))
         newer = MAKEFILE.replace(":= 4001", ":= 996")
         self.assertEqual(mod.patch_version(newer), (newer, "not_needed"))
+
+    def test_interface_7_reports_the_driver_it_carries(self):
+        text, _ = mod.patch_version(MAKEFILE + mod.OLD_TAG, 7)
+        self.assertIn("KSU_VERSION     := 35198\n", text)
+        self.assertIn("VERSION_TAG     := 3.0.1\n", text)
+
+    def test_interface_7_patch_is_complete(self):
+        self.assertEqual(json.loads(mod.CONFIG.read_text())["interface"], 7)
+        patch = mod.DRIVER_7.read_text()
+        self.assertIn("+DECLARE(__u32, KERNEL_SU_UAPI_VERSION, 7);", patch)
+        for name in ("GET_UID_POLICY_SNAPSHOT", "GET_UID_POLICY_EVENT_FD"):
+            self.assertIn(f"+        .cmd = KSU_IOCTL_{name},", patch)
 
     def test_drift_fails_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:

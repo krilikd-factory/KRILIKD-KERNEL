@@ -45,6 +45,13 @@ runs:
               curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
                 -H "Authorization: Bearer ${GH_TOKEN}" \
                 "https://api.github.com/repos/${OWNER}/${REPO}/releases/latest" > rel.json
+              # A SukiSU driver with interface 7 does not work with the 3.0.0 manager: ship none
+              # rather than a wrong one, until upstream releases 3.0.1 here.
+              if [ "$REPO" = "SukiSU-Ultra" ] && [ "$(jq -r .tag_name rel.json)" = "v3.0.0" ] &&
+                 [ "$(jq -r .interface "${GITHUB_WORKSPACE:-$OLDPWD}/.github/sukisu.json" 2>/dev/null)" = "7" ]; then
+                echo "::warning::SukiSU driver interface 7 needs a 3.0.1 manager, the 3.0.0 release is not attached"
+                exit 0
+              fi
               # A release split per ABI (SukiSU Nova 3.0.0): only arm64-v8a, all our devices.
               for URL in $(jq -r '[.assets[] | select(.name | (endswith(".apk") and (test("debug"; "i") | not)))]
                   | if any(.[]; .name | contains("arm64-v8a")) then map(select(.name | contains("arm64-v8a"))) else . end
