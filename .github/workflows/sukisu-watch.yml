@@ -1,0 +1,98 @@
+name: KRILIKD · SukiSU watch
+
+# Every three hours: is there a newer SukiSU driver, manager code or released manager APK than the
+# kernels ship? Each find goes to the owner's private chat once, with the APK when upstream
+# published one. The kernels themselves are built by update-check.yml.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: 'Send the find to the owner (off = only the run summary)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sukisu-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Look
+        id: look
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/sukisu_watch.py --json watch.json --text watch.html
+          cat watch.json >> "$GITHUB_STEP_SUMMARY"
+          echo "fingerprint=$(jq -r .fingerprint watch.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Was it already sent?
+        id: sent
+        if: steps.look.outputs.fingerprint != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: watch.json
+          key: sukisu-watch-${{ steps.look.outputs.fingerprint }}
+          lookup-only: true
+
+      - name: Tell the owner
+        id: tell
+        if: >-
+          steps.look.outputs.fingerprint != '' && steps.sent.outputs.cache-hit != 'true' &&
+          (github.event_name == 'schedule' || inputs.send)
+        env:
+          TG_TOKEN: ${{ secrets.KRILIKD_TG_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+          TG_OWNER: ${{ secrets.KRILIKD_TG_OWNER }}
+          TG_GROUP: '@KRILIKD'
+        run: |
+          set -euo pipefail
+          [ -n "$TG_TOKEN" ] || { echo "::error::No Telegram bot token."; exit 1; }
+          api="https://api.telegram.org/bot${TG_TOKEN}"
+          owner="$(bash .github/scripts/tg_owner.sh)"
+          [ -n "$owner" ] || { echo "::error::No owner chat id."; exit 1; }
+          echo "::add-mask::$owner"
+          tg() {
+            local method="$1" r; shift
+            r="$(curl -s --retry 3 --form-string chat_id="$owner" "$@" "$api/$method")"
+            jq -e '.ok == true' >/dev/null 2>&1 <<< "$r" && return 0
+            echo "::error::Telegram $method: $(jq -r '.description // "?"' <<< "$r" 2>/dev/null)"
+            return 1
+          }
+          # The APK is checked before anything is said: the kernels trust SukiSU's own key alone.
+          url="$(jq -r '.apk.url // empty' watch.json)"
+          if [ -n "$url" ]; then
+            name="$(jq -r .apk.name watch.json)"
+            [[ "$name" =~ ^[A-Za-z0-9._-]+\.apk$ && "$url" == https://github.com/SukiSU-Ultra/SukiSU-Ultra/releases/download/* ]] ||
+              { echo "::error::unexpected APK address"; exit 1; }
+            mkdir -p apk
+            curl -fsSL --retry 3 -o "apk/$name" "$url"
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+            "$signer" verify --print-certs "apk/$name" > certs
+            [ "$(grep -c 'certificate SHA-256 digest' certs)" = 1 ] &&
+              grep -q 'SHA-256 digest: 947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef' certs ||
+              { echo "::error::$name is not signed with the SukiSU key"; exit 1; }
+          fi
+          tg sendMessage --form-string parse_mode=HTML --form-string 'link_preview_options={"is_disabled":true}' \
+            --form-string text="$(cat watch.html)"
+          [ -z "$url" ] || tg sendDocument -F document=@"apk/$name"
+
+      - name: Remember it
+        if: steps.tell.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: watch.json
+          key: sukisu-watch-${{ steps.look.outputs.fingerprint }}

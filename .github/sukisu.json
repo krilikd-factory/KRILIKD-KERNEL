@@ -1,4 +1,10 @@
 {
   "note": "SukiSU interface the kernel speaks. 6: the builtin branch as it is, for the released manager 3.0.0. 7: with .github/patches/sukisu/driver_uapi7.patch, for a 3.0.1 manager. Kernel and manager must match, so change both together.",
-  "interface": 7
+  "interface": 7,
+  "seen_note": "What sukisu-watch.yml already knows: the newest builtin driver commit and the manager version code. Raise both when the kernels take a newer one.",
+  "seen": {
+    "driver": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
+    "driver_date": 1797505525,
+    "manager": 35207
+  }
 }
