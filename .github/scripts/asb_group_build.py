@@ -333,7 +333,7 @@ DEVICE_NAMES = {TARGET_ORDER[0]: ("OnePlus 15/15R", "6.12.69"), TARGET_ORDER[1]:
                 TARGET_ORDER[7]: ("OnePlus 15R · No Root (для Magisk)", "6.12.69")}
 # What a reader must know about a kernel before flashing it, after its status in the device list.
 DEVICE_NOTES = {TARGET_ORDER[3]: "только OnePlus 12; на 13R и Ace 5 не загружается",
-                TARGET_ORDER[4]: "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157) — на OnePlus 12 ещё не проверено, нужен тест; второй вариант, если GKI-ядро выше не пошло",
+                TARGET_ORDER[4]: "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157); второй вариант, если GKI-ядро выше не пошло",
                 TARGET_ORDER[5]: "собрано из исходников OnePlus для 13R",
                 TARGET_ORDER[6]: "собрано из исходников OnePlus 13R (та же плата) для Ace 5 (PKG110)",
                 TARGET_ORDER[7]: "без root: прошейте ядро, затем установите или пропатчите Magisk как обычно"}

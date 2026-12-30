@@ -172,11 +172,10 @@ class GroupBuildTests(unittest.TestCase):
                 text = next(a for c in calls if c[0] == "curl" and c[-1].endswith("/sendMessage")
                             for a in c if a.startswith("text="))
                 self.assertIn("<b>OnePlus 13R (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI", text)
-                self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — ✅ собрано и проверено в CI, загрузку проверьте у себя · "
+                self.assertIn("<b>OnePlus 12 (AOSP GKI)</b> · 6.1.157 — ✅ собрано и проверено в CI · "
                               "только OnePlus 12; на 13R и Ace 5 не загружается", text)
-                self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI, загрузку проверьте у себя · "
-                              "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157) — "
-                              "на OnePlus 12 ещё не проверено, нужен тест", text)
+                self.assertIn("<b>OnePlus 12 (OnePlus source)</b> · 6.1.157 — ✅ собрано и проверено в CI · "
+                              "OnePlus 12: собрано из исходников OnePlus для SM8650 (ветка 13R, 6.1.157)", text)
                 self.assertIn("<b>OnePlus 15R · No Root (для Magisk)</b> · 6.12.69", text)
                 self.assertIn("без root: прошейте ядро, затем установите или пропатчите Magisk как обычно", text)
                 self.assertLess(text.index("OnePlus 12 (AOSP GKI)</b>"), text.index("OnePlus 12 (OnePlus source)</b>"))
