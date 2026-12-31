@@ -1,0 +1,51 @@
+name: KRILIKD · Post the SukiSU Nova themes
+
+# One compact message in the kernel topic of the group: docs/themes/telegram.jpg with the words of
+# docs/themes/TELEGRAM_POST.html and download buttons. Each run posts once more, so it is not retried.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: themes-topic
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.KRILIKD_TG_TOKEN }}
+      TG_CHAT: '@KRILIKD'
+      TG_TOPIC: ${{ secrets.ASB_KERNEL_TOPIC_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/themes
+      - name: Post
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "$TG_TOKEN" ] || { echo "::error::No Telegram bot token."; exit 1; }
+          [[ "$TG_TOPIC" =~ ^[0-9]+$ ]] || { echo "::error::No kernel topic id."; exit 1; }
+          raw="https://github.com/$GITHUB_REPOSITORY/raw/main/docs/themes"
+          for name in Material Miuix; do
+            curl -sSfL --retry 3 -o /dev/null "$raw/KRILIKD-FACTORY-$name.sukisu"
+          done
+          buttons="$(jq -nc --arg raw "$raw" '{inline_keyboard: [[
+            {text: "⬇️ Material", url: ($raw + "/KRILIKD-FACTORY-Material.sukisu")},
+            {text: "⬇️ Miuix", url: ($raw + "/KRILIKD-FACTORY-Miuix.sukisu")}]]}')"
+          reply="$(curl -sS --max-time 120 \
+            --form-string chat_id="$TG_CHAT" --form-string message_thread_id="$TG_TOPIC" \
+            --form-string parse_mode=HTML --form-string caption="$(cat docs/themes/TELEGRAM_POST.html)" \
+            --form-string reply_markup="$buttons" --form photo=@docs/themes/telegram.jpg \
+            "https://api.telegram.org/bot${TG_TOKEN}/sendPhoto")"
+          jq -e '.ok == true' >/dev/null 2>&1 <<< "$reply" || {
+            echo "::error::Telegram: $(jq -r '"\(.error_code // "?") \(.description // "?")"' <<< "$reply" 2>/dev/null || echo 'unreadable answer')"
+            exit 1
+          }
+          echo "Posted: message $(jq -r .result.message_id <<< "$reply")"
