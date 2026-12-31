@@ -179,7 +179,7 @@ class BorePorts(unittest.TestCase):
     def test_fair_only_on_the_sublevel_its_patch_was_made_for(self):
         full, plain = "Perf+BORE+ADIOS+FAIR", "Perf+BORE+ADIOS"
         for version, level, main, ports in (
-                ("6.12.x-android16", "2026-03", full, plain), ("6.12.x-android16", "2025-09", plain, plain),
+                ("6.12.x-android16", "2026-03", full, plain), ("6.12.x-android16", "2025-09", full, plain), ("6.12.x-android16", "2025-12", plain, plain),
                 ("6.6.x-android15", "2026-01", full, full), ("6.6.x-android15", "2025-12", plain, plain),
                 ("6.1.x-android14", "2025-12", full, full), ("6.1.x-android14", "2026-01", plain, plain),
                 ("All", "2026-03", full, plain)):

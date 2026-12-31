@@ -11,7 +11,7 @@ GitHub release with the files and the "What changed since the previous release" 
 **Security fixes in every kernel, SukiSU Nova 3.0.1.**
 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR**
-- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS **+ FAIR**
 - **OnePlus 13 / 13T / Ace 6**: `6.6.118-android15` (2026-01), **BORE + ADIOS + FAIR**
 - **OnePlus 12**: `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, AOSP GKI
 - **OnePlus 12**: `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, **OnePlus source** (13R branch, same board)

@@ -19,6 +19,8 @@ runs:
           6.12|6.6|6.1) ;;
           *) echo "fair-sultan is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
         esac
+        SUBLEVEL="$(sed -n 's/^SUBLEVEL = //p' "${{ github.workspace }}/kernel/common/Makefile")"
+        [ "$KERNEL_VERSION.$SUBLEVEL" != 6.12.38 ] || KERNEL_VERSION=6.12.38
         PATCH="${{ github.action_path }}/patches/0001-linux${KERNEL_VERSION}-fair-sultan.patch"
         echo "fair-sultan patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"
         bash "${{ github.workspace }}/.github/scripts/fair_sultan_apply.sh" "${{ github.workspace }}/kernel/common" "$PATCH"

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / ".github/actions/fair-sultan/patches"
 PATCHES = {
     12: "05576e1b304836be3f50ab908394787e7e2c6bc3cf8925deeadef738feed7880",
+    "12.38": "26e32645c94cb9d2ec1e7a7020f9a765c1f8e3ebc1ddbe49492a22eb93c24546",
     6: "4e0876bd5bf7a815faad03c1ce8ed3794a7ceaf10ba6bb0f3d9d41daa1d22508",
     1: "af68a70f3e881c486b14f99e31966b6513f69bab54809f2d0b4971f84c119acb",
 }
@@ -54,7 +55,8 @@ class FairSultan(unittest.TestCase):
 
     def test_apply_rejects_another_kernel_before_touching_tree(self):
         for level, patch, message in ((18, 12, "wired for Linux 6.12, 6.6 and 6.1 only"), (6, 1, "is not the patch for 6.6"),
-                                      (1, 12, "is not the patch for 6.1"), (12, 6, "is not the patch for 6.12")):
+                                      (1, 12, "is not the patch for 6.1"), (12, 6, "is not the patch for 6.12"),
+                                      ("12\nSUBLEVEL = 38", 12, "is not the patch for 6.12.38"), ("12\nSUBLEVEL = 69", "12.38", "is not the patch for 6.12")):
             with self.subTest(level=level, patch=patch), tempfile.TemporaryDirectory() as td:
                 tree = Path(td)
                 (tree / "kernel" / "sched").mkdir(parents=True)

@@ -343,7 +343,7 @@ DEVICE_NOTES = {TARGET_ORDER[2]: "одно GKI-ядро для трёх теле
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
-                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "FAIR": "FAIR scheduler (кроме 6.12.38)", "Re-Kernel": "Re-Kernel",
+                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "FAIR": "FAIR scheduler", "Re-Kernel": "Re-Kernel",
                  "ASB wakeup blocker": "ASB wakeup blocker", "SDP900": "SDP 900 mA", "KRILIKD exec gate": "KRILIKD exec gate"}
 
 

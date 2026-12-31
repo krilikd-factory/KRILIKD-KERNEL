@@ -149,7 +149,7 @@ on:
         type: boolean
         default: true
       use_perf:
-        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS (6.12, 6.6, 6.1); bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental; 6.12.69, 6.6.118, 6.1.157; other sublevels build without FAIR); false = none"
+        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS (6.12, 6.6, 6.1); bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental; 6.12.69, 6.12.38, 6.6.118, 6.1.157; other sublevels build without FAIR); false = none"
         type: choice
         options:
           - "true"
@@ -692,11 +692,11 @@ jobs:
               esac
             fi
             # FAIR (Sultan sched/fair + PELT) has one patch per kernel, made for one sublevel:
-            # 6.12.69 (os_patch_level 2026-03), 6.6.118 (2026-01), 6.1.157 (2025-12). Elsewhere the
+            # 6.12.69 (os_patch_level 2026-03), 6.12.38 (2025-09), 6.6.118 (2026-01), 6.1.157 (2025-12). Elsewhere the
             # fair.c context differs: keep BORE+ADIOS there and drop only FAIR.
             if [ "$F_FAIR" = "true" ]; then
               case "${{ inputs.kernel_build_version }}/${{ inputs.os_patch_level }}" in
-                6.12.x-android16/2026-03|All/2026-03) ;;
+                6.12.x-android16/2026-03|6.12.x-android16/2025-09|All/2026-03) ;;
                 6.6.x-android15/2026-01|6.1.x-android14/2025-12) FAIR_66_61=true ;;
                 *)
                   echo "::notice::No FAIR patch for ${{ inputs.kernel_build_version }} at ${{ inputs.os_patch_level }}; building with BORE+ADIOS, no FAIR"

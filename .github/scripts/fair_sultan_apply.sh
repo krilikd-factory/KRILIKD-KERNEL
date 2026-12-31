@@ -14,6 +14,8 @@ cd "$COMMON"
 grep -q '^VERSION = 6$' Makefile && grep -qE '^PATCHLEVEL = (12|6|1)$' Makefile \
   || die "fair-sultan is wired for Linux 6.12, 6.6 and 6.1 only"
 LINUX="6.$(sed -n 's/^PATCHLEVEL = //p' Makefile)"
+# 6.12.38 has its own patch: its fair.c still counts h_nr_running.
+[ "$LINUX.$(sed -n 's/^SUBLEVEL = //p' Makefile)" != 6.12.38 ] || LINUX=6.12.38
 case "$(basename "$PATCH")" in
   *"linux$LINUX-"*) ;;
   *) die "$(basename "$PATCH") is not the patch for $LINUX" ;;

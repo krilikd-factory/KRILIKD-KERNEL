@@ -588,7 +588,7 @@ class PublishRunsTests(unittest.TestCase):
             caption = self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova, edits=edits)[0]
         self.assertIn("SukiSU Nova · 4K", caption)
         self.assertNotIn("KernelSU-Next", caption)
-        self.assertIn("FAIR scheduler (кроме 6.12.38)", caption)
+        self.assertIn("FAIR scheduler", caption)
         self.assertEqual(caption.count("собрано и проверено в CI"), 7)
         self.assertEqual(caption.count("собрано и проверено в CI · BORE + ADIOS + FAIR · "), 5, "6.6 and the four 6.1 kernels")
         flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
