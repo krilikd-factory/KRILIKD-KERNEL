@@ -575,7 +575,11 @@ def publish_group():
             links.append(f'<a href="https://github.com/{repo}/actions/runs/{entry["run_id"]}">{html.escape(label)}</a>')
             status = ("✅ загрузка проверена на устройстве" if entry.get("device_checked")
                       else "✅ собрано и проверено в CI")
-            note = (" · " + html.escape(DEVICE_NOTES[target])) if target in DEVICE_NOTES else ""
+            notes = [DEVICE_NOTES[target]] if target in DEVICE_NOTES else []
+            # The settings line below speaks for 6.12; say it here for the kernels that have BORE alone.
+            if (entry.get("features") or {}).get("use_perf") == "bore" and not version.startswith("6.12"):
+                notes.insert(0, "BORE")
+            note = "".join(" · " + html.escape(n) for n in notes)
             devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}{note}")
         gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")
         # What changed since the previous GitHub release (same data as the release notes).

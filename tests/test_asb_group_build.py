@@ -590,6 +590,7 @@ class PublishRunsTests(unittest.TestCase):
         self.assertNotIn("KernelSU-Next", caption)
         self.assertIn("FAIR scheduler (6.12.69)", caption)
         self.assertEqual(caption.count("собрано и проверено в CI"), 7)
+        self.assertEqual(caption.count("собрано и проверено в CI · BORE · "), 5, "6.6 and the four 6.1 kernels")
         flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
         self.assertIn("🧩 SukiSU Nova", flat)
         with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
