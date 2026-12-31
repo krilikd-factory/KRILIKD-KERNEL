@@ -564,16 +564,16 @@ jobs:
           sublevel: ${{ steps.extract.outputs.sublevel }}
 
       - name: Integrate ASB wakeup blocker
-        if: (contains(inputs.feature_set, 'AWL') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        if: (contains(inputs.feature_set, 'AWL') || inputs.feature_set == 'All') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')
         uses: ./.github/actions/asb-wakeup-blocker
         with:
           version: ${{ inputs.version }}
 
       - name: Integrate KRILIKD /proc/net/unix hide
-        # Always on for android16-6.12 (this repo targets CPH2745/SM8850). Display-only read-path
+        # Always on for 6.12, 6.6 and 6.1 (unix_seq_show is the same there). Display-only read-path
         # patch to unix_seq_show: it is a no-op when no KriZygisk daemon socket is bound, only
         # changes what an app sees in /proc/net/unix, and takes no new lock. No alarm/call/network.
-        if: inputs.version == 'android16-6.12'
+        if: inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1'
         uses: ./.github/actions/krilikd-procnet-unix-hide
         with:
           version: ${{ inputs.version }}
@@ -585,7 +585,7 @@ jobs:
           version: ${{ inputs.version }}
 
       - name: Integrate Re-Kernel
-        if: (contains(inputs.feature_set, 'RK') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        if: (contains(inputs.feature_set, 'RK') || inputs.feature_set == 'All') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')
         uses: ./.github/actions/rekernel
         with:
           version: ${{ inputs.version }}
@@ -633,7 +633,7 @@ jobs:
           soc: ${{ fromJSON(inputs.extra_pins || '{}').soc || '' }}
 
       - name: Apply ADIOS I/O scheduler
-        if: contains(inputs.feature_set, 'ADIOS') && inputs.version == 'android16-6.12'
+        if: contains(inputs.feature_set, 'ADIOS') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')
         uses: ./.github/actions/adios
         with:
           kernel_version: ${{ inputs.kernel_version }}
@@ -888,13 +888,17 @@ jobs:
           if [[ "+${{ inputs.feature_set }}+" == *"+DS+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
             REQUIRE+=(--require container.macvlan)
           fi
+          case "${{ inputs.version }}" in
+            android14-6.1|android15-6.6|android16-6.12)
+              if [[ "+${{ inputs.feature_set }}+" == *"+RK+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
+                REQUIRE+=(--require app.rekernel)
+              fi
+              if [[ "+${{ inputs.feature_set }}+" == *"+AWL+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
+                REQUIRE+=(--require power.wakeup_blocker)
+              fi
+              ;;
+          esac
           if [ "${{ inputs.version }}" = "android16-6.12" ]; then
-            if [[ "+${{ inputs.feature_set }}+" == *"+RK+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
-              REQUIRE+=(--require app.rekernel)
-            fi
-            if [[ "+${{ inputs.feature_set }}+" == *"+AWL+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
-              REQUIRE+=(--require power.wakeup_blocker)
-            fi
             if [[ "+${{ inputs.feature_set }}+" == *"+SDP900+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
               REQUIRE+=(--require charging.sdp_900ma)
             fi

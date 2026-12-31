@@ -28,7 +28,7 @@ FEATURES = {
     "BPF": ("📊 BPF stack", "BTF, eBPF and FUSE-BPF build options"),
     "Perf": ("🚀 Performance pass", "Dry-run-checked patches plus stock-config and KMI guards"),
     "BORE": ("⏱️ BORE scheduler (experimental)", "Burst-oriented EEVDF variant with its state kept out of task_struct's layout"),
-    "ADIOS": ("🗄️ ADIOS 3.3.0 I/O scheduler", "Adaptive deadline block I/O scheduler; built in but not the unconditional default"),
+    "ADIOS": ("🗄️ ADIOS I/O scheduler", "Adaptive deadline block I/O scheduler; built in but not the unconditional default"),
     "FAIR": ("🏁 FAIR scheduler (Sultan sched/fair)", "Sultan's sched/fair rework with a 16 ms PELT half-life; composed with BORE+ADIOS, android16-6.12 sublevel 69 only"),
     "VPN": ("🕵️ VPN Hide", "Built-in driver; managed only by its own app and matching companion"),
     "USB": ("🔌 USB Arsenal", "USB gadget integration, including ISO/DVD mode where the patch fits"),
@@ -86,8 +86,8 @@ FEATURE_GUIDE = {
         "Changes how the fair scheduler (EEVDF, CFS on 6.1) picks the next task, mostly for interactive responsiveness. No battery or frame-rate gain is claimed here, and the phone's vendor scheduler still makes most placement decisions.",
         "Compilation proves nothing about boot. The 6.12 patch needed three hand ports on 6.12.69, and the same patch on another sublevel can stop the build. Boot-test and measure before relying on it."),
     "ADIOS": (
-        "Adds the reviewed ADIOS 3.3.0 block I/O scheduler beside BORE. BORE schedules CPU tasks; ADIOS schedules block requests, so their roles do not overlap. The upstream desktop-only Makefile targets were removed for Android in-tree builds.",
-        "ADIOS is intended to adapt request deadlines and batching under I/O load. No OnePlus 15/UFS latency, throughput or battery improvement is claimed without an on-device A/B against mq-deadline, kyber, bfq and none.",
+        "Adds the reviewed ADIOS block I/O scheduler beside BORE: 3.3.0 on 6.12, 4.0.0-rc1 (Bouteillepleine's port) on 6.6 and 6.1. BORE schedules CPU tasks; ADIOS schedules block requests, so their roles do not overlap. The upstream desktop-only Makefile targets were removed for Android in-tree builds.",
+        "ADIOS is intended to adapt request deadlines and batching under I/O load. No OnePlus/UFS latency, throughput or battery improvement is claimed without an on-device A/B against mq-deadline, kyber, bfq and none.",
         "CONFIG_MQ_IOSCHED_ADIOS=y only exposes the scheduler; CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=n preserves the normal kernel default. ASB may select it only after per-device runtime discovery and readback. Patch application is not boot or field validation."),
     "FAIR": (
         "Applies Sultan's sched/fair rework together with a 16 ms PELT half-life on top of BORE+ADIOS. The patch is rebased onto android16-6.12 sublevel 69 and is skipped on other 6.12 sublevels, whose fair.c context differs.",

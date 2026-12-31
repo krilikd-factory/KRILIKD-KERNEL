@@ -84,9 +84,10 @@ def feature_settings(root, family):
     power = os.environ.get("ASB_POWER_FEATURES", "all")
     if perf not in ("true", "false", "bore", "bore_adios", "bore_adios_fair") or power not in ("all", "both", "rekernel", "wakeup-blocker", "sdp-900ma", "none"):
         raise ValueError("Invalid performance or power feature selection")
-    # 6.6 and 6.1 have BORE too, but neither ADIOS nor FAIR.
-    cfg["use_perf"] = perf if family == "6.12.x-android16" else ("bore" if perf.startswith("bore") else perf)
-    cfg["power_app_features"] = power if family == "6.12.x-android16" else "none"
+    # 6.6 and 6.1 have BORE, ADIOS, Re-Kernel and the wakeup blocker too, but neither FAIR nor SDP 900 mA.
+    main_family = family == "6.12.x-android16"
+    cfg["use_perf"] = perf if main_family else {"bore_adios_fair": "bore_adios"}.get(perf, perf)
+    cfg["power_app_features"] = power if main_family else {"all": "both", "sdp-900ma": "none"}.get(power, power)
     # Opt-in KRILIKD exec gate (reviewed for all group families). main.yml is
     # at the 25-input limit, so it travels as a suffix of compatibility_patches.
     gate = os.environ.get("ASB_EXEC_GATE", "false").strip().lower() or "false"
@@ -576,9 +577,10 @@ def publish_group():
             status = ("✅ загрузка проверена на устройстве" if entry.get("device_checked")
                       else "✅ собрано и проверено в CI")
             notes = [DEVICE_NOTES[target]] if target in DEVICE_NOTES else []
-            # The settings line below speaks for 6.12; say it here for the kernels that have BORE alone.
-            if (entry.get("features") or {}).get("use_perf") == "bore" and not version.startswith("6.12"):
-                notes.insert(0, "BORE")
+            # The settings line below speaks for 6.12; say here what the other kernels have of it.
+            perf_note = {"bore": "BORE", "bore_adios": "BORE + ADIOS"}.get((entry.get("features") or {}).get("use_perf"))
+            if perf_note and not version.startswith("6.12"):
+                notes.insert(0, perf_note)
             note = "".join(" · " + html.escape(n) for n in notes)
             devices.append(f"📱 <b>{html.escape(label)}</b> · {version} — {status}{note}")
         gate = bool(sample) and sample.get("compatibility_patches", "").endswith("+exec-gate")

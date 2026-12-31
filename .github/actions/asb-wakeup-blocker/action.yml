@@ -1,9 +1,9 @@
 name: 'ASB bounded wakeup-source blocker'
-description: 'Apply the reviewed android16-6.12 exact-name wakeup blocker and enable its empty-by-default sysfs policy'
+description: 'Apply the reviewed exact-name wakeup blocker and enable its empty-by-default sysfs policy'
 
 inputs:
   version:
-    description: 'Kernel family; this reviewed patch is exclusively for android16-6.12'
+    description: 'Kernel family; reviewed for android16-6.12, android15-6.6 and android14-6.1'
     required: true
 
 runs:
@@ -14,11 +14,14 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         set -euo pipefail
-        [ "${{ inputs.version }}" = "android16-6.12" ] || {
-          echo "::error::ASB wakeup blocker has only been reviewed for android16-6.12" >&2
-          exit 1
-        }
-        PATCH_ROOT="${{ github.workspace }}/.github/patches/android16-6.12"
+        case "${{ inputs.version }}" in
+          android16-6.12|android15-6.6|android14-6.1) ;;
+          *)
+            echo "::error::ASB wakeup blocker has only been reviewed for android16-6.12, android15-6.6 and android14-6.1" >&2
+            exit 1
+            ;;
+        esac
+        PATCH_ROOT="${{ github.workspace }}/.github/patches/${{ inputs.version }}"
         python3 -I "${{ github.workspace }}/.github/scripts/asb_wakeup_blocker_apply.py" \
           --workspace "${{ github.workspace }}" \
           --tree "${{ github.workspace }}/kernel/common" \
@@ -27,7 +30,7 @@ runs:
           --output "${{ github.workspace }}/asb-wakeup-blocker-provenance.json" \
           --log "${{ github.workspace }}/asb-wakeup-blocker-preflight.log"
         SUBLEVEL="$(sed -n 's/^SUBLEVEL = //p' Makefile | head -n1)"
-        PATCH="$PATCH_ROOT/asb-wakeup-blocker-6.12.${SUBLEVEL}.patch"
+        PATCH="$PATCH_ROOT/asb-wakeup-blocker-6.$(sed -n 's/^PATCHLEVEL = //p' Makefile | head -n1).${SUBLEVEL}.patch"
         grep -Fqx 'obj-$(CONFIG_ASB_WAKEUP_BLOCKER)	+= asb_wakeup_blocker.o' drivers/base/power/Makefile
         [ "$(grep -c 'asb_wakeup_source_blocked(ws->name)' drivers/base/power/wakeup.c)" -eq 2 ]
         grep -Fq 'config ASB_WAKEUP_BLOCKER' drivers/Kconfig

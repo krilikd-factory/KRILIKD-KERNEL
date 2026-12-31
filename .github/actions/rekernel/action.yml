@@ -3,7 +3,7 @@ description: 'Fetch an exact Sakion-Team/Re-Kernel commit and integrate LKM-Sour
 
 inputs:
   version:
-    description: 'Kernel family; reviewed integration is exclusively for android16-6.12'
+    description: 'Kernel family; reviewed for android16-6.12, android15-6.6 and android14-6.1'
     required: true
   commit:
     description: 'Exact full Re-Kernel Git commit'
@@ -16,10 +16,13 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        [ "${{ inputs.version }}" = "android16-6.12" ] || {
-          echo "::error::Re-Kernel built-in integration has only been reviewed for android16-6.12" >&2
-          exit 1
-        }
+        case "${{ inputs.version }}" in
+          android16-6.12|android15-6.6|android14-6.1) ;;
+          *)
+            echo "::error::Re-Kernel built-in integration has only been reviewed for android16-6.12, android15-6.6 and android14-6.1" >&2
+            exit 1
+            ;;
+        esac
         WANT="${{ inputs.commit }}"
         [[ "$WANT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Re-Kernel requires a full lowercase commit SHA" >&2; exit 1; }
         rm -rf "$RUNNER_TEMP/rekernel"

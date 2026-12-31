@@ -377,6 +377,27 @@ class KernelFeatureIntegrationTest(unittest.TestCase):
                               "run 118092223994: rule->blocked was used without a struct member")
                 self.assertEqual(driver.count("rule->blocked"), 3)
 
+    def test_wakeup_patches_for_66_and_61_carry_the_same_driver(self):
+        def new_files(path):
+            text = path.read_text()
+            return text[text.index("diff --git a/drivers/base/power/asb_wakeup_blocker.c"):]
+        patches = ROOT / ".github/patches"
+        base = new_files(patches / "android16-6.12/asb-wakeup-blocker-6.12.69.patch")
+        for family, name in (("android15-6.6", "6.6.118"), ("android14-6.1", "6.1.157")):
+            patch = patches / family / f"asb-wakeup-blocker-{name}.patch"
+            self.assertEqual(new_files(patch), base)
+            self.assertEqual(patch.read_text().count("+\tif (!ws || asb_wakeup_source_blocked(ws->name))"), 2)
+            with tempfile.TemporaryDirectory() as d:
+                tree = Path(d) / "kernel/common"; tree.mkdir(parents=True)
+                major, minor, sub = name.split(".")
+                (tree / "Makefile").write_text(f"VERSION = {major}\nPATCHLEVEL = {minor}\nSUBLEVEL = {int(sub) + 1}\n")
+                result = subprocess.run([
+                    sys.executable, "-I", str(SCRIPTS / "asb_wakeup_blocker_apply.py"), "--workspace", d,
+                    "--tree", str(tree), "--family", family, "--patch-root", str(patch.parent),
+                    "--output", str(Path(d) / "p.json"), "--log", str(Path(d) / "p.log")],
+                    text=True, capture_output=True, check=False)
+                self.assertNotEqual(result.returncode, 0, "an unreviewed sublevel stops the build")
+
     def test_wakeup_unknown_sublevel_and_source_drift_fail_before_changes(self):
         patch_root = ROOT / ".github/patches/android16-6.12"
         for sublevel, drift in ((93, False), (92, True)):

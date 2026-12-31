@@ -149,7 +149,7 @@ on:
         type: boolean
         default: true
       use_perf:
-        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
+        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS (6.12, 6.6, 6.1); bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
         type: choice
         options:
           - "true"
@@ -159,7 +159,7 @@ on:
           - bore_adios_fair
         default: bore_adios
       power_app_features:
-        description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (android16-6.12; all = three, both = first two)"
+        description: "Re-Kernel / ASB wakeup blocker (6.12, 6.6, 6.1) / SDP 900 mA (6.12 only); all = three, both = first two"
         type: choice
         options:
           - all
@@ -226,7 +226,7 @@ jobs:
       usb_arsenal_commit: ${{ steps.resolve.outputs.usb_arsenal_commit }}
       extra_pins: ${{ steps.resolve.outputs.extra_pins }}
       effective_os_patch_level: ${{ steps.resolve.outputs.effective_os_patch_level }}
-      # 6.12 takes feature_set (BORE, ADIOS, FAIR), 6.6 and 6.1 feature_set_bore (BORE alone),
+      # 6.12 takes feature_set (BORE, ADIOS, FAIR), 6.6 and 6.1 feature_set_bore (BORE and ADIOS),
       # the families without a BORE port feature_set_no_bore.
       feature_set: ${{ steps.features.outputs.feature_set }}
       feature_set_no_bore: ${{ steps.features.outputs.feature_set_no_bore }}
@@ -680,12 +680,12 @@ jobs:
               *) echo "Unsupported use_perf selection" >&2; exit 2 ;;
             esac
             # The dispatch default is bore_adios. BORE goes into every family that has a port (6.12,
-            # 6.6, 6.1); ADIOS and FAIR stay with 6.12. Any other kernel version left on the default
+            # 6.6, 6.1), ADIOS with it; FAIR stays with 6.12. Any other kernel version left on the default
             # falls back to the reviewed perf patches instead of failing the run.
             if [ "$F_BORE" = "true" ]; then
               case "${{ inputs.kernel_build_version }}" in
                 6.12.x-android16|All) ;;
-                6.6.x-android15|6.1.x-android14) F_ADIOS=false; F_FAIR=false; F_SCHEDUTIL=false ;;
+                6.6.x-android15|6.1.x-android14) F_FAIR=false; F_SCHEDUTIL=false ;;
                 *)
                   echo "::warning::use_perf=${{ inputs.use_perf }} has no BORE port for ${{ inputs.kernel_build_version }}; building with use_perf=true"
                   F_BORE=false; F_ADIOS=false; F_FAIR=false; F_SCHEDUTIL=false ;;
@@ -744,10 +744,10 @@ jobs:
           FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//FAIR+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//SCHEDUTIL+/}"
-          # 6.6 and 6.1: BORE without the 6.12-only parts.
-          FEATURES_BORE="${FEATURES//ADIOS+/}"
-          FEATURES_BORE="${FEATURES_BORE//FAIR+/}"
+          # 6.6 and 6.1: everything but the 6.12-only parts (FAIR, schedutil, SDP 900 mA).
+          FEATURES_BORE="${FEATURES//FAIR+/}"
           FEATURES_BORE="${FEATURES_BORE//SCHEDUTIL+/}"
+          FEATURES_BORE="${FEATURES_BORE//SDP900+/}"
           echo "feature_set_bore=${FEATURES_BORE%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set_no_bore=${FEATURES_NO_BORE%+}" >> "$GITHUB_OUTPUT"
@@ -1273,7 +1273,7 @@ jobs:
     uses: ./.github/workflows/prepare.yml
     with:
       config_file: .github/config/android16-6.12.json
-      # The only family with ADIOS and FAIR; 6.6 and 6.1 get BORE alone (feature_set_bore).
+      # The only family with FAIR and SDP 900 mA; 6.6 and 6.1 take feature_set_bore.
       feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
       susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}

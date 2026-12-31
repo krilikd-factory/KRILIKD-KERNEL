@@ -1,9 +1,9 @@
 name: 'Apply ADIOS I/O Scheduler'
-description: 'Apply reviewed ADIOS 3.3.0 to android16-6.12 without making it the unconditional default'
+description: 'Apply reviewed ADIOS (3.3.0 on android16-6.12, 4.0.0-rc1 on android15-6.6 and android14-6.1) without making it the unconditional default'
 
 inputs:
   kernel_version:
-    description: 'Kernel version; only 6.12 is wired'
+    description: 'Kernel version; 6.12, 6.6 and 6.1 are wired'
     required: true
 
 runs:
@@ -15,8 +15,13 @@ runs:
         KERNEL_VERSION: ${{ inputs.kernel_version }}
       run: |
         set -euo pipefail
-        [ "$KERNEL_VERSION" = "6.12" ] || { echo "ADIOS is wired for 6.12 only (got $KERNEL_VERSION)" >&2; exit 1; }
-        PATCH="${{ github.action_path }}/patches/0001-linux6.12-ADIOS-3.3.0.patch"
+        case "$KERNEL_VERSION" in
+          6.12) FILE=0001-linux6.12-ADIOS-3.3.0.patch ;;
+          6.6)  FILE=adios-4.0.0-rc1-android15-6.6.patch ;;
+          6.1)  FILE=adios-4.0.0-rc1-android14-6.1.patch ;;
+          *) echo "ADIOS is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
+        esac
+        PATCH="${{ github.action_path }}/patches/$FILE"
         echo "ADIOS patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"
         bash "${{ github.workspace }}/.github/scripts/adios_apply.sh" "${{ github.workspace }}/kernel/common" "$PATCH"
 

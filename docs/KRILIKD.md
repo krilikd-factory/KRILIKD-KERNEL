@@ -230,7 +230,7 @@ DroidSpaces по-прежнему может быть выбран, но его 
 
 ## Что в ядре по умолчанию
 
-KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, CAKE, IP sets, NAT, …), DroidSpaces, NTSync, Ptrace‑fix, Unicode‑fix, BTF/eBPF/FUSE‑BPF, Performance (TOP), **VPN Hide**, **USB Arsenal**. Для `android16-6.12` также доступны отключаемые **Re-Kernel (`RK`)** и **ASB wakeup blocker (`AWL`)**; в `All` они включены, а соответствующие inputs основного workflow по умолчанию включены.
+KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, CAKE, IP sets, NAT, …), DroidSpaces, NTSync, Ptrace‑fix, Unicode‑fix, BTF/eBPF/FUSE‑BPF, Performance (TOP), **VPN Hide**, **USB Arsenal**. Для `android16-6.12`, `android15-6.6` и `android14-6.1` также доступны отключаемые **Re-Kernel (`RK`)** и **ASB wakeup blocker (`AWL`)**; в `All` они включены, а соответствующие inputs основного workflow по умолчанию включены.
 
 ### VPN Hide (встроенный)
 
@@ -249,7 +249,7 @@ KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, C
 
 `RK` скачивает только точный полный commit официального [Sakion-Team/Re-Kernel](https://github.com/Sakion-Team/Re-Kernel), встраивает `LKM-Source` как `drivers/rekernel` и включает Generic Netlink/network events. Commit и digest исходников попадают в Pins/BuildInfo; known-good сохраняет Re-Kernel pin. Это канал binder/signal/network events для совместимых сторонних «заморозчиков», а не собственный freezer ASB и не доказательство, что конкретное приложение уже умеет с ним работать.
 
-`AWL` применяет отдельный reviewed patch только к `android16-6.12`. Он добавляет root-only `/sys/kernel/asb_wakeup/blocklist` (`add NAME`, `del NAME`, `clear`) и read-only `/sys/kernel/asb_wakeup/blocked_events`. Разрешены максимум 16 точных printable-ASCII имён длиной 1–63 байта, без пробелов, путей, glob/regex и правил по умолчанию. Пустой список не добавляет работы в hot path благодаря static key; уже удерживаемые блокировки принудительно не снимаются. ASB применяет только явный список пользователя, сверяет readback и очищает частично применённый список при ошибке, Safe mode и удалении.
+`AWL` применяет отдельный reviewed patch к `android16-6.12`, `android15-6.6` (6.6.118) и `android14-6.1` (6.1.157). Он добавляет root-only `/sys/kernel/asb_wakeup/blocklist` (`add NAME`, `del NAME`, `clear`) и read-only `/sys/kernel/asb_wakeup/blocked_events`. Разрешены максимум 16 точных printable-ASCII имён длиной 1–63 байта, без пробелов, путей, glob/regex и правил по умолчанию. Пустой список не добавляет работы в hot path благодаря static key; уже удерживаемые блокировки принудительно не снимаются. ASB применяет только явный список пользователя, сверяет readback и очищает частично применённый список при ошибке, Safe mode и удалении.
 
 Выбранные `NET`, `RK` и `AWL` проходят fail-closed проверку **финального resolved `.config`**: если CAKE, любой обязательный IP set/`NETFILTER_XT_SET`, Re-Kernel или blocker исчезли после Kconfig resolution, сборка останавливается. Requested config lines сами по себе доказательством не считаются.
 
@@ -342,8 +342,9 @@ Resolver раскрывает choices в прежние feature flags; release-n
 | BBG | применяется | `security/` совпадает с AOSP; защита boot выключена по умолчанию (`BBG_BLOCK_BOOT=n`) |
 | exec gate (6.1) | применяется | `krilikd_exec_gate_apply.py` на файлах 13R: `status: applied` |
 | KRILIKD caps | применяется | `krilikd_caps_apply.py`: `status: applied` |
-| BORE / ADIOS | не для 6.1 | интеграция только для 6.12; `use_perf=bore_adios` на 6.1 сам переходит в `true` с предупреждением |
-| Re-Kernel / wakeup blocker / SDP 900 mA | не для 6.1 | шаги идут только на 6.12; для 6.1 ставь `power_app_features=none`, чтобы метка сборки не обещала их |
+| BORE / ADIOS | применяются | BORE 7.0.6 и ADIOS 4.0.0-rc1 (порты Bouteillepleine); `git apply --check` чистый и на AOSP, и на 13R |
+| Re-Kernel / wakeup blocker | применяются | `wakeup.c` и `Makefile` совпадают с AOSP 6.1.157; пять vendor hooks Re-Kernel экспортированы в обоих деревьях |
+| SDP 900 mA | не для 6.1 | шаг идёт только на 6.12 |
 | ntsync | применяется | файлы совпадают с AOSP |
 | vpnhide | применяется | все 13 файлов `android14-6.1` из правил vpnhide v1.3.1 совпадают с AOSP |
 | USB Arsenal | как на AOSP, не проверено патчами | `f_mass_storage.*` и `storage_common.*` совпадают, `drivers/usb/gadget/composite.c` у OnePlus другой; неподходящий патч шаг сам пропускает с предупреждением |
@@ -405,7 +406,7 @@ Android на user-сборках не монтирует debugfs, поэтому
 | `.github/scripts/kernel_capability_report.py` | build-time capability report и fail-closed `--require` для выбранных final-config features |
 | `.github/scripts/op15_config_guard.py` | обязательная проверка пяти символов политики OnePlus 15 в final `.config` |
 | `.github/actions/rekernel/action.yml` | exact-commit интеграция Re-Kernel и provenance |
-| `.github/actions/asb-wakeup-blocker/action.yml` + `.github/patches/android16-6.12/asb-wakeup-blocker.patch` | reviewed blocker integration и пустой по умолчанию sysfs policy |
+| `.github/actions/asb-wakeup-blocker/action.yml` + `.github/patches/<family>/asb-wakeup-blocker-<version>.patch` | reviewed blocker integration и пустой по умолчанию sysfs policy |
 | `.github/actions/oplus-sdp-900ma/action.yml` + `.github/patches/android16-6.12/oplus-sdp-900ma.patch` | вендоренный SDP 900 mA и проверка anchors |
 | `.github/actions/krilikd-exec-gate/action.yml` + `.github/scripts/krilikd_exec_gate_apply.py` + `.github/kernel-src/krilikd_exec_gate/` | opt-in exec gate для KriZygisk: preflight, идемпотентная интеграция, provenance |
 | `.github/scripts/device_evidence.py` | URL-only boot attestation, template и проверка полного device checklist |

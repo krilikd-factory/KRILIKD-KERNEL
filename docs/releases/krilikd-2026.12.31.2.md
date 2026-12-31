@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/SUSFS-v2.4.0-0f766e?style=for-the-badge" alt="SUSFS">
   <img src="https://img.shields.io/badge/NoMount-v2.4.1_·_922-7c3aed?style=for-the-badge" alt="NoMount v2.4.1 build 922">
   <img src="https://img.shields.io/badge/FAIR-6.12.69-e11d48?style=for-the-badge" alt="FAIR scheduler on 6.12.69">
-  <img src="https://img.shields.io/badge/BORE-all_kernels-dc2626?style=for-the-badge" alt="BORE scheduler in every kernel">
+  <img src="https://img.shields.io/badge/BORE_%2B_ADIOS-all_kernels-dc2626?style=for-the-badge" alt="BORE and ADIOS in every kernel">
   <img src="https://img.shields.io/badge/EXEC_GATE-KriZygisk-0ea5e9?style=for-the-badge" alt="Exec gate">
   <img src="https://img.shields.io/badge/PAGE_SIZE-4K-f59e0b?style=for-the-badge" alt="4K">
 </p>
@@ -20,7 +20,7 @@
 
 ## 🇬🇧 English
 
-### ⚡ KRILIKD — BORE in every kernel, SukiSU Nova 3.0.1
+### ⚡ KRILIKD — BORE and ADIOS in every kernel, SukiSU Nova 3.0.1
 
 GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next, **SUSFS** and the **KRILIKD exec gate**. SukiSU Nova is the new name of SukiSU Ultra, so the kernel files still carry `SukiSU-Ultra` in their names.
 
@@ -30,6 +30,9 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
 
 - **BORE is on by default in every kernel.** Until now only the 6.12 kernels had it. The OnePlus 13 / 13T / Ace 6 (`6.6.118`) and the OnePlus 12, 13R and Ace 5 (`6.1.157`) get BORE 7.0.6, in the port by [Bouteillepleine](https://github.com/Bouteillepleine/kernel_patches). BORE gives short, interactive work precedence over long background load.
 - **It can be turned off without flashing.** `echo 0 > /proc/sys/kernel/sched_bore` in a root shell, `1` turns it on again. After a reboot it is on.
+- **ADIOS in every kernel.** The I/O scheduler was missing on the OnePlus 13 / 13T / Ace 6, OnePlus 12, 13R and Ace 5. They get ADIOS 4.0.0-rc1, in a port by the same author. It is built in but not forced: `cat /sys/block/sda/queue/scheduler` lists it, `echo adios > /sys/block/sda/queue/scheduler` in a root shell selects it until the reboot.
+- **Re-Kernel and the ASB wakeup blocker** are now in the 6.6 and 6.1 kernels too. The blocker list is empty until you fill it.
+- **KriZygisk sockets are hidden from `/proc/net/unix`** on 6.6 and 6.1, as on 6.12.
 - **OnePlus 13 confirmed.** The `6.6.118` kernel of the previous release boots on a OnePlus 13, and recovery and fastbootd work.
 
 The two 6.12 kernels are the same files as in the previous release. If you have one of them, there is nothing to flash. SukiSU, SUSFS, NoMount, VPN Hide, Baseband Guard and DroidSpaces were already at their newest versions.
@@ -42,11 +45,11 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 |---|---|---|
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR** | ✅ built and checked in CI, boots on a OnePlus 15 |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ built and checked in CI |
-| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE** | ✅ built and checked in CI. One kernel for the three phones on the Snapdragon 8 Elite |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE**, AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE**, **OnePlus source** (13R branch, same board) | ✅ built and checked in CI — the second option if the GKI build above does not suit it |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE**, OnePlus source | ✅ built and checked in CI |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE**, OnePlus source (13R branch) | ✅ built and checked in CI |
+| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS** | ✅ built and checked in CI. One kernel for the three phones on the Snapdragon 8 Elite |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, **OnePlus source** (13R branch, same board) | ✅ built and checked in CI — the second option if the GKI build above does not suit it |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source | ✅ built and checked in CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source (13R branch) | ✅ built and checked in CI |
 
 ### 🧩 What is inside
 
@@ -62,10 +65,10 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 | 🔌 | **USB Arsenal** — USB gadget and ISO/CD-ROM modes | ✅ | ✅ | ✅ | ✅ |
 | 🚪 | **KRILIKD exec gate** | ✅ | ✅ | ✅ | ✅ |
 | ⚙️ | **BORE** scheduler | ✅ 7.0.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
-| 🗄 | **ADIOS** I/O scheduler | ✅ | — | — | — |
+| 🗄 | **ADIOS** I/O scheduler | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
 | 🏁 | **FAIR** (Sultan sched/fair + 16 ms PELT) | ✅ 6.12.69 · — 6.12.38 | — | — | — |
 | 🧮 | Small **kernfs** writes without allocation · unbound **RCU** workers | ✅ | ✅ | ✅ | ✅ |
-| 🔋 | **Re-Kernel** · **ASB wakeup blocker** (empty by default) | ✅ | — | — | — |
+| 🔋 | **Re-Kernel** · **ASB wakeup blocker** (empty by default) | ✅ | ✅ | ✅ | ✅ |
 | ⚡ | **OPLUS SDP 900 mA** — USB data-port charging limit 500 → 900 mA | ✅ | — | — | — |
 
 ### 📦 Files
@@ -102,7 +105,7 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 
 ## 🇷🇺 Русский
 
-### ⚡ KRILIKD — BORE во всех ядрах, SukiSU Nova 3.0.1
+### ⚡ KRILIKD — BORE и ADIOS во всех ядрах, SukiSU Nova 3.0.1
 
 GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, с **SUSFS** и **KRILIKD exec gate**. SukiSU Nova — новое имя SukiSU Ultra, поэтому в именах файлов ядер осталось `SukiSU-Ultra`.
 
@@ -112,6 +115,9 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 - **BORE включён по умолчанию во всех ядрах.** Раньше он был только в ядрах 6.12. OnePlus 13 / 13T / Ace 6 (`6.6.118`) и OnePlus 12, 13R, Ace 5 (`6.1.157`) получили BORE 7.0.6 в переносе [Bouteillepleine](https://github.com/Bouteillepleine/kernel_patches). BORE отдаёт коротким интерактивным задачам приоритет перед долгой фоновой нагрузкой.
 - **Его можно выключить без перепрошивки.** `echo 0 > /proc/sys/kernel/sched_bore` в root-оболочке, `1` включает снова. После перезагрузки он опять включён.
+- **ADIOS во всех ядрах.** На OnePlus 13 / 13T / Ace 6, OnePlus 12, 13R и Ace 5 этого планировщика ввода-вывода не было. Теперь там ADIOS 4.0.0-rc1 в переносе того же автора. Он встроен, но не навязан: `cat /sys/block/sda/queue/scheduler` показывает его в списке, `echo adios > /sys/block/sda/queue/scheduler` в root-оболочке включает до перезагрузки.
+- **Re-Kernel и ASB wakeup blocker** теперь есть и в ядрах 6.6 и 6.1. Список блокировщика пуст, пока вы его не заполните.
+- **Сокеты KriZygisk скрыты из `/proc/net/unix`** и на 6.6 и 6.1, как на 6.12.
 - **OnePlus 13 подтверждён.** Ядро `6.6.118` из прошлого релиза загружается на OnePlus 13, рекавери и fastbootd работают.
 
 Два ядра 6.12 — те же файлы, что и в прошлом релизе. Если у вас стоит одно из них, прошивать ничего не нужно. SukiSU, SUSFS, NoMount, VPN Hide, Baseband Guard и DroidSpaces уже были на новейших версиях.
@@ -124,11 +130,11 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 |---|---|---|
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR** | ✅ собрано и проверено в CI, загружается на OnePlus 15 |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ собрано и проверено в CI |
-| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE** | ✅ собрано и проверено в CI. Одно ядро для трёх телефонов на Snapdragon 8 Elite |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE**, AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE**, **исходники OnePlus** (ветка 13R, тот же борт) | ✅ собрано и проверено в CI — второй вариант, если GKI-сборка выше не подошла |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE**, исходники OnePlus | ✅ собрано и проверено в CI |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE**, исходники OnePlus (ветка 13R) | ✅ собрано и проверено в CI |
+| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS** | ✅ собрано и проверено в CI. Одно ядро для трёх телефонов на Snapdragon 8 Elite |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, **исходники OnePlus** (ветка 13R, тот же борт) | ✅ собрано и проверено в CI — второй вариант, если GKI-сборка выше не подошла |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, исходники OnePlus | ✅ собрано и проверено в CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, исходники OnePlus (ветка 13R) | ✅ собрано и проверено в CI |
 
 ### 🧩 Что внутри
 
@@ -144,10 +150,10 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 | 🔌 | **USB Arsenal** — режимы USB-гаджета и ISO/CD-ROM | ✅ | ✅ | ✅ | ✅ |
 | 🚪 | **KRILIKD exec gate** | ✅ | ✅ | ✅ | ✅ |
 | ⚙️ | Планировщик **BORE** | ✅ 7.0.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
-| 🗄 | I/O-планировщик **ADIOS** | ✅ | — | — | — |
+| 🗄 | I/O-планировщик **ADIOS** | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
 | 🏁 | **FAIR** (Sultan sched/fair + PELT 16 мс) | ✅ 6.12.69 · — 6.12.38 | — | — | — |
 | 🧮 | Мелкие записи **kernfs** без выделения памяти · потоки **RCU** без привязки к ядру | ✅ | ✅ | ✅ | ✅ |
-| 🔋 | **Re-Kernel** · **ASB wakeup blocker** (по умолчанию пустой) | ✅ | — | — | — |
+| 🔋 | **Re-Kernel** · **ASB wakeup blocker** (по умолчанию пустой) | ✅ | ✅ | ✅ | ✅ |
 | ⚡ | **OPLUS SDP 900 mA** — лимит зарядки от USB-порта данных 500 → 900 мА | ✅ | — | — | — |
 
 ### 📦 Файлы
@@ -182,4 +188,4 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 ---
 
-<sub>Built on the work of Android Common Kernel / GKI, OnePlusOSS kernel sources, Wild Kernels, KernelSU, SukiSU Nova, SUSFS, NoMount, Baseband Guard, DroidSpaces, Re-Kernel, VPN Hide, USB Arsenal, BORE (6.6 and 6.1 ports by Bouteillepleine), ADIOS, Sultan's sched/fair, PELT, kernfs and RCU work, and AnyKernel3 — see <a href="https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</sub>
+<sub>Built on the work of Android Common Kernel / GKI, OnePlusOSS kernel sources, Wild Kernels, KernelSU, SukiSU Nova, SUSFS, NoMount, Baseband Guard, DroidSpaces, Re-Kernel, VPN Hide, USB Arsenal, BORE and ADIOS (6.6 and 6.1 ports by Bouteillepleine), Sultan's sched/fair, PELT, kernfs and RCU work, and AnyKernel3 — see <a href="https://github.com/krilikd-factory/KRILIKD-kernel/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</sub>

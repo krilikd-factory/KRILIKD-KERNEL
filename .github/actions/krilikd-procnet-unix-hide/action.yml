@@ -3,7 +3,7 @@ description: 'Hide the KriZygisk daemon sockets from /proc/net/unix for untruste
 
 inputs:
   version:
-    description: 'Kernel family; reviewed for android16-6.12 only'
+    description: 'Kernel family; reviewed for android16-6.12, android15-6.6 and android14-6.1'
     required: true
 
 runs:
@@ -15,9 +15,9 @@ runs:
       run: |
         set -euo pipefail
         case "${{ inputs.version }}" in
-          android16-6.12) ;;
+          android16-6.12|android15-6.6|android14-6.1) ;;
           *)
-            echo "::error::KRILIKD /proc/net/unix hide has only been reviewed for android16-6.12" >&2
+            echo "::error::KRILIKD /proc/net/unix hide has only been reviewed for android16-6.12, android15-6.6 and android14-6.1" >&2
             exit 1
             ;;
         esac

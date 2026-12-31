@@ -28,13 +28,13 @@ on:
         required: false
         default: ''
       perf_mode:
-        description: '6.12: performance / BORE / BORE + ADIOS / BORE + ADIOS + FAIR / none (6.6 and 6.1 take BORE only)'
+        description: 'Performance / BORE / BORE + ADIOS / BORE + ADIOS + FAIR (6.12 only) / none'
         type: choice
         options: ['true', bore, bore_adios, bore_adios_fair, 'false']
         default: bore_adios
         required: true
       power_features:
-        description: '6.12: Re-Kernel / ASB wakeup blocker / SDP900'
+        description: 'Re-Kernel / ASB wakeup blocker / SDP900 (6.12 only)'
         type: choice
         options: [all, both, rekernel, wakeup-blocker, sdp-900ma, none]
         default: all

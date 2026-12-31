@@ -15,7 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-SUPPORTED = {38, 69, 92}  # 6.12.38 (2025-09): wakeup.c and Makefile are the same blobs as the 6.12.69 patch preimage
+# 6.12.38 (2025-09): wakeup.c and Makefile are the same blobs as the 6.12.69 patch preimage.
+# 6.1.157: the AOSP and the OnePlus 13R trees carry the same wakeup.c and Makefile.
+SUPPORTED = {"android16-6.12": ((6, 12), {38, 69, 92}), "android15-6.6": ((6, 6), {118}),
+             "android14-6.1": ((6, 1), {157})}
 MAKEFILE_LINE = "obj-$(CONFIG_ASB_WAKEUP_BLOCKER)\t+= asb_wakeup_blocker.o"
 CALL = "asb_wakeup_source_blocked(ws->name)"
 
@@ -80,14 +83,15 @@ def apply(args: argparse.Namespace) -> dict:
     }
     log = ""
     try:
-        if args.family != "android16-6.12":
-            raise ValueError("ASB wakeup blocker is reviewed only for android16-6.12")
+        if args.family not in SUPPORTED:
+            raise ValueError("ASB wakeup blocker is reviewed only for " + ", ".join(SUPPORTED))
+        series, sublevels = SUPPORTED[args.family]
         major, patchlevel, sublevel = version(tree)
         report["kernel"] = f"{major}.{patchlevel}.{sublevel}"
-        if (major, patchlevel) != (6, 12) or sublevel not in SUPPORTED:
-            supported = ", ".join(f"6.12.{item}" for item in sorted(SUPPORTED))
+        if (major, patchlevel) != series or sublevel not in sublevels:
+            supported = ", ".join(f"{series[0]}.{series[1]}.{item}" for item in sorted(sublevels))
             raise ValueError(f"no reviewed ASB blocker patch for {major}.{patchlevel}.{sublevel}; reviewed: {supported}")
-        patch = Path(args.patch_root).resolve() / f"asb-wakeup-blocker-6.12.{sublevel}.patch"
+        patch = Path(args.patch_root).resolve() / f"asb-wakeup-blocker-{major}.{patchlevel}.{sublevel}.patch"
         if not patch.is_file():
             raise ValueError(f"missing reviewed patch: {patch}")
         report.update({"patch": patch.name, "patch_sha256": sha256(patch)})
@@ -99,7 +103,7 @@ def apply(args: argparse.Namespace) -> dict:
         for relative in ("drivers/base/power/asb_wakeup_blocker.c", "include/linux/asb_wakeup_blocker.h"):
             if (tree / relative).exists():
                 raise ValueError(f"target already exists before integration: {relative}")
-        if sublevel == 92 and "#include <linux/string.h>" not in wakeup:
+        if (patchlevel, sublevel) == (12, 92) and "#include <linux/string.h>" not in wakeup:
             raise ValueError("6.12.92 string.h source anchor is missing")
         if wakeup.count("if (!ws)") < 2:
             raise ValueError("expected wakeup call-site anchors are missing")

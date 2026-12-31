@@ -166,15 +166,15 @@ class BorePorts(unittest.TestCase):
         main = (ROOT / ".github/workflows/main.yml").read_text()
         self.assertIn("default: bore_adios", main)
         for version in ("6.6.x-android15", "6.1.x-android14"):
-            for perf in ("bore", "bore_adios", "bore_adios_fair"):
+            for perf, want in (("bore", "Perf+BORE"), ("bore_adios", "Perf+BORE+ADIOS"), ("bore_adios_fair", "Perf+BORE+ADIOS")):
                 out = self.features(perf, version)
-                self.assertEqual((out["feature_set"], out["feature_set_bore"]), ("Perf+BORE", "Perf+BORE"))
+                self.assertEqual((out["feature_set"], out["feature_set_bore"]), (want, want))
             self.assertEqual(self.features("true", version)["feature_set_bore"], "Perf")
         self.assertEqual(self.features("bore_adios", "5.15.x-android13")["feature_set"], "Perf")
         for version in ("6.12.x-android16", "All"):
             out = self.features("bore_adios", version)
             self.assertEqual((out["feature_set"], out["feature_set_bore"], out["feature_set_no_bore"]),
-                             ("Perf+BORE+ADIOS", "Perf+BORE", "Perf"))
+                             ("Perf+BORE+ADIOS", "Perf+BORE+ADIOS", "Perf"))
 
     def test_another_kernel_or_a_misfit_is_refused_untouched(self):
         p66, p61 = self.PATCHES[6][0], self.PATCHES[1][0]
