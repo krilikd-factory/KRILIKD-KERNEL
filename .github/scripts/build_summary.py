@@ -82,8 +82,8 @@ FEATURE_GUIDE = {
         "Effects are patch-specific. This pass must not be read as a measured battery, responsiveness or FPS improvement, and it does not override vendor thermal ownership.",
         "Stock-config and KMI guards limit integration risk. Patch success and zero rejects still do not prove device boot or runtime superiority."),
     "BORE": (
-        "Applies the BORE scheduler patch: 7.0.0 on the 6.12 common tree, 7.0.6 (Bouteillepleine's port) on 6.6. Its state lives in reserved KABI slots, so the structures keep their stock layout and the KMI guard still compares against the stock ABI.",
-        "Changes how EEVDF picks the next task, mostly for interactive responsiveness. No battery or frame-rate gain is claimed here, and the phone's vendor scheduler still makes most placement decisions.",
+        "Applies the BORE scheduler patch: 7.0.0 on the 6.12 common tree, 7.0.6 (Bouteillepleine's port) on 6.6 and 6.1. Its state lives in reserved KABI slots, so the structures keep their stock layout and the KMI guard still compares against the stock ABI.",
+        "Changes how the fair scheduler (EEVDF, CFS on 6.1) picks the next task, mostly for interactive responsiveness. No battery or frame-rate gain is claimed here, and the phone's vendor scheduler still makes most placement decisions.",
         "Compilation proves nothing about boot. The 6.12 patch needed three hand ports on 6.12.69, and the same patch on another sublevel can stop the build. Boot-test and measure before relying on it."),
     "ADIOS": (
         "Adds the reviewed ADIOS 3.3.0 block I/O scheduler beside BORE. BORE schedules CPU tasks; ADIOS schedules block requests, so their roles do not overlap. The upstream desktop-only Makefile targets were removed for Android in-tree builds.",

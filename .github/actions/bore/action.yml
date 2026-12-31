@@ -1,9 +1,9 @@
 name: 'Apply BORE Scheduler'
-description: 'Apply the vendored BORE patch (7.0.0 on android16-6.12, 7.0.6 on android15-6.6) and keep the KMI layout'
+description: 'Apply the vendored BORE patch (7.0.0 on android16-6.12, 7.0.6 on android15-6.6 and android14-6.1) and keep the KMI layout'
 
 inputs:
   kernel_version:
-    description: 'Kernel version; 6.12 and 6.6 are wired'
+    description: 'Kernel version; 6.12, 6.6 and 6.1 are wired'
     required: true
 
 runs:
@@ -17,8 +17,9 @@ runs:
         set -euo pipefail
         case "$KERNEL_VERSION" in
           6.12) FILE=0001-linux6.12.37-bore-7.0.0.patch; APPLY=bore_apply.sh ;;
-          6.6)  FILE=bore-7.0.6-android15-6.6.patch;     APPLY=bore_apply_66.sh ;;
-          *) echo "BORE is wired for 6.12 and 6.6 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
+          6.6)  FILE=bore-7.0.6-android15-6.6.patch;     APPLY=bore_apply_port.sh ;;
+          6.1)  FILE=bore-7.0.6-android14-6.1.patch;     APPLY=bore_apply_port.sh ;;
+          *) echo "BORE is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
         esac
         PATCH="${{ github.action_path }}/patches/$FILE"
         echo "BORE patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"

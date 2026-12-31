@@ -639,7 +639,7 @@ jobs:
           kernel_version: ${{ inputs.kernel_version }}
 
       - name: Apply BORE scheduler (experimental)
-        if: contains(inputs.feature_set, 'BORE') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6')
+        if: contains(inputs.feature_set, 'BORE') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')
         uses: ./.github/actions/bore
         with:
           kernel_version: ${{ inputs.kernel_version }}

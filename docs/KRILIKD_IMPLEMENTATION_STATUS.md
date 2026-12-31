@@ -134,7 +134,8 @@ switch.
 
 `use_perf=bore_adios` composes BORE and ADIOS on `android16-6.12`; `use_perf=bore` remains the
 exact BORE-only composition for reproducing older known-good builds. Scheduled candidates request
-`bore_adios`. Other kernel families strip both tokens and the dispatch form remains at 25 inputs.
+`bore_adios`. `android15-6.6` and `android14-6.1` keep BORE (7.0.6, ports by Bouteillepleine) and drop
+ADIOS; the other families strip both tokens, and the dispatch form remains at 25 inputs.
 
 ADIOS is a block-I/O scheduler, not another CPU scheduler: BORE handles task selection while ADIOS
 handles storage request deadlines/batching. The vendored 6.12 patch is applied atomically by

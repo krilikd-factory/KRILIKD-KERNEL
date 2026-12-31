@@ -72,8 +72,7 @@ class BoreWiring(unittest.TestCase):
                       'false) F_PERF=false; F_BORE=false',
                       'bore)  F_PERF=true;  F_BORE=true',
                       '[ "$F_BORE" = "true" ] && FEATURES="${FEATURES}BORE+"',
-                      '!= "6.12.x-android16"',
-                      'building with use_perf=true"\n              F_BORE=false; F_ADIOS=false'):
+                      'building with use_perf=true"\n                  F_BORE=false; F_ADIOS=false'):
             self.assertIn(token, main)
         sched = main[main.index('if [ "${{ github.event_name }}" = "schedule" ]; then'):main.index("          else\n            F_SUSFS")]
         self.assertIn("F_BORE=true", sched, "scheduled new-commit builds request BORE")
@@ -81,22 +80,23 @@ class BoreWiring(unittest.TestCase):
         self.assertIn('FEATURES_NO_BORE="${FEATURES//BORE+/}"', main)
         self.assertIn("feature_set_no_bore=${FEATURES_NO_BORE%+}", main)
         non_612 = main.count("feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}")
-        self.assertEqual(non_612, 6, "every family except 6.12 and 6.6 must strip BORE")
-        block_66 = main[main.index("config_file: .github/config/android15-6.6.json"):]
-        self.assertIn("feature_set: ${{ needs.resolve-sources.outputs.feature_set_6_6 }}", block_66[:200])
-        self.assertIn("feature_set_6_6=${FEATURES_66%+}", main)
+        self.assertEqual(non_612, 5, "every family without a BORE port must strip BORE")
+        for family in ("android15-6.6", "android14-6.1"):
+            block = main[main.index(f"config_file: .github/config/{family}.json"):]
+            self.assertIn("feature_set: ${{ needs.resolve-sources.outputs.feature_set_bore }}", block[:200])
+        self.assertIn("feature_set_bore=${FEATURES_BORE%+}", main)
         block_612 = main[main.index("config_file: .github/config/android16-6.12.json"):]
         self.assertIn("feature_set: ${{ needs.resolve-sources.outputs.feature_set }}", block_612[:500])
         self.assertIn("USE_BORE: ${{ contains(needs.resolve-sources.outputs.feature_set, 'BORE') }}", main)
         digest = (SCRIPTS / "telegram_digest.py").read_text()
-        self.assertIn('if fam != "build-android16-6-12" and not (', digest)
+        self.assertIn('if fam not in ("build-android16-6-12", "build-android15-6-6", "build-android14-6-1"):', digest)
 
     def test_build_applies_bore_only_when_asked_and_only_on_wired_families(self):
         build = (ROOT / ".github/workflows/build.yml").read_text()
         step = build[build.index("- name: Apply BORE scheduler (experimental)"):]
         step = step[:step.index("- name: Inventory patches")]
         self.assertIn("contains(inputs.feature_set, 'BORE')", step)
-        self.assertIn("(inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6')", step[:step.index("uses:")])
+        self.assertIn("(inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')", step[:step.index("uses:")])
         self.assertLess(build.index("Apply Performance Patches"), build.index("Apply BORE scheduler"))
         action = (ROOT / ".github/actions/bore/action.yml").read_text()
         self.assertIn("CONFIG_SCHED_BORE=y", action)
@@ -123,22 +123,26 @@ class BoreWiring(unittest.TestCase):
             self.assertFalse((ROOT / ".github" / name).exists())
             text = (SCRIPTS / name).read_text()
             self.assertIn('in ("true","bore")', text)
-            self.assertIn("BORE scheduler (experimental; android16-6.12, android15-6.6 on request)", text)
+            self.assertIn("BORE scheduler (experimental; android16-6.12, android15-6.6, android14-6.1)", text)
 
     def test_scripts_parse(self):
         for name in ("bore_gki612_fixups.py", "bore_kabi_612.py", "bore12_state.py", "bore12_flat.py"):
             compile((SCRIPTS / name).read_text(), name, "exec")
-        for name in ("bore_apply.sh", "bore_apply_66.sh"):
+        for name in ("bore_apply.sh", "bore_apply_port.sh"):
             self.assertEqual(run(["bash", "-n", str(SCRIPTS / name)]).returncode, 0)
 
 
-class Bore66(unittest.TestCase):
-    PATCH = ROOT / ".github/actions/bore/patches/bore-7.0.6-android15-6.6.patch"
+class BorePorts(unittest.TestCase):
+    DIR = ROOT / ".github/actions/bore/patches"
+    PATCHES = {6: (DIR / "bore-7.0.6-android15-6.6.patch",
+                   "e2b195a807d41aeea1c9815bd740074e5f1e66c317d19ab8a59b2144d8283997"),
+               1: (DIR / "bore-7.0.6-android14-6.1.patch",
+                   "ed42cbb23d36ff70cad44f2c95f828346a24d73b30e51bef561744fc37e27d3b")}
 
     def features(self, perf, version, event="workflow_dispatch"):
         """Run the real selection code of main.yml, from use_perf to the three outputs."""
         main = (ROOT / ".github/workflows/main.yml").read_text()
-        start = main.index("            F_FAIR=false; F_SCHEDUTIL=false; BORE_66=false")
+        start = main.index('            F_FAIR=false; F_SCHEDUTIL=false\n            case "${{ inputs.use_perf }}"')
         code = main[start:main.index('            F_VPN="${{ inputs.use_vpnhide }}"', start)]
         start = main.index('          FEATURES=""\n')
         code += main[start:main.index("\n\n", main.index("feature_set_no_bore=${FEATURES_NO_BORE%+}", start))]
@@ -154,43 +158,54 @@ class Bore66(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return dict(line.split("=", 1) for line in out.read_text().splitlines())
 
-    def test_patch_is_the_reviewed_file(self):
-        self.assertEqual(hashlib.sha256(self.PATCH.read_bytes()).hexdigest(),
-                         "e2b195a807d41aeea1c9815bd740074e5f1e66c317d19ab8a59b2144d8283997")
+    def test_patches_are_the_reviewed_files(self):
+        for patch, digest in self.PATCHES.values():
+            self.assertEqual(hashlib.sha256(patch.read_bytes()).hexdigest(), digest)
 
-    def test_6_6_takes_bore_only_on_an_explicit_request(self):
-        self.assertEqual(self.features("bore", "6.6.x-android15")["feature_set_6_6"], "Perf+BORE")
-        for perf in ("true", "bore_adios", "bore_adios_fair"):
-            self.assertEqual(self.features(perf, "6.6.x-android15")["feature_set_6_6"], "Perf")
-        self.assertEqual(self.features("bore", "6.1.x-android14")["feature_set"], "Perf")
-        out = self.features("bore_adios", "6.12.x-android16")
-        self.assertEqual((out["feature_set"], out["feature_set_6_6"]), ("Perf+BORE+ADIOS", "Perf"))
+    def test_bore_is_the_default_where_a_port_exists(self):
+        main = (ROOT / ".github/workflows/main.yml").read_text()
+        self.assertIn("default: bore_adios", main)
+        for version in ("6.6.x-android15", "6.1.x-android14"):
+            for perf in ("bore", "bore_adios", "bore_adios_fair"):
+                out = self.features(perf, version)
+                self.assertEqual((out["feature_set"], out["feature_set_bore"]), ("Perf+BORE", "Perf+BORE"))
+            self.assertEqual(self.features("true", version)["feature_set_bore"], "Perf")
+        self.assertEqual(self.features("bore_adios", "5.15.x-android13")["feature_set"], "Perf")
+        for version in ("6.12.x-android16", "All"):
+            out = self.features("bore_adios", version)
+            self.assertEqual((out["feature_set"], out["feature_set_bore"], out["feature_set_no_bore"]),
+                             ("Perf+BORE+ADIOS", "Perf+BORE", "Perf"))
 
     def test_another_kernel_or_a_misfit_is_refused_untouched(self):
-        for level, message in ((12, "6.6 only"), (6, "does not fit")):
-            with tempfile.TemporaryDirectory() as d:
+        p66, p61 = self.PATCHES[6][0], self.PATCHES[1][0]
+        for level, patch, message in ((12, p66, "6.6 and 6.1 only"), (6, p66, "does not fit"), (1, p61, "does not fit"),
+                                      (6, p61, "not the patch for 6.6"), (1, p66, "not the patch for 6.1")):
+            with self.subTest(level=level, patch=patch.name), tempfile.TemporaryDirectory() as d:
                 tree = Path(d)
                 (tree / "include/linux").mkdir(parents=True)
                 (tree / "kernel/sched").mkdir(parents=True)
                 (tree / "Makefile").write_text(f"VERSION = 6\nPATCHLEVEL = {level}\n")
                 (tree / "include/linux/sched.h").write_text("struct task_struct {};\n")
                 (tree / "kernel/sched/fair.c").write_text("/* fixture */\n")
-                result = run(["bash", str(SCRIPTS / "bore_apply_66.sh"), d, str(self.PATCH)])
+                result = run(["bash", str(SCRIPTS / "bore_apply_port.sh"), d, str(patch)])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
                 self.assertFalse((tree / "kernel/sched/bore.c").exists())
                 self.assertEqual((tree / "include/linux/sched.h").read_text(), "struct task_struct {};\n")
 
-    @unittest.skipUnless(os.environ.get("BORE_KERNEL_TREE_66"), "set BORE_KERNEL_TREE_66 to an android15-6.6 common tree")
     def test_full_apply(self):
-        with tempfile.TemporaryDirectory() as d:
-            tree = Path(d) / "common"
-            shutil.copytree(os.environ["BORE_KERNEL_TREE_66"], tree, symlinks=True, ignore=shutil.ignore_patterns(".git"))
-            args = ["bash", str(SCRIPTS / "bore_apply_66.sh"), str(tree), str(self.PATCH)]
-            result = run(args)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(list(tree.rglob("*.rej")), [])
-            self.assertNotEqual(run(args).returncode, 0, "a second apply must refuse an already patched tree")
+        for level, (patch, _) in self.PATCHES.items():
+            source = os.environ.get(f"BORE_KERNEL_TREE_6{level}")
+            if not source:
+                continue  # set BORE_KERNEL_TREE_66 / _61 to a common tree to run it
+            with self.subTest(level=level), tempfile.TemporaryDirectory() as d:
+                tree = Path(d) / "common"
+                shutil.copytree(source, tree, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+                args = ["bash", str(SCRIPTS / "bore_apply_port.sh"), str(tree), str(patch)]
+                result = run(args)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(list(tree.rglob("*.rej")), [])
+                self.assertNotEqual(run(args).returncode, 0, "a second apply must refuse an already patched tree")
 
 
 class BoreFixups(unittest.TestCase):

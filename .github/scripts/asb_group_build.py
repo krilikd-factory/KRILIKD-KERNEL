@@ -84,7 +84,8 @@ def feature_settings(root, family):
     power = os.environ.get("ASB_POWER_FEATURES", "all")
     if perf not in ("true", "false", "bore", "bore_adios", "bore_adios_fair") or power not in ("all", "both", "rekernel", "wakeup-blocker", "sdp-900ma", "none"):
         raise ValueError("Invalid performance or power feature selection")
-    cfg["use_perf"] = perf if family == "6.12.x-android16" else ("false" if perf == "false" else "true")
+    # 6.6 and 6.1 have BORE too, but neither ADIOS nor FAIR.
+    cfg["use_perf"] = perf if family == "6.12.x-android16" else ("bore" if perf.startswith("bore") else perf)
     cfg["power_app_features"] = power if family == "6.12.x-android16" else "none"
     # Opt-in KRILIKD exec gate (reviewed for all group families). main.yml is
     # at the 25-input limit, so it travels as a suffix of compatibility_patches.
