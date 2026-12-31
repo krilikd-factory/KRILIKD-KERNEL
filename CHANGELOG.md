@@ -6,6 +6,20 @@
 Newest first. Each entry links to its full release notes (English and Russian) and to the
 GitHub release with the files and the "What changed since the previous release" section.
 
+## ⚛️ KRILIKD Kernel · krilikd-2026.12.31.3
+
+**Security fixes in every kernel, SukiSU Nova 3.0.1.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR**
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS
+- **OnePlus 13 / 13T / Ace 6**: `6.6.118-android15` (2026-01), **BORE + ADIOS**
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **BORE + ADIOS**, AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **BORE + ADIOS**, **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source (13R branch)
+
+[Full notes](docs/releases/krilikd-2026.12.31.3.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.31.3)
+
 ## ⚛️ KRILIKD Kernel · krilikd-2026.12.31.2
 
 **BORE and ADIOS in every kernel, SukiSU Nova 3.0.1.**
