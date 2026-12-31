@@ -149,7 +149,7 @@ on:
         type: boolean
         default: true
       use_perf:
-        description: "Performance: true = reviewed patches; bore = BORE only; bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
+        description: "Performance: true = reviewed patches; bore = BORE only (6.12 and 6.6); bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
         type: choice
         options:
           - "true"
@@ -226,10 +226,11 @@ jobs:
       usb_arsenal_commit: ${{ steps.resolve.outputs.usb_arsenal_commit }}
       extra_pins: ${{ steps.resolve.outputs.extra_pins }}
       effective_os_patch_level: ${{ steps.resolve.outputs.effective_os_patch_level }}
-      # BORE is supported only by the android16-6.12 integration. Scheduled
+      # BORE is on by default only for android16-6.12. Scheduled
       # builds use feature_set for that family and feature_set_no_bore elsewhere.
       feature_set: ${{ steps.features.outputs.feature_set }}
       feature_set_no_bore: ${{ steps.features.outputs.feature_set_no_bore }}
+      feature_set_6_6: ${{ steps.features.outputs.feature_set_6_6 }}
       pin_susfs_commit: ${{ steps.resolve.outputs.pin_susfs_commit }}
       pin_kernel_common: ${{ steps.resolve.outputs.pin_kernel_common }}
       pin_bbg_commit: ${{ steps.resolve.outputs.pin_bbg_commit }}
@@ -669,7 +670,7 @@ jobs:
               *) echo "Unsupported compatibility_patches selection" >&2; exit 2 ;;
             esac
             F_BPF="${{ inputs.use_bpf }}"
-            F_FAIR=false; F_SCHEDUTIL=false
+            F_FAIR=false; F_SCHEDUTIL=false; BORE_66=false
             case "${{ inputs.use_perf }}" in
               true)  F_PERF=true;  F_BORE=false; F_ADIOS=false ;;
               false) F_PERF=false; F_BORE=false; F_ADIOS=false ;;
@@ -680,7 +681,10 @@ jobs:
             esac
             # The dispatch default is bore_adios (the OP15 line), so another kernel version left on
             # the default falls back to the reviewed perf patches instead of failing the run.
-            if [ "$F_BORE" = "true" ] && [ "${{ inputs.kernel_build_version }}" != "6.12.x-android16" ]; then
+            # BORE alone is also wired for 6.6, on an explicit use_perf=bore only.
+            if [ "${{ inputs.use_perf }}/${{ inputs.kernel_build_version }}" = "bore/6.6.x-android15" ]; then
+              BORE_66=true
+            elif [ "$F_BORE" = "true" ] && [ "${{ inputs.kernel_build_version }}" != "6.12.x-android16" ]; then
               echo "::warning::use_perf=${{ inputs.use_perf }} is wired for Kernel Version 6.12.x-android16 only (selected: ${{ inputs.kernel_build_version }}); building with use_perf=true"
               F_BORE=false; F_ADIOS=false; F_FAIR=false; F_SCHEDUTIL=false
             fi
@@ -737,6 +741,9 @@ jobs:
           FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//FAIR+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//SCHEDUTIL+/}"
+          FEATURES_66="$FEATURES_NO_BORE"
+          [ "${BORE_66:-false}" = "true" ] && FEATURES_66="$FEATURES"
+          echo "feature_set_6_6=${FEATURES_66%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set_no_bore=${FEATURES_NO_BORE%+}" >> "$GITHUB_OUTPUT"
 
@@ -1226,7 +1233,7 @@ jobs:
     uses: ./.github/workflows/prepare.yml
     with:
       config_file: .github/config/android15-6.6.json
-      feature_set: ${{ needs.resolve-sources.outputs.feature_set_no_bore }}
+      feature_set: ${{ needs.resolve-sources.outputs.feature_set_6_6 }}
       susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android15_6_6_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android15_6_6_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android15_6_6) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}
       kernel_patches_commit: ${{ needs.resolve-sources.outputs.kernel_patches_commit }}
@@ -1261,7 +1268,7 @@ jobs:
     uses: ./.github/workflows/prepare.yml
     with:
       config_file: .github/config/android16-6.12.json
-      # The only family with a reviewed BORE integration.
+      # BORE by default here; 6.6 takes it only on an explicit use_perf=bore.
       feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
       susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}

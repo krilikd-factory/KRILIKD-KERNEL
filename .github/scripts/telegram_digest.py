@@ -437,9 +437,11 @@ def main() -> int:
         feats_on = {s.strip().lower()
                     for s in re.split(r"[+,]", os.environ.get("DIGEST_FEATURES", ""))
                     if s.strip()}
-        # The scheduled resolve set is shared, but BORE has a reviewed build
-        # integration only for android16-6.12. Never advertise it on other cards.
-        if fam != "build-android16-6-12":
+        # The resolve set is shared. BORE is wired for android16-6.12, and for android15-6.6
+        # only when a run asked for BORE alone. Never advertise it on other cards.
+        if fam != "build-android16-6-12" and not (
+                fam == "build-android15-6-6" and "adios" not in feats_on
+                and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"):
             feats_on.discard("bore")
         variant = VARIANT_OF_FAM.get(fam, "")
         susfs_sha = os.environ.get(

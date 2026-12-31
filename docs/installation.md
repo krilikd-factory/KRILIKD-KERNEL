@@ -92,6 +92,7 @@ Recovery and fastbootd start with the kernel from `boot`, so this kernel has to 
 the firmware keeps in `vendor_boot`. Every build compares the symbol checksums of the kernel with
 Google's reference for that branch; the 6.6.118 build has no difference in 9317 symbols. The OnePlus 13
 source (`sm8750_b_16.0.0_oneplus_13`) has 9197 symbols, all with the same checksums as the AOSP 6.6.118 one.
+A OnePlus 13 (CPH2649) owner reported that the 6.6.118 build boots and that recovery and fastbootd work.
 
 Baseband Guard stops only root shells and root apps from writing to firmware partitions. The fastbootd
 and recovery services are not affected, and `boot`, `init_boot`, `vendor_boot` and `recovery` are open to root too.
