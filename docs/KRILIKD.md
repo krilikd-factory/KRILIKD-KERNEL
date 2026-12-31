@@ -400,6 +400,7 @@ Android на user-сборках не монтирует debugfs, поэтому
 | `tests/test_oneplus_device.py` | выбор ветки и телефона, resolver на фейковом SM8650‑репозитории, модели в install guard, KMI scope, wiring |
 | `.github/scripts/oneplus_vendor_tree.py` + `tests/test_oneplus_vendor_tree.py` | файлы OnePlus, на которые ссылается `kernel/common` (SM8650): выбор файла манифеста, ссылка → проект, скачивание по пину, проверка, `oneplus-vendor-tree.json` |
 | `.github/patch-policy.json` | observed/candidate/enabled, target и provenance |
+| `.github/patch-reviewed.json` | уже просмотренные патчи по SHA-256: очередь на просмотр показывает только новые и изменившиеся патчи для 6.1, 6.6 и 6.12; на сборку не влияет |
 | `.github/patch-denylist.txt`, `.github/patch-allowlist.txt` | дополнительные запреты и header review |
 | `.github/scripts/new_patches.py` | lifecycle classifier и patch inventory |
 | `.github/scripts/source_provenance.py` | preflight фактического AOSP/OnePlus source |

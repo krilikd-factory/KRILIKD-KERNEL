@@ -59,6 +59,51 @@ class ReviewQueueTest(unittest.TestCase):
         self.assertIn("foo.patch", body)
 
 
+    def test_only_new_or_changed_patches_wait(self):
+        comps = {"new_patches_observed": ["old_6.12", "fresh_6.12"], "new_patches_candidates": [],
+                 "new_patches_waiting": []}
+        self.assertEqual(run_queue({"sets": {"k": comps}})[0], "close")
+        comps["new_patches_waiting"] = [{"name": "fresh_6.12", "sha256": "a" * 64, "why": "changed"}]
+        state, sig, body = run_queue({"sets": {"k": comps}})
+        self.assertEqual(state, "open")
+        self.assertIn("Changed since the last review", body)
+        self.assertNotIn("old_6.12", body)
+        comps["new_patches_waiting"][0]["sha256"] = "b" * 64
+        self.assertNotEqual(sig, run_queue({"sets": {"k": comps}})[1], "a new content is a new notice")
+
+
+class ReviewedPatchesTest(unittest.TestCase):
+    def setUp(self):
+        s = importlib.util.spec_from_file_location("new_patches", ROOT / ".github/scripts/new_patches.py")
+        self.npx = importlib.util.module_from_spec(s)
+        s.loader.exec_module(self.npx)
+
+    def test_waiting(self):
+        reviewed = {"schema": 1, "families": ["6.1", "6.12"], "patches": {n: {"sha256": "a" * 64} for n in ("seen_6.12", "edited_6.12")}}
+        rows = [{"name": n, "sha256": h * 64, "state": st} for n, h, st in (
+            ("seen_6.12", "a", "observed"), ("edited_6.12", "b", "observed"), ("fresh_6.1", "c", "observed"),
+            ("fresh_6.12_d40d3f77", "c", "observed"), ("fresh_5.10", "c", "observed"), ("fresh_6.18", "c", "observed"),
+            ("fresh_6.12_samsung", "c", "observed"), ("fresh_6.1_mt6983", "c", "observed"), ("plain", "c", "observed"),
+            ("blocked_6.12", "c", "blocked"), ("candidate_6.12", "c", "candidate"))]
+        self.assertEqual([(w["name"], w["why"]) for w in self.npx.waiting(rows, reviewed)],
+                         [("edited_6.12", "changed"), ("fresh_6.1", "new"), ("fresh_6.12_d40d3f77", "new"), ("plain", "new")])
+
+    def test_repository_list_is_valid_and_names_our_copies(self):
+        data = self.npx.read_reviewed(ROOT / ".github/patch-reviewed.json")
+        self.assertEqual(data["families"], ["6.1", "6.6", "6.12"])
+        for name, entry in data["patches"].items():
+            for word in entry["note"].split():
+                if word.startswith(".github/actions/"):
+                    self.assertTrue((ROOT / word.rstrip(",") / "action.yml").is_file(), name)
+
+    def test_a_broken_list_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "r.json"
+            p.write_text('{"schema": 1, "families": ["6.12"], "patches": {"x": {"sha256": "short"}}}')
+            with self.assertRaises(ValueError):
+                self.npx.read_reviewed(p)
+
+
 class WorkflowWiringTest(unittest.TestCase):
     def test_update_check_opens_issue_and_starts_oneplus_candidate(self):
         wf = yaml.safe_load((ROOT / ".github/workflows/update-check.yml").read_text())

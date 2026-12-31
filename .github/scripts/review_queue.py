@@ -2,8 +2,8 @@
 """Turn update-summary.json into the body of the "Upstream review queue" issue.
 
 The daily Update Check already knows what is newer than the boot-attested
-known-good set, which new kernel_patches are only observed (never applied on
-their own) and whether OnePlus has published kernel source for the phone's
+known-good set, which kernel_patches nobody has reviewed in their present form
+(they are never applied on their own) and whether OnePlus has published kernel source for the phone's
 firmware. That report lived in a workflow summary nobody opens. This writes it
 into one GitHub issue: the issue is created when something waits, a comment is
 added when the list changes (GitHub notifies the owner of both), and it is
@@ -55,16 +55,22 @@ def render(summary: dict) -> tuple[list[str], list[str]]:
                "A full candidate is built for each new set of updates. Flash it, check boot, then promote it with "
                "*Mark build as known-good*.", ""]
     for key, comps in sorted((summary.get("sets") or {}).items()):
-        observed = comps.get("new_patches_observed") or []
+        # A report without the "waiting" list predates it: show every observed patch.
+        waiting = comps.get("new_patches_waiting")
+        if waiting is None:
+            waiting = [{"name": p, "sha256": "", "why": "new"} for p in comps.get("new_patches_observed") or []]
         candidates = comps.get("new_patches_candidates") or []
-        if observed or candidates:
-            sig += [f"obs:{p}" for p in observed] + [f"cand:{p}" for p in candidates]
+        if waiting or candidates:
+            sig += [f"obs:{w['name']}:{w['sha256'][:12]}" for w in waiting] + [f"cand:{p}" for p in candidates]
             md += [f"## kernel_patches to review (`{key}`)", ""]
-            if observed:
-                md += ["Observed, never applied on their own: " + ", ".join(f"`{p}`" for p in observed)]
+            for why, title in (("new", "New"), ("changed", "Changed since the last review")):
+                names = [f"`{w['name']}`" for w in waiting if w["why"] == why]
+                if names:
+                    md += [f"{title}, never applied on their own: " + ", ".join(names), ""]
             if candidates:
-                md += ["Reviewed candidates (need `patch_channel=candidate`): " + ", ".join(f"`{p}`" for p in candidates)]
-            md += ["", "Add a scoped entry to `.github/patch-policy.json` to take one into the stable channel.", ""]
+                md += ["Reviewed candidates (need `patch_channel=candidate`): " + ", ".join(f"`{p}`" for p in candidates), ""]
+            md += ["Add a scoped entry to `.github/patch-policy.json` to take one into the stable channel, or its "
+                   "sha256 to `.github/patch-reviewed.json` to stop showing it until it changes.", ""]
             break
     return sig, md
 

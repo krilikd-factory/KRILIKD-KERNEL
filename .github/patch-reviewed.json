@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "families": [
+    "6.1",
+    "6.6",
+    "6.12"
+  ],
+  "patches": {
+    "cpufreq_force_schedutil_6.1": {
+      "sha256": "afd92a5c97c97698e9df31cdbcba33c501d15cadfd0e5e048908a96fbf3526fe",
+      "note": "not used: the OnePlus governor stays active"
+    },
+    "cpufreq_force_schedutil_6.12": {
+      "sha256": "ce7a02f218a88f4e3223d3699cc9801753486681fe7550bbf07192910c90429f",
+      "note": "our copy: .github/actions/force-schedutil, off in releases"
+    },
+    "cpufreq_force_schedutil_6.6": {
+      "sha256": "3b1e3aea1b94219e1b4be211e1c28e2643643118899e7213f54cf95340230da7",
+      "note": "not used: the OnePlus governor stays active"
+    },
+    "fair_6.1": {
+      "sha256": "b311ef82c62a8b5134aa7b7aa22e06d35edc846b7bd1c196b034c6fd4a4140a9",
+      "note": "our copy: .github/actions/fair-sultan"
+    },
+    "fair_6.12": {
+      "sha256": "e55979b42f0bac7e4481c24183ff5319e044aaf97a63be02ea6a085e92238e2a",
+      "note": "our copy: .github/actions/fair-sultan"
+    },
+    "fair_6.12_d40d3f77": {
+      "sha256": "5e859f6d8514be2620d2d1d0843035e6ac49ae04d860ff0a3d8ea980b1a7f8d7",
+      "note": "variant for another base commit, not used"
+    },
+    "fair_6.6": {
+      "sha256": "4dee4be7547fcdb9de78fa2cdcaad1b82c7f0e32011e2d8daca335aeaba93202",
+      "note": "our copy: .github/actions/fair-sultan"
+    },
+    "kernfs_stackbuf_6.1": {
+      "sha256": "29b0deec5773ab3dd9fc5a67d7bc0290aff77f225c4756ac3e0f621a882be227",
+      "note": "our copy: .github/actions/kernfs-stackbuf"
+    },
+    "kernfs_stackbuf_6.12": {
+      "sha256": "735292e8b3d9983d26570d62e5402fe2d88fa90a85573d0b97e9be1c3188ad3f",
+      "note": "our copy: .github/actions/kernfs-stackbuf"
+    },
+    "kernfs_stackbuf_6.6": {
+      "sha256": "814e1723705de0600bee67dea3258740ceb7ce59d699f3aa9f8dc144b6f20885",
+      "note": "our copy: .github/actions/kernfs-stackbuf"
+    },
+    "rcu_unbound_6.1": {
+      "sha256": "9f17423c8cebac4226155ad25b055c909fcac0b7b111aae7d16c15b5afa20bb0",
+      "note": "our copy: .github/actions/rcu-unbound"
+    },
+    "rcu_unbound_6.12": {
+      "sha256": "fc9816990d8b9f85a388f7bfd80c16fc3171b819d47c27c39c05b9a032847927",
+      "note": "our copy: .github/actions/rcu-unbound"
+    },
+    "rcu_unbound_6.6": {
+      "sha256": "9888339f96838f6a65a5235c0114b0d6f687b28284bd25b7a0300ee3c83711cf",
+      "note": "our copy: .github/actions/rcu-unbound"
+    },
+    "schedutil_6.1": {
+      "sha256": "1c86945dbdfd303667cf533f519e34fc42dd95844b48872cdf4ed92df5ba15d8",
+      "note": "not used: the OnePlus governor stays active"
+    },
+    "schedutil_6.12": {
+      "sha256": "0c6169e9ab0b427aed1093d429724a39931df95bfc2386a7df52078e12dba5fa",
+      "note": "our copy: .github/actions/schedutil-sultan, off in releases"
+    },
+    "schedutil_6.12_f1b2fa48": {
+      "sha256": "1499583b93defd96e8acc24c39ba165fc6eb52083826583c7a34bd749cc850b8",
+      "note": "variant for another base commit, not used"
+    },
+    "schedutil_6.1_3e1f6d2c": {
+      "sha256": "d96e2f07609af232fd95b221eb4183a60fdbd03257c37971e9c55addf18c0d21",
+      "note": "variant for another base commit, not used"
+    },
+    "schedutil_6.1_64964847": {
+      "sha256": "8f5be90b05d9efd5b5cd95c34dff499549702ee4ac8d76a24e5f51e689257113",
+      "note": "variant for another base commit, not used"
+    },
+    "schedutil_6.1_c22a52bd": {
+      "sha256": "238f1f21babacbd40c94d47dc00599448657503b3745f409359ac918c022d410",
+      "note": "variant for another base commit, not used"
+    },
+    "schedutil_6.6": {
+      "sha256": "d265c2ab88fbcdb6e4831d9b9b2fc4369aaef14ae4caf0d02f8a4c3abe32b230",
+      "note": "not used: the OnePlus governor stays active"
+    },
+    "schedutil_6.6_2e17c9b6": {
+      "sha256": "e4ca0b0eb83bb86fe3cece0f94c37b9f924a6df8d3cef281b2d84dbad418d9cf",
+      "note": "variant for another base commit, not used"
+    },
+    "schedutil_6.6_866b7158": {
+      "sha256": "cfc83d407edfe585f1eef91a5b15454a294b34b879dba2e35819b8bce3a622d8",
+      "note": "variant for another base commit, not used"
+    }
+  }
+}

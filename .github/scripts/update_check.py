@@ -462,10 +462,13 @@ def main() -> int:
                 enabled = [r["name"] for r in rows if r["decision"] == "apply"]
                 observed = [r["name"] for r in rows if r["state"] == "observed"]
                 candidates = [r["name"] for r in rows if r["state"] == "candidate"]
+                waiting = npx.waiting(rows, npx.read_reviewed(root / ".github/patch-reviewed.json"))
                 held = [(r["name"], r["state"], r["reason"]) for r in rows if r["decision"] != "apply"]
                 md += ["### New kernel_patches/common patches", "",
                        "Enabled and eligible for the next stable build: "
                        + (", ".join(f"`{n}`" for n in enabled) or "none"),
+                       "Waiting for a review (new or changed, for a kernel built here): "
+                       + (", ".join(f"`{w['name']}` ({w['why']})" for w in waiting) or "none"),
                        "Observed (never auto-applied): "
                        + (", ".join(f"`{n}`" for n in observed) or "none"),
                        "Reviewed candidates (require an explicit candidate build): "
@@ -474,6 +477,7 @@ def main() -> int:
                 md.append("")
                 sets["new_patches_enabled"] = enabled
                 sets["new_patches_observed"] = observed
+                sets["new_patches_waiting"] = waiting
                 sets["new_patches_candidates"] = candidates
                 sets["new_patches_held"] = [n for n, _, _ in held]
 

@@ -147,6 +147,46 @@ def inventory(kp_common: Path, actions_dir: Path, deny: dict[str, str],
     return records
 
 
+def read_reviewed(path: Path) -> dict:
+    """.github/patch-reviewed.json: patches somebody has already looked at, by content digest.
+
+    It only quiets the review queue. It never applies a patch and is not part of the patch policy.
+    """
+    if not path.is_file():
+        return {"schema": 1, "families": [], "patches": {}}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        raise ValueError("patch-reviewed must be an object with schema=1")
+    families, patches = data.get("families"), data.get("patches")
+    if not isinstance(families, list) or not all(isinstance(f, str) and re.fullmatch(r"\d+\.\d+", f) for f in families):
+        raise ValueError("patch-reviewed 'families' must be a list of kernel versions")
+    if not isinstance(patches, dict) or not all(
+            isinstance(e, dict) and re.fullmatch(r"[0-9a-f]{64}", str(e.get("sha256", ""))) for e in patches.values()):
+        raise ValueError("every patch-reviewed entry needs the sha256 of the reviewed file")
+    return data
+
+
+def waiting(rows: list[dict], reviewed: dict) -> list[dict]:
+    """Observed patches that still need a look: new or changed since the review, and for a kernel built here.
+
+    A name without a kernel version or a vendor always counts: nothing is dropped on a guess.
+    """
+    out = []
+    for row in rows:
+        if row["state"] != "observed":
+            continue
+        name, entry = row["name"], reviewed["patches"].get(row["name"])
+        if entry and entry["sha256"] == row["sha256"]:
+            continue
+        versions = re.findall(r"(?:^|_)(\d+\.\d+)(?=_|$)", name)
+        if versions and reviewed["families"] and not set(versions) & set(reviewed["families"]):
+            continue
+        if re.search(r"(?:^|_)(?:samsung|mt\d{4})(?=_|$)", name):
+            continue
+        out.append({"name": name, "sha256": row["sha256"], "why": "changed" if entry else "new"})
+    return out
+
+
 def classify(kp_common: Path, actions_dir: Path, deny: dict[str, str], allow: dict[str, str],
              policy: dict | None = None, **target):
     """Compatibility iterator: VERDICT, name, state, reason, sha256."""
