@@ -149,7 +149,7 @@ on:
         type: boolean
         default: true
       use_perf:
-        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS (6.12, 6.6, 6.1); bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
+        description: "Performance: true = reviewed patches; bore = BORE only (6.12, 6.6, 6.1); bore_adios = BORE plus runtime-selectable ADIOS (6.12, 6.6, 6.1); bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental; 6.12.69, 6.6.118, 6.1.157; other sublevels build without FAIR); false = none"
         type: choice
         options:
           - "true"
@@ -226,7 +226,7 @@ jobs:
       usb_arsenal_commit: ${{ steps.resolve.outputs.usb_arsenal_commit }}
       extra_pins: ${{ steps.resolve.outputs.extra_pins }}
       effective_os_patch_level: ${{ steps.resolve.outputs.effective_os_patch_level }}
-      # 6.12 takes feature_set (BORE, ADIOS, FAIR), 6.6 and 6.1 feature_set_bore (BORE and ADIOS),
+      # 6.12 takes feature_set, 6.6 and 6.1 feature_set_bore (BORE, ADIOS, FAIR on their sublevel),
       # the families without a BORE port feature_set_no_bore.
       feature_set: ${{ steps.features.outputs.feature_set }}
       feature_set_no_bore: ${{ steps.features.outputs.feature_set_no_bore }}
@@ -680,24 +680,28 @@ jobs:
               *) echo "Unsupported use_perf selection" >&2; exit 2 ;;
             esac
             # The dispatch default is bore_adios. BORE goes into every family that has a port (6.12,
-            # 6.6, 6.1), ADIOS with it; FAIR stays with 6.12. Any other kernel version left on the default
+            # 6.6, 6.1), ADIOS with it. Any other kernel version left on the default
             # falls back to the reviewed perf patches instead of failing the run.
             if [ "$F_BORE" = "true" ]; then
               case "${{ inputs.kernel_build_version }}" in
                 6.12.x-android16|All) ;;
-                6.6.x-android15|6.1.x-android14) F_FAIR=false; F_SCHEDUTIL=false ;;
+                6.6.x-android15|6.1.x-android14) F_SCHEDUTIL=false ;;
                 *)
                   echo "::warning::use_perf=${{ inputs.use_perf }} has no BORE port for ${{ inputs.kernel_build_version }}; building with use_perf=true"
                   F_BORE=false; F_ADIOS=false; F_FAIR=false; F_SCHEDUTIL=false ;;
               esac
             fi
-            # FAIR (Sultan sched/fair + PELT) is rebased onto android16-6.12 sublevel 69
-            # (os_patch_level 2026-03). It does not apply to other 6.12 sublevels such as
-            # 2025-09 / 6.12.38, where the fair.c context differs; keep BORE+ADIOS there and
-            # drop only FAIR so those builds still get the rest of the perf set.
-            if [ "$F_FAIR" = "true" ] && [ "${{ inputs.os_patch_level }}" != "2026-03" ]; then
-              echo "::notice::FAIR applies to android16-6.12 sublevel 69 (os_patch_level 2026-03) only; os_patch_level=${{ inputs.os_patch_level }} builds with BORE+ADIOS, no FAIR"
-              F_FAIR=false; F_SCHEDUTIL=false
+            # FAIR (Sultan sched/fair + PELT) has one patch per kernel, made for one sublevel:
+            # 6.12.69 (os_patch_level 2026-03), 6.6.118 (2026-01), 6.1.157 (2025-12). Elsewhere the
+            # fair.c context differs: keep BORE+ADIOS there and drop only FAIR.
+            if [ "$F_FAIR" = "true" ]; then
+              case "${{ inputs.kernel_build_version }}/${{ inputs.os_patch_level }}" in
+                6.12.x-android16/2026-03|All/2026-03) ;;
+                6.6.x-android15/2026-01|6.1.x-android14/2025-12) FAIR_66_61=true ;;
+                *)
+                  echo "::notice::No FAIR patch for ${{ inputs.kernel_build_version }} at ${{ inputs.os_patch_level }}; building with BORE+ADIOS, no FAIR"
+                  F_FAIR=false ;;
+              esac
             fi
             F_VPN="${{ inputs.use_vpnhide }}";    F_USB="${{ inputs.use_usb_arsenal }}"
             case "${{ inputs.power_app_features }}" in
@@ -744,8 +748,10 @@ jobs:
           FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//FAIR+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//SCHEDUTIL+/}"
-          # 6.6 and 6.1: everything but the 6.12-only parts (FAIR, schedutil, SDP 900 mA).
-          FEATURES_BORE="${FEATURES//FAIR+/}"
+          # 6.6 and 6.1: everything but the 6.12-only parts (schedutil, SDP 900 mA). FAIR stays
+          # only when the run is for the sublevel its patch was made for.
+          FEATURES_BORE="$FEATURES"
+          [ "${FAIR_66_61:-false}" = "true" ] || FEATURES_BORE="${FEATURES//FAIR+/}"
           FEATURES_BORE="${FEATURES_BORE//SCHEDUTIL+/}"
           FEATURES_BORE="${FEATURES_BORE//SDP900+/}"
           echo "feature_set_bore=${FEATURES_BORE%+}" >> "$GITHUB_OUTPUT"
@@ -1273,7 +1279,7 @@ jobs:
     uses: ./.github/workflows/prepare.yml
     with:
       config_file: .github/config/android16-6.12.json
-      # The only family with FAIR and SDP 900 mA; 6.6 and 6.1 take feature_set_bore.
+      # The only family with SDP 900 mA; 6.6 and 6.1 take feature_set_bore.
       feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
       susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}

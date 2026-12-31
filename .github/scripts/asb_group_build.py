@@ -84,9 +84,9 @@ def feature_settings(root, family):
     power = os.environ.get("ASB_POWER_FEATURES", "all")
     if perf not in ("true", "false", "bore", "bore_adios", "bore_adios_fair") or power not in ("all", "both", "rekernel", "wakeup-blocker", "sdp-900ma", "none"):
         raise ValueError("Invalid performance or power feature selection")
-    # 6.6 and 6.1 have BORE, ADIOS, Re-Kernel and the wakeup blocker too, but neither FAIR nor SDP 900 mA.
+    # 6.6 and 6.1 have BORE, ADIOS, FAIR, Re-Kernel and the wakeup blocker too, but not SDP 900 mA.
     main_family = family == "6.12.x-android16"
-    cfg["use_perf"] = perf if main_family else {"bore_adios_fair": "bore_adios"}.get(perf, perf)
+    cfg["use_perf"] = perf
     cfg["power_app_features"] = power if main_family else {"all": "both", "sdp-900ma": "none"}.get(power, power)
     # Opt-in KRILIKD exec gate (reviewed for all group families). main.yml is
     # at the 25-input limit, so it travels as a suffix of compatibility_patches.
@@ -343,7 +343,7 @@ DEVICE_NOTES = {TARGET_ORDER[2]: "одно GKI-ядро для трёх теле
 FEATURE_NAMES = {"SUSFS": "SUSFS", "NoMount": "NoMount", "BBG": "Baseband Guard", "NET": "Networking",
                  "DS": "DroidSpaces", "NTSync": "NTSync", "BPF": "BTF / eBPF / FUSE-BPF", "VPN": "VPN Hide",
                  "USB": "USB Arsenal", "Ptrace": "Ptrace Leak Fix", "Unicode": "Unicode Fix", "Perf": "Performance patches",
-                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "FAIR": "FAIR scheduler (6.12.69)", "Re-Kernel": "Re-Kernel",
+                 "Perf/BORE": "Performance patches + BORE", "ADIOS": "ADIOS I/O scheduler", "FAIR": "FAIR scheduler (кроме 6.12.38)", "Re-Kernel": "Re-Kernel",
                  "ASB wakeup blocker": "ASB wakeup blocker", "SDP900": "SDP 900 mA", "KRILIKD exec gate": "KRILIKD exec gate"}
 
 
@@ -578,7 +578,7 @@ def publish_group():
                       else "✅ собрано и проверено в CI")
             notes = [DEVICE_NOTES[target]] if target in DEVICE_NOTES else []
             # The settings line below speaks for 6.12; say here what the other kernels have of it.
-            perf_note = {"bore": "BORE", "bore_adios": "BORE + ADIOS"}.get((entry.get("features") or {}).get("use_perf"))
+            perf_note = {"bore": "BORE", "bore_adios": "BORE + ADIOS", "bore_adios_fair": "BORE + ADIOS + FAIR"}.get((entry.get("features") or {}).get("use_perf"))
             if perf_note and not version.startswith("6.12"):
                 notes.insert(0, perf_note)
             note = "".join(" · " + html.escape(n) for n in notes)

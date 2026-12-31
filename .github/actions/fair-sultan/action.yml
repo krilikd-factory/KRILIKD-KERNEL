@@ -1,9 +1,9 @@
 name: 'Apply Sultan sched/fair and PELT optimizations'
-description: 'Sultan sched/fair placement + PELT half-life 32->16ms on android16-6.12'
+description: 'Sultan sched/fair placement + PELT half-life 32->16ms on 6.12, 6.6 and 6.1'
 
 inputs:
   kernel_version:
-    description: 'Kernel version; only 6.12 is wired'
+    description: 'Kernel version; 6.12, 6.6 and 6.1 are wired'
     required: true
 
 runs:
@@ -15,7 +15,10 @@ runs:
         KERNEL_VERSION: ${{ inputs.kernel_version }}
       run: |
         set -euo pipefail
-        [ "$KERNEL_VERSION" = "6.12" ] || { echo "fair-sultan is wired for 6.12 only (got $KERNEL_VERSION)" >&2; exit 1; }
-        PATCH="${{ github.action_path }}/patches/0001-linux6.12-fair-sultan.patch"
+        case "$KERNEL_VERSION" in
+          6.12|6.6|6.1) ;;
+          *) echo "fair-sultan is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
+        esac
+        PATCH="${{ github.action_path }}/patches/0001-linux${KERNEL_VERSION}-fair-sultan.patch"
         echo "fair-sultan patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"
         bash "${{ github.workspace }}/.github/scripts/fair_sultan_apply.sh" "${{ github.workspace }}/kernel/common" "$PATCH"

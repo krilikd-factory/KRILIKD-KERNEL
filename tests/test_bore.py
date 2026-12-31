@@ -139,7 +139,7 @@ class BorePorts(unittest.TestCase):
                1: (DIR / "bore-7.0.6-android14-6.1.patch",
                    "ed42cbb23d36ff70cad44f2c95f828346a24d73b30e51bef561744fc37e27d3b")}
 
-    def features(self, perf, version, event="workflow_dispatch"):
+    def features(self, perf, version, level="2026-01"):
         """Run the real selection code of main.yml, from use_perf to the three outputs."""
         main = (ROOT / ".github/workflows/main.yml").read_text()
         start = main.index('            F_FAIR=false; F_SCHEDUTIL=false\n            case "${{ inputs.use_perf }}"')
@@ -147,7 +147,7 @@ class BorePorts(unittest.TestCase):
         start = main.index('          FEATURES=""\n')
         code += main[start:main.index("\n\n", main.index("feature_set_no_bore=${FEATURES_NO_BORE%+}", start))]
         for name, value in (("inputs.use_perf", perf), ("inputs.kernel_build_version", version),
-                            ("inputs.os_patch_level", "2026-01")):
+                            ("inputs.os_patch_level", level)):
             code = code.replace("${{ %s }}" % name, value)
         self.assertNotIn("${{", code)
         with tempfile.TemporaryDirectory() as d:
@@ -167,7 +167,7 @@ class BorePorts(unittest.TestCase):
         self.assertIn("default: bore_adios", main)
         for version in ("6.6.x-android15", "6.1.x-android14"):
             for perf, want in (("bore", "Perf+BORE"), ("bore_adios", "Perf+BORE+ADIOS"), ("bore_adios_fair", "Perf+BORE+ADIOS")):
-                out = self.features(perf, version)
+                out = self.features(perf, version, "2025-06")
                 self.assertEqual((out["feature_set"], out["feature_set_bore"]), (want, want))
             self.assertEqual(self.features("true", version)["feature_set_bore"], "Perf")
         self.assertEqual(self.features("bore_adios", "5.15.x-android13")["feature_set"], "Perf")
@@ -175,6 +175,17 @@ class BorePorts(unittest.TestCase):
             out = self.features("bore_adios", version)
             self.assertEqual((out["feature_set"], out["feature_set_bore"], out["feature_set_no_bore"]),
                              ("Perf+BORE+ADIOS", "Perf+BORE+ADIOS", "Perf"))
+
+    def test_fair_only_on_the_sublevel_its_patch_was_made_for(self):
+        full, plain = "Perf+BORE+ADIOS+FAIR", "Perf+BORE+ADIOS"
+        for version, level, main, ports in (
+                ("6.12.x-android16", "2026-03", full, plain), ("6.12.x-android16", "2025-09", plain, plain),
+                ("6.6.x-android15", "2026-01", full, full), ("6.6.x-android15", "2025-12", plain, plain),
+                ("6.1.x-android14", "2025-12", full, full), ("6.1.x-android14", "2026-01", plain, plain),
+                ("All", "2026-03", full, plain)):
+            with self.subTest(version=version, level=level):
+                out = self.features("bore_adios_fair", version, level)
+                self.assertEqual((out["feature_set"], out["feature_set_bore"], out["feature_set_no_bore"]), (main, ports, "Perf"))
 
     def test_another_kernel_or_a_misfit_is_refused_untouched(self):
         p66, p61 = self.PATCHES[6][0], self.PATCHES[1][0]

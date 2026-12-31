@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/SUSFS-v2.4.0-0f766e?style=for-the-badge" alt="SUSFS">
   <img src="https://img.shields.io/badge/NoMount-v2.4.1_·_922-7c3aed?style=for-the-badge" alt="NoMount v2.4.1 build 922">
   <img src="https://img.shields.io/badge/CVE_fixes-17_to_28_per_kernel-15803d?style=for-the-badge" alt="17 to 28 vulnerability fixes per kernel">
-  <img src="https://img.shields.io/badge/FAIR-6.12.69-e11d48?style=for-the-badge" alt="FAIR scheduler on 6.12.69">
+  <img src="https://img.shields.io/badge/FAIR-6.12.69_·_6.6_·_6.1-e11d48?style=for-the-badge" alt="FAIR scheduler on 6.12.69, 6.6 and 6.1">
   <img src="https://img.shields.io/badge/BORE_%2B_ADIOS-all_kernels-dc2626?style=for-the-badge" alt="BORE and ADIOS in every kernel">
   <img src="https://img.shields.io/badge/EXEC_GATE-KriZygisk-0ea5e9?style=for-the-badge" alt="Exec gate">
   <img src="https://img.shields.io/badge/PAGE_SIZE-4K-f59e0b?style=for-the-badge" alt="4K">
@@ -42,7 +42,9 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
 | `6.1.157` OnePlus 12, AOSP GKI | 17 | 4 |
 | `6.1.157` OnePlus 12 / 13R / Ace 5, OnePlus source | 28 | 7 |
 
-The full list is in [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Everything from the previous release stays: BORE, ADIOS, Re-Kernel, the exec gate. All seven kernels are new files.
+**FAIR now works on 6.6 and 6.1 too.** Until now only `6.12.69` had Sultan's `sched/fair` work: a waking task is allowed onto an idle core sooner, and the load estimate follows changes about twice as fast. Now OnePlus 13 / 13T / Ace 6, 12, 13R and Ace 5 have it as well, on top of BORE. `6.12.38` stays with BORE + ADIOS.
+
+The full list of fixes is in [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Everything from the previous release stays: BORE, ADIOS, Re-Kernel, the exec gate. All seven kernels are new files.
 
 Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 manager does not work with these kernels.
 
@@ -52,11 +54,11 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 |---|---|---|
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR** | ✅ built and checked in CI |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ built and checked in CI |
-| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS** | ✅ built and checked in CI. One kernel for the three phones on the Snapdragon 8 Elite |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, **OnePlus source** (13R branch, same board) | ✅ built and checked in CI — the second option if the GKI build above does not suit it |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source | ✅ built and checked in CI |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, OnePlus source (13R branch) | ✅ built and checked in CI |
+| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS + FAIR** | ✅ built and checked in CI. One kernel for the three phones on the Snapdragon 8 Elite |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, AOSP GKI | ✅ built and checked in CI. **OnePlus 12 only**: does not boot on Ace 5 / 13R |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, **OnePlus source** (13R branch, same board) | ✅ built and checked in CI — the second option if the GKI build above does not suit it |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, OnePlus source | ✅ built and checked in CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, OnePlus source (13R branch) | ✅ built and checked in CI |
 
 ### 🧩 What is inside
 
@@ -74,7 +76,7 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 | 🩹 | **Security fixes** from Linux stable and Android | ✅ | ✅ | ✅ | ✅ |
 | ⚙️ | **BORE** scheduler | ✅ 7.0.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
 | 🗄 | **ADIOS** I/O scheduler | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
-| 🏁 | **FAIR** (Sultan sched/fair + 16 ms PELT) | ✅ 6.12.69 · — 6.12.38 | — | — | — |
+| 🏁 | **FAIR** (Sultan sched/fair + 16 ms PELT) | ✅ 6.12.69 · — 6.12.38 | ✅ | ✅ | ✅ |
 | 🧮 | Small **kernfs** writes without allocation · unbound **RCU** workers | ✅ | ✅ | ✅ | ✅ |
 | 🔋 | **Re-Kernel** · **ASB wakeup blocker** (empty by default) | ✅ | ✅ | ✅ | ✅ |
 | ⚡ | **OPLUS SDP 900 mA** — USB data-port charging limit 500 → 900 mA | ✅ | — | — | — |
@@ -134,7 +136,9 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 | `6.1.157` OnePlus 12, AOSP GKI | 17 | 4 |
 | `6.1.157` OnePlus 12 / 13R / Ace 5, исходники OnePlus | 28 | 7 |
 
-Полный список — в [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Всё из прошлого релиза на месте: BORE, ADIOS, Re-Kernel, exec gate. Все семь ядер — новые файлы.
+**FAIR теперь работает и на 6.6, и на 6.1.** До сих пор переработка `sched/fair` от Sultan была только в `6.12.69`: просыпающаяся задача раньше попадает на свободное ядро, а оценка нагрузки следует за изменениями примерно вдвое быстрее. Теперь она есть и у OnePlus 13 / 13T / Ace 6, 12, 13R и Ace 5, поверх BORE. `6.12.38` остаётся на BORE + ADIOS.
+
+Полный список исправлений — в [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Всё из прошлого релиза на месте: BORE, ADIOS, Re-Kernel, exec gate. Все семь ядер — новые файлы.
 
 Ставьте менеджер 3.0.1 из этого релиза вместе с ядром. Менеджер 3.0.0 с этими ядрами не работает.
 
@@ -144,11 +148,11 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 |---|---|---|
 | **OnePlus 15 / 15R** | `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR** | ✅ собрано и проверено в CI |
 | **OnePlus 15R / Ace 6T** | `6.12.38-android16` (2025-09), BORE + ADIOS | ✅ собрано и проверено в CI |
-| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS** | ✅ собрано и проверено в CI. Одно ядро для трёх телефонов на Snapdragon 8 Elite |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
-| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, **исходники OnePlus** (ветка 13R, тот же борт) | ✅ собрано и проверено в CI — второй вариант, если GKI-сборка выше не подошла |
-| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, исходники OnePlus | ✅ собрано и проверено в CI |
-| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS**, исходники OnePlus (ветка 13R) | ✅ собрано и проверено в CI |
+| **OnePlus 13 / 13T / Ace 6** | `6.6.118-android15` (2026-01), **BORE + ADIOS + FAIR** | ✅ собрано и проверено в CI. Одно ядро для трёх телефонов на Snapdragon 8 Elite |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, AOSP GKI | ✅ собрано и проверено в CI. **Только OnePlus 12**: на Ace 5 / 13R не загружается |
+| **OnePlus 12** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, **исходники OnePlus** (ветка 13R, тот же борт) | ✅ собрано и проверено в CI — второй вариант, если GKI-сборка выше не подошла |
+| **OnePlus 13R** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, исходники OnePlus | ✅ собрано и проверено в CI |
+| **OnePlus Ace 5** | `6.1.157-android14` (2025-12), **BORE + ADIOS + FAIR**, исходники OnePlus (ветка 13R) | ✅ собрано и проверено в CI |
 
 ### 🧩 Что внутри
 
@@ -166,7 +170,7 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 | 🩹 | **Исправления безопасности** из Linux stable и Android | ✅ | ✅ | ✅ | ✅ |
 | ⚙️ | Планировщик **BORE** | ✅ 7.0.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
 | 🗄 | I/O-планировщик **ADIOS** | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
-| 🏁 | **FAIR** (Sultan sched/fair + PELT 16 мс) | ✅ 6.12.69 · — 6.12.38 | — | — | — |
+| 🏁 | **FAIR** (Sultan sched/fair + PELT 16 мс) | ✅ 6.12.69 · — 6.12.38 | ✅ | ✅ | ✅ |
 | 🧮 | Мелкие записи **kernfs** без выделения памяти · потоки **RCU** без привязки к ядру | ✅ | ✅ | ✅ | ✅ |
 | 🔋 | **Re-Kernel** · **ASB wakeup blocker** (по умолчанию пустой) | ✅ | ✅ | ✅ | ✅ |
 | ⚡ | **OPLUS SDP 900 mA** — лимит зарядки от USB-порта данных 500 → 900 мА | ✅ | — | — | — |

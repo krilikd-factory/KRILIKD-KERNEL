@@ -28,7 +28,7 @@ on:
         required: false
         default: ''
       perf_mode:
-        description: 'Performance / BORE / BORE + ADIOS / BORE + ADIOS + FAIR (6.12 only) / none'
+        description: 'Performance / BORE / BORE + ADIOS / BORE + ADIOS + FAIR (not on 6.12.38) / none'
         type: choice
         options: ['true', bore, bore_adios, bore_adios_fair, 'false']
         default: bore_adios

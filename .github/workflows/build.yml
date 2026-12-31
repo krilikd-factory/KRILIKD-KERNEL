@@ -670,8 +670,8 @@ jobs:
 
       - name: Apply Sultan sched/fair and PELT optimizations
         # Always active (not governor-gated): CFS/EAS placement + PELT half-life 32->16ms.
-        # FAIR token, also on for feature_set 'All'. 6.12 only.
-        if: (contains(inputs.feature_set, 'FAIR') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        # FAIR token (6.12, 6.6, 6.1), also on for feature_set 'All' on 6.12.
+        if: ((contains(inputs.feature_set, 'FAIR') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12') || (contains(inputs.feature_set, 'FAIR') && (inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1'))
         uses: ./.github/actions/fair-sultan
         with:
           kernel_version: ${{ inputs.kernel_version }}

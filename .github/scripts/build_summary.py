@@ -29,7 +29,7 @@ FEATURES = {
     "Perf": ("🚀 Performance pass", "Dry-run-checked patches plus stock-config and KMI guards"),
     "BORE": ("⏱️ BORE scheduler (experimental)", "Burst-oriented EEVDF variant with its state kept out of task_struct's layout"),
     "ADIOS": ("🗄️ ADIOS I/O scheduler", "Adaptive deadline block I/O scheduler; built in but not the unconditional default"),
-    "FAIR": ("🏁 FAIR scheduler (Sultan sched/fair)", "Sultan's sched/fair rework with a 16 ms PELT half-life; composed with BORE+ADIOS, android16-6.12 sublevel 69 only"),
+    "FAIR": ("🏁 FAIR scheduler (Sultan sched/fair)", "Sultan's sched/fair rework with a 16 ms PELT half-life; composed with BORE+ADIOS; 6.12.69, 6.6.118 and 6.1.157"),
     "VPN": ("🕵️ VPN Hide", "Built-in driver; managed only by its own app and matching companion"),
     "USB": ("🔌 USB Arsenal", "USB gadget integration, including ISO/DVD mode where the patch fits"),
     "RK": ("🧊 Re-Kernel", "Pinned built-in Re-Kernel driver and its netlink transport"),
@@ -90,9 +90,9 @@ FEATURE_GUIDE = {
         "ADIOS is intended to adapt request deadlines and batching under I/O load. No OnePlus/UFS latency, throughput or battery improvement is claimed without an on-device A/B against mq-deadline, kyber, bfq and none.",
         "CONFIG_MQ_IOSCHED_ADIOS=y only exposes the scheduler; CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=n preserves the normal kernel default. ASB may select it only after per-device runtime discovery and readback. Patch application is not boot or field validation."),
     "FAIR": (
-        "Applies Sultan's sched/fair rework together with a 16 ms PELT half-life on top of BORE+ADIOS. The patch is rebased onto android16-6.12 sublevel 69 and is skipped on other 6.12 sublevels, whose fair.c context differs.",
+        "Applies Sultan's sched/fair rework together with a 16 ms PELT half-life on top of BORE+ADIOS. There is one patch per kernel, for 6.12.69, 6.6.118 and 6.1.157; it is skipped on other sublevels, whose fair.c context differs.",
         "Aims at faster scheduler reaction and smoother load spreading for interactive use. No battery, throughput or frame-rate gain is claimed; the vendor scheduler still makes most placement decisions.",
-        "Compilation and apply are not boot proof. FAIR is composed only with BORE+ADIOS on sublevel 69; other sublevels keep BORE+ADIOS. Boot-test and measure before relying on it."),
+        "Compilation and apply are not boot proof. FAIR is composed only with BORE+ADIOS on those sublevels; the others keep BORE+ADIOS. Boot-test and measure before relying on it."),
     "VPN": (
         "Builds the in-kernel VPN Hide driver at the pinned revision for use by its own app and matching companion.",
         "No ASB network policy or always-on worker is added. Runtime cost depends on the external owner's active configuration.",

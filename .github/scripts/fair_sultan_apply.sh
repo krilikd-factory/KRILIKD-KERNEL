@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the reviewed Sultan sched/fair + PELT optimizations (android16-6.12) atomically.
+# Apply the reviewed Sultan sched/fair + PELT optimizations (6.12, 6.6, 6.1) atomically.
 # Usage: fair_sultan_apply.sh <kernel/common> <patch>
 set -euo pipefail
 
@@ -11,8 +11,13 @@ die() { echo "fair-sultan: $*" >&2; exit 1; }
 cd "$COMMON"
 [ -f kernel/sched/fair.c ] || die "$COMMON is not a kernel tree (kernel/sched/fair.c absent)"
 [ -f kernel/sched/sched-pelt.h ] || die "kernel/sched/sched-pelt.h absent"
-grep -q '^VERSION = 6$' Makefile && grep -q '^PATCHLEVEL = 12$' Makefile \
-  || die "fair-sultan is wired for Linux 6.12 only"
+grep -q '^VERSION = 6$' Makefile && grep -qE '^PATCHLEVEL = (12|6|1)$' Makefile \
+  || die "fair-sultan is wired for Linux 6.12, 6.6 and 6.1 only"
+LINUX="6.$(sed -n 's/^PATCHLEVEL = //p' Makefile)"
+case "$(basename "$PATCH")" in
+  *"linux$LINUX-"*) ;;
+  *) die "$(basename "$PATCH") is not the patch for $LINUX" ;;
+esac
 ! grep -q '#define LOAD_AVG_PERIOD 16' kernel/sched/sched-pelt.h || die "tree already carries the 16ms PELT table"
 ! grep -q '/lib/modules' "$PATCH" || die "desktop host-module targets must not enter an Android in-tree patch"
 
