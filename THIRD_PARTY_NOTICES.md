@@ -24,6 +24,7 @@ KRILIKD's build workflows and scripts were originally derived from [WildKernels/
 | Re-Kernel | [Sakion-Team/Re-Kernel](https://github.com/Sakion-Team/Re-Kernel) | GPL-2.0 |
 | BORE | [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) 7.0.0 for 6.12; the 7.0.6 ports for 6.6 and 6.1 from [Bouteillepleine/kernel_patches](https://github.com/Bouteillepleine/kernel_patches) at `c866d17`, with their placement checks, vendored unmodified | GPL-2.0 |
 | ADIOS | [firelzrd/adios](https://github.com/firelzrd/adios) 3.3.0 for 6.12; the 4.0.0-rc1 ports for 6.6 and 6.1 from [Bouteillepleine/kernel_patches](https://github.com/Bouteillepleine/kernel_patches) at `c866d17`, the 6.6 one with its `block/elevator.c` context regenerated for 6.6.118 | GPL-2.0 |
+| Security and data-loss fixes | backports collected by [Bouteillepleine/kernel_patches](https://github.com/Bouteillepleine/kernel_patches) (`common/cve`, `common/fixes`) at `9063c86`, from Linux stable and the Android Common Kernel, vendored unmodified; each patch names its author | GPL-2.0 |
 | oplus_sdp_900ma | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches) `oneplus/0001-misc-oplus-sdp-900ma.patch` at `a9ccf6e`, vendored unmodified | GPL-2.0-only |
 
 <details>

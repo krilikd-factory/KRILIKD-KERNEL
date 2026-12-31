@@ -1,0 +1,20 @@
+Subject: ashmem: a pin range of no pages must not reach the range code
+---
+diff --git a/drivers/staging/android/ashmem_rust.rs b/drivers/staging/android/ashmem_rust.rs
+--- a/drivers/staging/android/ashmem_rust.rs
++++ b/drivers/staging/android/ashmem_rust.rs
+@@ -431,6 +431,14 @@
+         if max_size < len_plus_offset {
+             return Err(EINVAL);
+         }
++        if len == 0 {
++            return match cmd {
++                ASHMEM_PIN => Ok(bindings::ASHMEM_NOT_PURGED as isize),
++                ASHMEM_UNPIN => Ok(0),
++                ASHMEM_GET_PIN_STATUS => Ok(bindings::ASHMEM_IS_PINNED as isize),
++                _ => unreachable!(),
++            };
++        }
+ 
+         let pgstart = offset / PAGE_SIZE;
+         let pgend = pgstart + (len / PAGE_SIZE) - 1;

@@ -217,6 +217,9 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
     compact_counts = Counter(p.get("decision", "unknown") for p in compact_inventory.get("patches", []) if isinstance(p, dict)) if isinstance(compact_inventory, dict) else Counter()
     patch_brief = (f"apply={compact_counts.get('apply', 0)}, skip={compact_counts.get('skip', 0)}, rejects={env.get('REJ_COUNT') or 'not recorded'}"
                    if isinstance(compact_inventory, dict) else f"inventory unavailable; rejects={env.get('REJ_COUNT') or 'not recorded'}")
+    fixes, _ = read_json(workspace / "security-fixes.json")
+    fixes_brief = (", ".join(f"{v} {k}" for k, v in fixes["counts"].items()) if isinstance(fixes, dict) and isinstance(fixes.get("counts"), dict)
+                   else "not recorded")
     if source == "aosp":
         oneplus_brief = "not used; not required for AOSP GKI mode"
     elif source == "oneplus":
@@ -244,6 +247,7 @@ def render(a: argparse.Namespace, env: dict[str, str]) -> str:
                                   if isinstance(kmi_report, dict) else f"not recorded: {kmi_error}")),
         ("OnePlus published source", oneplus_brief),
         ("Patches", patch_brief),
+        ("Security fixes", fixes_brief),
         ("Root / SUSFS pins", f"{root_impl} {root_commit} · {susfs_brief}"),
         ("Feature groups", a.feature_set or "none"),
         ("Previous known-good delta", delta_brief),

@@ -1,0 +1,21 @@
+name: 'Apply security and data-loss fixes'
+description: 'Vulnerability backports and f2fs / fuse-bpf / ashmem fixes for android14-6.1, android15-6.6 and android16-6.12'
+
+inputs:
+  kernel_version:
+    description: 'Kernel version; 6.1, 6.6 and 6.12 are wired'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Apply security fixes
+      shell: bash
+      env:
+        KERNEL_VERSION: ${{ inputs.kernel_version }}
+      run: |
+        set -euo pipefail
+        case "$KERNEL_VERSION" in 6.1|6.6|6.12) ;; *) echo "security-fixes is wired for 6.1, 6.6 and 6.12 only (got $KERNEL_VERSION)" >&2; exit 1 ;; esac
+        python3 -I "${{ github.workspace }}/.github/scripts/security_fixes_apply.py" \
+          "${{ github.workspace }}/kernel/common" "${{ github.action_path }}/patches" \
+          --report "${{ github.workspace }}/security-fixes.json"

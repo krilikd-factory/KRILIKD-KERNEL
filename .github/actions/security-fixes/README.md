@@ -1,0 +1,36 @@
+# Security and data-loss fixes
+
+Source: `Bouteillepleine/kernel_patches`, commit `9063c86d88c258e83cacaa47deb9147f6058e944`,
+`common/cve/<kernel>` and `common/fixes/<kernel>`, vendored unmodified and pinned in
+`patches/SHA256SUMS`. The patches are backports of commits from Linux stable and the Android
+Common Kernel; each keeps its author and, where there is one, the upstream commit in its header.
+The `ashmem` checks are the collection's own.
+
+Left out: `*-android-folder-names.patch`. The `Unicode` feature already covers invisible
+characters in folder names.
+
+| Set | What it covers |
+|---|---|
+| `cve` | network stack, AF_UNIX, epoll, aio, futex, signals, binder, pipes, exFAT, HID |
+| `fixes` | f2fs data loss on fsync during a checkpoint, FUSE-BPF use-after-free and stale entries, an ashmem range check |
+
+## How it is applied
+
+`security_fixes_apply.py` runs before SUSFS and every feature patch, because the fixes were made
+against the plain sources. No fuzz. For each fix:
+
+- it applies: applied;
+- it reverses cleanly, or the `markers` file names text that proves the fix: already present;
+- the `markers` file says the affected code is not in this tree: not applicable;
+- none of these: the build stops on the sublevels we release (6.12.69, 6.12.38, 6.6.118, 6.1.157).
+  On another sublevel it is a warning, because the set was not checked against that source.
+
+The result of every fix is in `security-fixes.json` in the BuildInfo artifact.
+
+| Source | Applied | Already present |
+|---|---|---|
+| AOSP 6.12.69 (2026-03) | 25: 22 CVE, 3 other | 27 |
+| AOSP 6.12.38 (2025-09) | 31: 26 CVE, 5 other | 21 |
+| AOSP 6.6.118 (2026-01) | 25: 21 CVE, 4 other | 25 |
+| AOSP 6.1.157 (2025-12) | 21: 17 CVE, 4 other | 28 |
+| OnePlus sm8650 6.1.157 (13R branch) | 35: 28 CVE, 7 other | 14 |
