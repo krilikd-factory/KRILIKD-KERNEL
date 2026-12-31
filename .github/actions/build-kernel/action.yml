@@ -320,11 +320,13 @@ runs:
         # fails device builds (KERNEL_SOURCE=oneplus) and is reported on generic GKI builds.
         DEVSYM="${{ github.workspace }}/.github/device-vendor-symbols.txt"
         [ -f "$DEVSYM" ] && echo "device symbols: $DEVSYM ($(grep -m1 '^# firmware=' "$DEVSYM" || echo 'firmware not recorded'))" || DEVSYM=""
+        KVER="$(awk '$2 == "=" && /^(VERSION|PATCHLEVEL|SUBLEVEL) / { v = v d $3; d = "." } END { print v }' common/Makefile)"
         python3 -I "${{ github.workspace }}/.github/scripts/kmi_crc_guard.py" \
           --stg "$STG" --symvers "$SYMVERS" --lists "${LISTS[@]}" \
           ${SYSMAP:+--sysmap "$SYSMAP"} \
           ${DEVSYM:+--device-symbols "$DEVSYM"} \
           --family "${{ inputs.version }}" --known-drift "${{ github.workspace }}/.github/kmi-known-drift.txt" \
+          --stock-symvers "${{ github.workspace }}/.github/stock-gki-symvers.txt" --kernel-version "$KVER" \
           $([ -n "$DEVSYM" ] && [ "${KERNEL_SOURCE:-aosp}" != oneplus ] && echo --device-symbols-advisory) \
           --report "${{ github.workspace }}/kmi-crc-report.txt" || rc=$?
         if [ "$rc" -eq 0 ]; then

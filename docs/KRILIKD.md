@@ -413,6 +413,7 @@ Android на user-сборках не монтирует debugfs, поэтому
 | `.github/scripts/device_evidence.py` | URL-only boot attestation, template и проверка полного device checklist |
 | `.github/workflows/update-check.yml` + `scripts/update_check.py` | проверка обновлений без auto-apply |
 | `.github/workflows/mark-known-good.yml` | ручное promotion только stable + явный evidence scope |
+| `.github/stock-gki-symvers.txt` | CRC всех 9964 экспортов заводской сборки Google `ab16966461` (OnePlus 15, 6.12.69). `kmi_crc_guard.py` сверяет с ними сборку 6.12.69: новое расхождение C-символа останавливает её, Rust-символа — только сообщение. После OTA с новым ядром список нужно обновить |
 | `scripts/kmi_crc_guard.py`, `scripts/stock_config_guard.py` | прежние защиты загрузки |
 | `tests/test_build_evidence.py` | regression новых contracts |
 | `tests/test_krilikd_exec_gate.py` | apply-скрипт на фейковом дереве, opt-in wiring, свойства безопасности C-кода |

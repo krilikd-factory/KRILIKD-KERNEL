@@ -33,6 +33,12 @@ alarmtimer_get_rtcdev (OnePlus's charger sources call it, no qcom or oplus list 
 phone hung on the logo. The file holds the drift of builds that are known to boot; any other drift
 fails a family that has entries there and is only reported for the rest.
 
+With --stock-symvers the build is also compared with the vmlinux.symvers of the GKI build the phone
+ships. It covers the exports abi.stg does not record, and it stays fixed when the source pin moves.
+It is used only for a build of the same family and sublevel. C symbols obey --known-drift. Rust
+symbols (_R...) are only reported: Google's rust_binder.ko is their user, and the kernel falls back
+to the C Binder without it.
+
 Exit 0 = every checked vmlinux symbol matches; exit 1 = CRC drift or a
 vmlinux symbol that lost its export.
 """
@@ -176,6 +182,37 @@ def check_device_symbols(path, family, built, in_vmlinux):
     return lines, bool(mismatched or missing)
 
 
+def check_stock_symvers(path, family, version, built, known):
+    """Compare with the stock GKI build's own exports. Returns (lines, failed)."""
+    stock, release = {}, ""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("# kernel="):
+                release = line.strip()[len("# kernel="):]
+            parts = line.split()
+            if len(parts) == 2 and re.fullmatch(r"0x[0-9a-fA-F]{8}", parts[0]):
+                stock[parts[1]] = int(parts[0], 16)
+    m = re.match(r"((\d+\.\d+)\.\d+)-(android\d+)-", release)
+    if not m or not stock:
+        return [f"Stock GKI build ({os.path.basename(path)}): no kernel release or no symbols in the file"], True
+    if (family, version) != (f"{m.group(3)}-{m.group(2)}", m.group(1)):
+        return [f"Stock GKI build ({release}): this build is {family} {version or 'of unknown sublevel'}; not checked"], False
+    drift = [s for s in sorted(stock) if s in built and built[s] != stock[s]]
+    lost = [s for s in sorted(stock) if s not in built]
+    changed = drift + lost
+    rust = [s for s in changed if s.startswith("_R")]
+    accepted = known.get(family, set())
+    new = [s for s in changed if not s.startswith("_R") and s not in accepted]
+    lines = [f"Stock GKI build ({release}): {len(stock)} exports, {len(drift)} CRC mismatches, {len(lost)} missing, "
+             f"{len(new)} not known to boot, {len(rust)} Rust"]
+    for sym in new[:200]:
+        got = f"built 0x{built[sym]:08x}" if sym in built else "no longer exported"
+        lines.append(f"  STOCK  {sym}: stock 0x{stock[sym]:08x} != {got}")
+    if rust:
+        lines.append(f"  (advisory: {len(rust)} Rust exports differ; the stock rust_binder.ko may not load, C Binder is unaffected)")
+    return lines, bool(new)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stg", required=True)
@@ -192,6 +229,9 @@ def main():
                     help="report device-list problems without failing (generic GKI builds)")
     ap.add_argument("--known-drift", default="",
                     help="CRC drift of builds known to boot; also compares every other abi.stg symbol")
+    ap.add_argument("--stock-symvers", default="",
+                    help="0x<crc> <symbol> list of the GKI build the phone ships")
+    ap.add_argument("--kernel-version", default="", help="this build's version, e.g. 6.12.69")
     args = ap.parse_args()
 
     stg = parse_stg(args.stg)
@@ -244,6 +284,12 @@ def main():
         abi_lines, abi_failed = check_whole_abi(stg, built, in_vmlinux, set(checked),
                                                 parse_known_drift(args.known_drift), args.family)
         lines.extend(abi_lines)
+    stock_failed = False
+    if args.stock_symvers:
+        stock_lines, stock_failed = check_stock_symvers(
+            args.stock_symvers, args.family, args.kernel_version, built,
+            parse_known_drift(args.known_drift) if args.known_drift else {})
+        lines.extend(stock_lines)
     device_failed = False
     if args.device_symbols:
         dev_lines, device_failed = check_device_symbols(args.device_symbols, args.family, built, in_vmlinux)
@@ -256,7 +302,7 @@ def main():
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
             fh.write(out + "\n")
-    if mismatched or abi_failed or device_failed:
+    if mismatched or abi_failed or stock_failed or device_failed:
         return 1
     if missing and in_vmlinux is not None:
         return 1
