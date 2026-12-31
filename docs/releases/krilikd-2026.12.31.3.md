@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/SukiSU_Nova-v3.0.1-16a34a?style=for-the-badge" alt="SukiSU Nova 3.0.1">
   <img src="https://img.shields.io/badge/SUSFS-v2.4.0-0f766e?style=for-the-badge" alt="SUSFS">
-  <img src="https://img.shields.io/badge/NoMount-v2.4.1_·_922-7c3aed?style=for-the-badge" alt="NoMount v2.4.1 build 922">
+  <img src="https://img.shields.io/badge/NoMount-v2.4.1_·_923-7c3aed?style=for-the-badge" alt="NoMount v2.4.1 build 923">
   <img src="https://img.shields.io/badge/CVE_fixes-17_to_28_per_kernel-15803d?style=for-the-badge" alt="17 to 28 vulnerability fixes per kernel">
   <img src="https://img.shields.io/badge/FAIR-6.12_·_6.6_·_6.1-e11d48?style=for-the-badge" alt="FAIR scheduler on 6.12, 6.6 and 6.1">
   <img src="https://img.shields.io/badge/BORE_%2B_ADIOS-all_kernels-dc2626?style=for-the-badge" alt="BORE and ADIOS in every kernel">
@@ -44,6 +44,8 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
 
 **FAIR is now in all seven kernels.** Until now only `6.12.69` had Sultan's `sched/fair` work: a waking task is allowed onto an idle core sooner, and the load estimate follows changes about twice as fast. Now every other kernel here has it as well, on top of BORE.
 
+**NoMount build 923:** path lookups through replaced folders stay on the kernel's fast lock-free path more often. The change is in the kernel part only.
+
 The full list of fixes is in [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Everything from the previous release stays: BORE, ADIOS, Re-Kernel, the exec gate. All seven kernels are new files.
 
 Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 manager does not work with these kernels.
@@ -66,7 +68,7 @@ Install the 3.0.1 manager from this release together with the kernel. The 3.0.0 
 |---|---|:-:|:-:|:-:|:-:|
 | 🔑 | **SukiSU Nova** v3.0.1, driver 35207 (`c776d8ab`) | ✅ | ✅ | ✅ | ✅ |
 | 🛡 | **SUSFS** v2.4.0 | ✅ | ✅ | ✅ | ✅ |
-| 📂 | **NoMount** v2.4.1 (build 922) | ✅ | ✅ | ✅ | ✅ |
+| 📂 | **NoMount** v2.4.1 (build 923) | ✅ | ✅ | ✅ | ✅ |
 | 🕵️ | **VPN Hide** (built-in) · **Ptrace** and **Unicode** leak fixes | ✅ | ✅ | ✅ | ✅ |
 | 🧱 | **Baseband Guard** — blocks unauthorized writes to critical partitions | ✅ | ✅ | ✅ | ✅ |
 | 🌐 | **NET** — BBR, CAKE, IP sets, NAT, conntrack, WireGuard | ✅ | ✅ | ✅ | ✅ |
@@ -138,6 +140,8 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 **FAIR теперь во всех семи ядрах.** До сих пор переработка `sched/fair` от Sultan была только в `6.12.69`: просыпающаяся задача раньше попадает на свободное ядро, а оценка нагрузки следует за изменениями примерно вдвое быстрее. Теперь она есть и в остальных ядрах, поверх BORE.
 
+**NoMount, сборка 923:** поиск файлов в подменённых папках чаще идёт быстрым путём ядра, без блокировок. Изменилась только часть внутри ядра.
+
 Полный список исправлений — в [security-fixes](https://github.com/krilikd-factory/KRILIKD-kernel/tree/main/.github/actions/security-fixes). Всё из прошлого релиза на месте: BORE, ADIOS, Re-Kernel, exec gate. Все семь ядер — новые файлы.
 
 Ставьте менеджер 3.0.1 из этого релиза вместе с ядром. Менеджер 3.0.0 с этими ядрами не работает.
@@ -160,7 +164,7 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 |---|---|:-:|:-:|:-:|:-:|
 | 🔑 | **SukiSU Nova** v3.0.1, driver 35207 (`c776d8ab`) | ✅ | ✅ | ✅ | ✅ |
 | 🛡 | **SUSFS** v2.4.0 | ✅ | ✅ | ✅ | ✅ |
-| 📂 | **NoMount** v2.4.1 (сборка 922) | ✅ | ✅ | ✅ | ✅ |
+| 📂 | **NoMount** v2.4.1 (сборка 923) | ✅ | ✅ | ✅ | ✅ |
 | 🕵️ | **VPN Hide** (встроенный) · исправления утечек **Ptrace** и **Unicode** | ✅ | ✅ | ✅ | ✅ |
 | 🧱 | **Baseband Guard** — запрет несанкционированной записи в критичные разделы | ✅ | ✅ | ✅ | ✅ |
 | 🌐 | **NET** — BBR, CAKE, IP sets, NAT, conntrack, WireGuard | ✅ | ✅ | ✅ | ✅ |
