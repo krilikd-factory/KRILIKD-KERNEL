@@ -113,7 +113,7 @@ SukiSU Nova / KernelSU-Next · SUSFS · современные планиров�
 
 | Material | Miuix |
 |:---:|:---:|
-| <img src="themes/material-home.jpg" width="200" alt="Material: Home"> <img src="themes/material-modules.jpg" width="200" alt="Material: Modules"> | <img src="themes/miuix-home.jpg" width="200" alt="Miuix: Home"> <img src="themes/miuix-modules.jpg" width="200" alt="Miuix: Modules"> |
+| <img src="themes/material.jpg" width="400" alt="Material: Home and Modules"> | <img src="themes/miuix.jpg" width="400" alt="Miuix: Home and Modules"> |
 | Изумрудные карточки, нижняя панель «жидкое стекло» (Android 13+) | Почти чёрные карточки в духе WebUI ASB |
 | **[⬇️ Material](https://github.com/krilikd-factory/KRILIKD-KERNEL/raw/main/docs/themes/KRILIKD-FACTORY-Material.sukisu)** | **[⬇️ Miuix](https://github.com/krilikd-factory/KRILIKD-KERNEL/raw/main/docs/themes/KRILIKD-FACTORY-Miuix.sukisu)** |
 

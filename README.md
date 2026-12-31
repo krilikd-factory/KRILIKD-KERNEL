@@ -113,7 +113,7 @@ Black background with thin gold lines, emerald accent, light and dark mode in on
 
 | Material | Miuix |
 |:---:|:---:|
-| <img src="docs/themes/material-home.jpg" width="200" alt="Material: Home"> <img src="docs/themes/material-modules.jpg" width="200" alt="Material: Modules"> | <img src="docs/themes/miuix-home.jpg" width="200" alt="Miuix: Home"> <img src="docs/themes/miuix-modules.jpg" width="200" alt="Miuix: Modules"> |
+| <img src="docs/themes/material.jpg" width="400" alt="Material: Home and Modules"> | <img src="docs/themes/miuix.jpg" width="400" alt="Miuix: Home and Modules"> |
 | Emerald cards, liquid glass bottom bar (Android 13+) | Near-black cards in the look of the ASB WebUI |
 | **[⬇️ Material](https://github.com/krilikd-factory/KRILIKD-KERNEL/raw/main/docs/themes/KRILIKD-FACTORY-Material.sukisu)** | **[⬇️ Miuix](https://github.com/krilikd-factory/KRILIKD-KERNEL/raw/main/docs/themes/KRILIKD-FACTORY-Miuix.sukisu)** |
 
