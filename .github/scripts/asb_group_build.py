@@ -370,7 +370,7 @@ def rich_card(roots, references, enabled, feature_scope, gate, changes, device_l
              f"<tr><td>Ядер</td><td>{len(references)} собрано</td></tr></table>",
              "<p>Сборки: " + " · ".join(run_links) + "</p>"]
     if release:
-        news = release_highlights(release.get("body") or "")
+        news = release_highlights(release_notes(release))
         if news:
             parts.append("<p><b>✨ Главное</b></p><ul>" + "".join(f"<li>{e(x)}</li>" for x in news) + "</ul>")
         parts.append(f'<p>📦 <a href="{e(release["html_url"])}">Релиз на GitHub: описание и контрольные суммы</a></p>')
@@ -433,10 +433,19 @@ def group_release(run_ids):
     return None
 
 
+def release_notes(release):
+    """The notes file of this release when the checkout has it (it may be corrected after publication), else the body."""
+    tag = str(release.get("tag_name") or "")
+    path = Path(__file__).resolve().parents[2] / "docs/releases" / (tag + ".md")
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", tag) and path.is_file():
+        return path.read_text(encoding="utf-8")
+    return release.get("body") or ""
+
+
 def release_highlights(body):
     """Bold leads of the Russian "Новое" list in the release notes, plain text."""
     part = body.partition("\U0001f1f7\U0001f1fa Русский\n")[2].partition("**Новое**")[2].partition("\n###")[0]
-    return [x.rstrip(".") for x in re.findall(r"^- \*\*(.+?)\*\*", part, re.M)]
+    return [x.rstrip(".:") for x in re.findall(r"^- \*\*(.+?)\*\*", part, re.M)]
 
 
 def resume_point(files):

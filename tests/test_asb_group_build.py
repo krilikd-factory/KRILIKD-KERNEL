@@ -610,6 +610,13 @@ class PublishRunsTests(unittest.TestCase):
                     self.assertRaisesRegex(RuntimeError, "Required artifacts missing"):
                 self.run_publish(**args)
 
+    def test_highlights_come_from_the_notes_file_when_there_is_one(self):
+        tag = "krilikd-2026.12.31.3"
+        notes = subject.release_notes({"tag_name": tag, "body": "old"})
+        self.assertIn("FAIR теперь во всех семи ядрах", subject.release_highlights(notes))
+        for other in ("no-such-release", "../../README", ""):
+            self.assertEqual(subject.release_notes({"tag_name": other, "body": "body"}), "body")
+
     def test_a_named_release_is_found_without_its_pins(self):
         rels = [{"tag_name": "ksun", "assets": []}, {"tag_name": "nova", "assets": [], "html_url": "u"}]
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "ASB_RELEASE_TAG": "nova"}), \

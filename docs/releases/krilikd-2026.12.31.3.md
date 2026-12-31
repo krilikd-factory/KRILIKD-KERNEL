@@ -30,8 +30,9 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
 **New** compared with [krilikd-2026.12.31.2](https://github.com/krilikd-factory/KRILIKD-kernel/releases/tag/krilikd-2026.12.31.2):
 
 - **17 to 28 known vulnerabilities closed in each kernel.** The sources these kernels are built from do not have the fixes yet. They come from Linux stable and the Android Common Kernel, in the backports collected by [Bouteillepleine](https://github.com/Bouteillepleine/kernel_patches). Among them: memory corruption when sending over IPv6 (CVE-2026-53362, 6.12 and 6.6), an app hanging a CPU through aio and epoll (CVE-2026-142868), a hang of the whole phone when a process is killed while it starts another program (CVE-2026-146124, 6.12 only), a crash through a TCP listener (CVE-2026-157637).
+- **FAIR is now in all seven kernels.** Until now only `6.12.69` had Sultan's `sched/fair` work: a waking task is allowed onto an idle core sooner, and the load estimate follows changes about twice as fast. Now every other kernel here has it as well, on top of BORE.
 - **f2fs: files no longer lost after fsync.** If the power went out while the file system was saving its state, a file that had just been created and saved could disappear.
-- **FUSE-BPF** (access to `Android/data` and shared storage): transient errors no longer spoil a file until the reboot, deletion checks the entry again. The kernels from OnePlus sources also get fixes for use of freed memory.
+- **Steadier access to `Android/data` and shared storage** (FUSE-BPF): transient errors no longer spoil a file until the reboot, deletion checks the entry again. The kernels from OnePlus sources also get fixes for use of freed memory.
 - **OnePlus 13R, Ace 5 and the OnePlus-source build for OnePlus 12 gain the most:** 28 vulnerabilities, that source is the oldest.
 
 | Kernel | Vulnerabilities closed | Other fixes |
@@ -41,8 +42,6 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
 | `6.6.118` OnePlus 13 / 13T / Ace 6 | 21 | 4 |
 | `6.1.157` OnePlus 12, AOSP GKI | 17 | 4 |
 | `6.1.157` OnePlus 12 / 13R / Ace 5, OnePlus source | 28 | 7 |
-
-**FAIR is now in all seven kernels.** Until now only `6.12.69` had Sultan's `sched/fair` work: a waking task is allowed onto an idle core sooner, and the load estimate follows changes about twice as fast. Now every other kernel here has it as well, on top of BORE.
 
 **NoMount build 923:** path lookups through replaced folders stay on the kernel's fast lock-free path more often. The change is in the kernel part only.
 
@@ -126,9 +125,10 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 **Новое** по сравнению с [krilikd-2026.12.31.2](https://github.com/krilikd-factory/KRILIKD-kernel/releases/tag/krilikd-2026.12.31.2):
 
 - **В каждом ядре закрыто от 17 до 28 известных уязвимостей.** В исходниках, из которых собираются эти ядра, исправлений ещё нет. Они взяты из Linux stable и Android Common Kernel, переносы собрал [Bouteillepleine](https://github.com/Bouteillepleine/kernel_patches). Среди них: порча памяти при отправке по IPv6 (CVE-2026-53362, 6.12 и 6.6), зависание процессорного ядра из приложения через aio и epoll (CVE-2026-142868), зависание всего телефона, если процесс завершают в момент запуска им другой программы (CVE-2026-146124, только 6.12), падение через TCP-сокет, ждущий соединений (CVE-2026-157637).
+- **FAIR теперь во всех семи ядрах.** До сих пор переработка `sched/fair` от Sultan была только в `6.12.69`: просыпающаяся задача раньше попадает на свободное ядро, а оценка нагрузки следует за изменениями примерно вдвое быстрее. Теперь она есть и в остальных ядрах, поверх BORE.
 - **f2fs: файлы больше не теряются после fsync.** Если питание пропадало, пока файловая система сохраняла своё состояние, только что созданный и сохранённый файл мог исчезнуть.
-- **FUSE-BPF** (доступ к `Android/data` и общей памяти): временная ошибка больше не портит файл до перезагрузки, при удалении запись проверяется заново. Ядра из исходников OnePlus получили ещё и исправления обращений к освобождённой памяти.
-- **Больше всего получили OnePlus 13R, Ace 5 и сборка OnePlus 12 из исходников OnePlus:** 28 уязвимостей, эти исходники самые старые.
+- **Надёжнее доступ к Android/data и общей памяти** (FUSE-BPF): временная ошибка больше не портит файл до перезагрузки, при удалении запись проверяется заново. Ядра из исходников OnePlus получили ещё и исправления обращений к освобождённой памяти.
+- **Больше всего получили OnePlus 13R, Ace 5 и сборка OnePlus 12 из исходников OnePlus: по 28 уязвимостей**, эти исходники самые старые.
 
 | Ядро | Закрыто уязвимостей | Другие исправления |
 |---|:-:|:-:|
@@ -137,8 +137,6 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 | `6.6.118` OnePlus 13 / 13T / Ace 6 | 21 | 4 |
 | `6.1.157` OnePlus 12, AOSP GKI | 17 | 4 |
 | `6.1.157` OnePlus 12 / 13R / Ace 5, исходники OnePlus | 28 | 7 |
-
-**FAIR теперь во всех семи ядрах.** До сих пор переработка `sched/fair` от Sultan была только в `6.12.69`: просыпающаяся задача раньше попадает на свободное ядро, а оценка нагрузки следует за изменениями примерно вдвое быстрее. Теперь она есть и в остальных ядрах, поверх BORE.
 
 **NoMount, сборка 923:** поиск файлов в подменённых папках чаще идёт быстрым путём ядра, без блокировок. Изменилась только часть внутри ядра.
 
