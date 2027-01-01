@@ -137,6 +137,19 @@ class ArbGuardTest(unittest.TestCase):
             self.assertIn(name, text)
             self.assertIn(name, arb.GUARD)
 
+    def test_hypervisor_copy_has_no_guard(self):
+        # 6.12 builds the file into KVM's hypervisor as well, which cannot see the kernel's variables.
+        cc = shutil.which("aarch64-linux-gnu-gcc")
+        if not cc:
+            self.skipTest("no aarch64 compiler")
+        asm = (SHIM + FAMILIES["6.12"].replace(HEAD, "").replace(arb.ENTRY, arb.ENTRY + arb.GUARD)
+               .replace("\tSMCCC\tsmc", "\tSMCCC\tfirmware"))
+        for flags, wanted in (([], True), (["-D__KVM_NVHE_HYPERVISOR__"], False)):
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "a.S").write_text(asm)
+                subprocess.run([cc, *flags, "-c", f"{tmp}/a.S", "-o", f"{tmp}/a.o"], check=True)
+                self.assertEqual(b"krilikd_arb_on" in (Path(tmp) / "a.o").read_bytes(), wanted)
+
     def test_workflow_runs_it_before_the_capability_file(self):
         build = (ROOT / ".github/workflows/build.yml").read_text()
         self.assertLess(build.index("uses: ./.github/actions/krilikd-arb"), build.index("krilikd_caps_apply.py"))

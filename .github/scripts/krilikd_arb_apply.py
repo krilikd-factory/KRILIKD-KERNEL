@@ -23,9 +23,11 @@ ANCHOR = ENTRY + "\tSMCCC\tsmc\nSYM_FUNC_END(__arm_smccc_smc)\nEXPORT_SYMBOL(__a
 # convention (bit 30) are masked off: qcom_scm picks them at run time.
 FUNCTION_ID = 0x0200011E
 GUARD = f"""\
+#ifndef __KVM_NVHE_HYPERVISOR__
 	/*
 	 * KRILIKD: qcom_scm_update_rollback_version() burns the anti-rollback
 	 * fuses. Answer that one call with success, see drivers/misc/krilikd_arb.c.
+	 * 6.12 builds this file into the KVM hypervisor too, where that state does not exist.
 	 * Only the scratch registers x9, x16 and x17 are used before the real call.
 	 */
 	and	w16, w0, #0x3fffffff
@@ -47,6 +49,7 @@ GUARD = f"""\
 	stp	xzr, xzr, [x16, #ARM_SMCCC_RES_X2_OFFS]
 	ret
 .Lkrilikd_arb_pass:
+#endif
 """
 PATCHED = ANCHOR.replace(ENTRY, ENTRY + GUARD, 1)
 INCLUDES = ("#include <asm/assembler.h>", "#include <asm/asm-offsets.h>")
