@@ -8,7 +8,7 @@
  * joint feature on by detection instead of guessing from version strings:
  *
  *   contract=1
- *   tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY
+ *   tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR
  *   stack_id=k-0123456789ab
  *
  * tokens lists only the components present in the final .config, in this
@@ -70,6 +70,8 @@ static const struct kc_token kc_tokens[] = {
 	{ "SUSFS", IS_ENABLED(CONFIG_KSU_SUSFS) },
 	{ "NOMOUNT", IS_ENABLED(CONFIG_NOMOUNT) },
 	{ "ENERGY", IS_ENABLED(CONFIG_PM_SLEEP) },
+	/* No Kconfig entry: krilikd_caps_apply.py defines it when the tree carries FAIR. */
+	{ "FAIR", IS_ENABLED(CONFIG_KRILIKD_FAIR) },
 };
 
 static ssize_t caps_show(struct kobject *kobj, struct kobj_attribute *attr,

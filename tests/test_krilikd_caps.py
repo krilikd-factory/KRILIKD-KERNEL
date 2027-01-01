@@ -83,6 +83,19 @@ class CapsApplyTest(unittest.TestCase):
             self.assertEqual(json.loads(out.read_text())["status"], "already_applied")
             self.assertEqual((tree / "drivers/misc/Makefile").read_text(), mk)
 
+    def test_fair_token_only_with_the_whole_patch(self):
+        for pelt, cost, want in (("16", "0UL", True), ("16", "500000UL", False), ("32", "0UL", False)):
+            with self.subTest(pelt=pelt, cost=cost), tempfile.TemporaryDirectory() as tmp:
+                tree, out = fake_tree(Path(tmp)), Path(tmp) / "prov.json"
+                (tree / "kernel/sched").mkdir(parents=True)
+                (tree / "kernel/sched/sched-pelt.h").write_text(f"#define LOAD_AVG_PERIOD {pelt}\n")
+                (tree / "kernel/sched/fair.c").write_text(
+                    f"__read_mostly unsigned int sysctl_sched_migration_cost\t= {cost};\n")
+                self.assertEqual(run_apply(tree, out).returncode, 0)
+                self.assertEqual("-DCONFIG_KRILIKD_FAIR=1" in (tree / "drivers/misc/Makefile").read_text(), want)
+                self.assertEqual(json.loads(out.read_text())["fair"], want)
+                self.assertEqual(run_apply(tree, out).returncode, 0)
+
     def test_bad_stack_id_becomes_unknown_never_reaches_cflags(self):
         with tempfile.TemporaryDirectory() as tmp:
             tree, out = fake_tree(Path(tmp)), Path(tmp) / "prov.json"
@@ -171,11 +184,11 @@ class CapsSourceTest(unittest.TestCase):
 
 
 class EnergySourceTest(unittest.TestCase):
-    def test_energy_token_is_last_and_effectively_unconditional(self):
+    def test_energy_token_is_effectively_unconditional(self):
         text = SOURCE.read_text()
         tokens = re.findall(r'\{ "([A-Z]+)", IS_ENABLED\((CONFIG_[A-Z0-9_]+)\) \}', text)
-        self.assertEqual(tokens[-1], ("ENERGY", "CONFIG_PM_SLEEP"))
-        self.assertEqual(load("krilikd_caps_apply").TOKENS[-1], "ENERGY")
+        self.assertEqual(tokens[-2:], [("ENERGY", "CONFIG_PM_SLEEP"), ("FAIR", "CONFIG_KRILIKD_FAIR")])
+        self.assertEqual(load("krilikd_caps_apply").TOKENS[-2:], ("ENERGY", "FAIR"))
         self.assertRegex(text, r"#define KRILIKD_CAPS_CONTRACT 1\n")
         self.assertRegex(text, r"#define KRILIKD_ENERGY_CONTRACT 1\n")
         # The energy file is created under the same condition as the token.

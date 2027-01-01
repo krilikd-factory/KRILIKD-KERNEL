@@ -6,7 +6,9 @@ The C source lives in this repository (.github/kernel-src/krilikd_caps/) and is
 copied byte for byte into drivers/misc/. Two lines are appended to
 drivers/misc/Makefile: the always-built object and its per-object CFLAGS,
 which carry the build's stack_id. No Kconfig entry: the file reports the final
-.config through IS_ENABLED(), so it is built into every KRILIKD image.
+.config through IS_ENABLED(), so it is built into every KRILIKD image. FAIR has
+no config option of its own, so the same CFLAGS line defines CONFIG_KRILIKD_FAIR
+when the scheduler sources carry it.
 
 stack_id is the id build_identity.py computes from the same inputs, with the
 LTO the build command produces (Kleaf --config=fast: NONE; build.sh LTO=thin:
@@ -31,7 +33,7 @@ TARGET = "drivers/misc/" + SOURCE_NAME
 MAKEFILE = "drivers/misc/Makefile"
 OBJECT_LINE = "obj-y\t+= krilikd_caps.o"
 STACK_ID_RE = re.compile(r"k-[0-9a-f]{12}")
-TOKENS = ("BORE", "ADIOS", "AWL", "RK", "EXECGATE", "SUSFS", "NOMOUNT", "ENERGY")
+TOKENS = ("BORE", "ADIOS", "AWL", "RK", "EXECGATE", "SUSFS", "NOMOUNT", "ENERGY", "FAIR")
 INTERFACES = ("/sys/kernel/krilikd/caps", "/sys/kernel/krilikd/energy")
 API_ANCHORS = (
     ("include/linux/sysfs.h", "sysfs_emit_at("),
@@ -44,8 +46,17 @@ API_ANCHORS = (
 )
 
 
-def cflags_line(stack: str) -> str:
-    return f"CFLAGS_krilikd_caps.o\t:= -DKRILIKD_STACK_ID='\"{stack}\"'"
+def has_fair(tree: Path) -> bool:
+    """The FAIR patch (fair_sultan_apply.sh) is in the tree: both of its marks, not one of them."""
+    texts = [(tree / f"kernel/sched/{name}") for name in ("sched-pelt.h", "fair.c")]
+    pelt, fair = (p.read_text(encoding="utf-8", errors="replace") if p.is_file() else "" for p in texts)
+    return "#define LOAD_AVG_PERIOD 16\n" in pelt and \
+        bool(re.search(r"sysctl_sched_migration_cost\s+=\s+0UL", fair))
+
+
+def cflags_line(stack: str, fair: bool = False) -> str:
+    return (f"CFLAGS_krilikd_caps.o\t:= -DKRILIKD_STACK_ID='\"{stack}\"'"
+            + (" -DCONFIG_KRILIKD_FAIR=1" if fair else ""))
 
 
 def predicted_lto(tree: Path) -> str:
@@ -53,11 +64,11 @@ def predicted_lto(tree: Path) -> str:
     return "CLANG_THIN" if (tree.parent / "build/build.sh").is_file() else "NONE"
 
 
-def makefile_state(text: str, stack: str) -> str:
+def makefile_state(text: str, stack: str, fair: bool = False) -> str:
     mentions = [line for line in text.splitlines() if "krilikd_caps" in line]
     if not mentions:
         return "absent"
-    if mentions == [OBJECT_LINE, cflags_line(stack)]:
+    if mentions == [OBJECT_LINE, cflags_line(stack, fair)]:
         return "present"
     raise ValueError(f"{MAKEFILE}: a different or duplicate krilikd_caps entry exists; refusing")
 
@@ -100,10 +111,11 @@ def apply(args: argparse.Namespace) -> dict:
         if not re.search(r"^obj-y\s*\+=.*\bmisc/", drivers_makefile, flags=re.M):
             raise ValueError("drivers/Makefile does not build drivers/misc/ unconditionally")
 
+        fair = report["fair"] = has_fair(tree)
         makefile_path, target = tree / MAKEFILE, tree / TARGET
         makefile_text = makefile_path.read_text(encoding="utf-8")
         states = {
-            "makefile": makefile_state(makefile_text, stack),
+            "makefile": makefile_state(makefile_text, stack, fair),
             "source": "absent" if not target.exists() else (
                 "present" if target.is_file() and target.read_bytes() == payload else "different"),
         }
@@ -115,13 +127,13 @@ def apply(args: argparse.Namespace) -> dict:
             target.write_bytes(payload)
             if makefile_text and not makefile_text.endswith("\n"):
                 makefile_text += "\n"
-            makefile_path.write_text(makefile_text + OBJECT_LINE + "\n" + cflags_line(stack) + "\n",
+            makefile_path.write_text(makefile_text + OBJECT_LINE + "\n" + cflags_line(stack, fair) + "\n",
                                      encoding="utf-8")
             report["status"] = "applied"
         else:
             raise ValueError("partial caps integration found " + json.dumps(states, sort_keys=True)
                              + "; refusing")
-        if makefile_state(makefile_path.read_text(encoding="utf-8"), stack) != "present":
+        if makefile_state(makefile_path.read_text(encoding="utf-8"), stack, fair) != "present":
             raise ValueError("Makefile verification failed after integration")
         if target.read_bytes() != payload:
             raise ValueError("integrated source differs from the repository copy")

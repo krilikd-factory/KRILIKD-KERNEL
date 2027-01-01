@@ -9,7 +9,7 @@ Every KRILIKD image built after this change has two read-only files:
 
 ```
 contract=1
-tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY
+tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR
 stack_id=k-0123456789ab
 ```
 
@@ -29,6 +29,7 @@ stack_id=k-0123456789ab
 | `SUSFS` | `CONFIG_KSU_SUSFS` |
 | `NOMOUNT` | `CONFIG_NOMOUNT` |
 | `ENERGY` | `CONFIG_PM_SLEEP` (`/sys/kernel/krilikd/energy`). Always set in GKI, so in practice every image with the caps file carries it; it was added without a contract change |
+| `FAIR` | The FAIR scheduler patch is in the sources: 16 ms PELT half-life and migration cost 0. It has no config option; `krilikd_caps_apply.py` checks the tree. ASB Smart uses the token to recognise a FAIR kernel |
 
 ## Rules for readers (ASB, KriZygisk)
 
