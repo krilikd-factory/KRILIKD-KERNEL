@@ -79,7 +79,7 @@ class ReleaseChangesTests(unittest.TestCase):
     def test_same_sources_say_so(self):
         old, _ = self.snapshots()
         d = rc.diff(old, old)
-        self.assertIn("same sources were rebuilt", rc.render_md(d, "t", "en", 2))
+        self.assertIn("External components and the feature set are the same", rc.render_md(d, "t", "en", 2))
         self.assertIn("пересборка", rc.render_tg(d, "t", 2))
 
     def test_notes_get_both_languages_at_their_headings_or_markers(self):

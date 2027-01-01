@@ -398,8 +398,8 @@ def render_md(d: dict, prev_tag: str, lang: str, total: int) -> str:
     out = [f"### 🆕 {'What changed since' if en else 'Что изменилось с'} "
            f"[{prev_tag}](https://github.com/{repo()}/releases/tag/{prev_tag})", ""]
     if not d["components"] and not d["scalars"] and not any(d["patches"].values()):
-        out += ["No component, patch or feature changes: the same sources were rebuilt." if en
-                else "Компоненты, патчи и функции не менялись: пересобраны те же исходники.", ""]
+        out += ['External components and the feature set are the same. What changed inside the kernels is listed under "New" below.' if en
+                else "Внешние компоненты и набор функций те же. Что изменилось в самих ядрах, перечислено ниже, в разделе «Новое».", ""]
         return "\n".join(out)
     for s in d["scalars"]:
         out.append(f"- {_scalar_line(s, lang, total)}")
@@ -497,7 +497,7 @@ def render_tg(d: dict, prev_tag: str, total: int, budget: int = 2600) -> str:
     e = html.escape
     head = f"🆕 <b>Что изменилось с прошлого релиза</b> ({e(prev_tag)})"
     if _empty(d):
-        return head + "\nКомпоненты, патчи и функции те же — пересборка."
+        return head + "\nВнешние компоненты и набор функций те же. Что нового в самих ядрах — в пункте «Главное» и в релизе."
 
     def build(max_commits: int) -> str:
         lines = [head] + _tg_lines(d, total, max_commits)
