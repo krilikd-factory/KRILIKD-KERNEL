@@ -34,7 +34,7 @@ on:
         default: bore_adios
         required: true
       power_features:
-        description: 'Re-Kernel / ASB wakeup blocker / SDP900 (6.12 only)'
+        description: 'Re-Kernel / ASB wakeup blocker / SDP900'
         type: choice
         options: [all, both, rekernel, wakeup-blocker, sdp-900ma, none]
         default: all

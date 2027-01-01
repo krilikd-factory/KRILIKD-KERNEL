@@ -627,9 +627,13 @@ class KernelFeatureIntegrationTest(unittest.TestCase):
         self.assertEqual(build.count(step), 1)
         gate = build.split(step, 1)[1].split("\n", 1)[0]
         self.assertIn("contains(inputs.feature_set, 'SDP900')", gate)
-        self.assertIn("inputs.version == 'android16-6.12'", gate)
+        for family in ("android16-6.12", "android15-6.6", "android14-6.1"):
+            self.assertIn(f"inputs.version == '{family}'", gate)
+        # OnePlus 13 ships 2250 mW for SDP, not the 2500 the original driver insisted on.
+        self.assertIn("if (!before || before >= V2_SDP_MW) {", patch)
+        self.assertNotIn("!= cpu_to_be32(V2_SDP_MW_FLOOR)", patch)
         self.assertEqual(hashlib.sha256((ROOT / ".github/patches/android16-6.12/oplus-sdp-900ma.patch").read_bytes()).hexdigest(),
-                         "b73e2b64820342c4bb2063d4e59c7742c7b271d7d92b3521d3125fe112afab97")
+                         "55f302b37406f7944fd835d95aecbbcc2c9fbb40aa65375e8a58e18fd0de8a13")
 
     def test_sdp_patch_applies_to_minimal_source_and_rejects_duplicate_driver(self):
         patch = ROOT / ".github/patches/android16-6.12/oplus-sdp-900ma.patch"
@@ -659,7 +663,7 @@ class KernelFeatureIntegrationTest(unittest.TestCase):
             self.assertNotEqual(duplicate.returncode, 0)
         action = (ROOT / ".github/actions/oplus-sdp-900ma/action.yml").read_text()
         self.assertIn("[ ! -e drivers/misc/oplus_sdp_900ma.c ]", action)
-        self.assertIn('[ "${{ inputs.version }}" = "android16-6.12" ]', action)
+        self.assertIn("android16-6.12|android15-6.6|android14-6.1) ;;", action)
 
     def test_wakeup_kconfig_anchor_is_fail_closed(self):
         with tempfile.TemporaryDirectory() as d:

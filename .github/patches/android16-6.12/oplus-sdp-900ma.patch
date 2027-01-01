@@ -174,7 +174,7 @@ Boot with "oplus_sdp_900ma=0" to leave the device tree untouched.
  obj-$(CONFIG_SRAM_EXEC)		+= sram-exec.o
 --- a/drivers/misc/oplus_sdp_900ma.c
 +++ b/drivers/misc/oplus_sdp_900ma.c
-@@ -0,0 +1,593 @@
+@@ -0,0 +1,598 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * oplus_sdp_900ma.c - allow 900 mA on a plain USB data port (SDP)
@@ -354,7 +354,7 @@ Boot with "oplus_sdp_900ma=0" to leave the device tree untouched.
 +#define V2_MODE_SDP	1		/* OPLUS_WIRED_CHG_MODE_SDP */
 +#define V2_VBUS_5V_MV	5000		/* OPLUS_CHG_VBUS_5V */
 +#define V2_SDP_MW	(V1_SDP_MA * V2_VBUS_5V_MV / 1000)	/* 4500 */
-+#define V2_SDP_MW_FLOOR	2500		/* stock value, must be below target */
++#define V2_SDP_MW_FLOOR	2500		/* vendor default when the table is absent */
 +
 +/*
 + * Enabled unless the cmdline says otherwise.  A plain bool would start out
@@ -533,7 +533,7 @@ Boot with "oplus_sdp_900ma=0" to leave the device tree untouched.
 +static int __init fix_v2_node(struct device_node *np)
 +{
 +	struct property *pp;
-+	u32 after = 0;
++	u32 before = V2_SDP_MW_FLOOR, after = 0;
 +	int words, rc;
 +
 +	pp = of_find_property(np, V2_PROP_POWER, NULL);
@@ -552,10 +552,15 @@ Boot with "oplus_sdp_900ma=0" to leave the device tree untouched.
 +
 +		/* keep the length the overlay gave it; touch only the SDP slot */
 +		memcpy(v2_prop_value, pp->value, pp->length);
-+		if (v2_prop_value[V2_MODE_SDP] != cpu_to_be32(V2_SDP_MW_FLOOR)) {
++		/*
++		 * KRILIKD: the stock value is not 2500 everywhere. OnePlus 13
++		 * (oplus-chg-23821.dtsi) ships 2250, and the original exact
++		 * comparison skipped it. Raise any lower budget, never cut one.
++		 */
++		before = be32_to_cpu(v2_prop_value[V2_MODE_SDP]);
++		if (!before || before >= V2_SDP_MW) {
 +			pr_notice("V2 %pOF: skipped, %s[%d] is already %u mW\n",
-+				  np, V2_PROP_POWER, V2_MODE_SDP,
-+				  be32_to_cpu(v2_prop_value[V2_MODE_SDP]));
++				  np, V2_PROP_POWER, V2_MODE_SDP, before);
 +			return 0;
 +		}
 +
@@ -593,7 +598,7 @@ Boot with "oplus_sdp_900ma=0" to leave the device tree untouched.
 +	}
 +
 +	pr_warn("V2 %pOF: %s[%d] %u -> %u mW, i.e. %u mA at %d mV\n", np,
-+		V2_PROP_POWER, V2_MODE_SDP, V2_SDP_MW_FLOOR, after,
++		V2_PROP_POWER, V2_MODE_SDP, before, after,
 +		after * 1000 / V2_VBUS_5V_MV, V2_VBUS_5V_MV);
 +
 +	return 1;

@@ -3,7 +3,7 @@ description: 'Apply the vendored oplus_sdp_900ma patch (USB data port input curr
 
 inputs:
   version:
-    description: 'Kernel family; this vendored patch is exclusively for android16-6.12'
+    description: 'Kernel family; the vendored patch applies to android16-6.12, android15-6.6 and android14-6.1'
     required: true
 
 runs:
@@ -14,10 +14,8 @@ runs:
       working-directory: ${{ github.workspace }}/kernel/common
       run: |
         set -euo pipefail
-        [ "${{ inputs.version }}" = "android16-6.12" ] || {
-          echo "::error::oplus_sdp_900ma has only been reviewed for android16-6.12" >&2
-          exit 1
-        }
+        case "${{ inputs.version }}" in android16-6.12|android15-6.6|android14-6.1) ;;
+          *) echo "::error::oplus_sdp_900ma has only been reviewed for 6.12, 6.6 and 6.1" >&2; exit 1 ;; esac
         PATCH="${{ github.workspace }}/.github/patches/android16-6.12/oplus-sdp-900ma.patch"
         [ -f "$PATCH" ] || { echo "::error::missing $PATCH" >&2; exit 1; }
         [ ! -e drivers/misc/oplus_sdp_900ma.c ] || { echo "::error::oplus_sdp_900ma.c already exists" >&2; exit 1; }

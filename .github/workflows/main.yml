@@ -159,7 +159,7 @@ on:
           - bore_adios_fair
         default: bore_adios
       power_app_features:
-        description: "Re-Kernel / ASB wakeup blocker (6.12, 6.6, 6.1) / SDP 900 mA (6.12 only); all = three, both = first two"
+        description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (6.12, 6.6, 6.1); all = three, both = first two"
         type: choice
         options:
           - all
@@ -748,12 +748,11 @@ jobs:
           FEATURES_NO_BORE="${FEATURES_NO_BORE//ADIOS+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//FAIR+/}"
           FEATURES_NO_BORE="${FEATURES_NO_BORE//SCHEDUTIL+/}"
-          # 6.6 and 6.1: everything but the 6.12-only parts (schedutil, SDP 900 mA). FAIR stays
+          # 6.6 and 6.1: everything but the 6.12-only schedutil. FAIR stays
           # only when the run is for the sublevel its patch was made for.
           FEATURES_BORE="$FEATURES"
           [ "${FAIR_66_61:-false}" = "true" ] || FEATURES_BORE="${FEATURES//FAIR+/}"
           FEATURES_BORE="${FEATURES_BORE//SCHEDUTIL+/}"
-          FEATURES_BORE="${FEATURES_BORE//SDP900+/}"
           echo "feature_set_bore=${FEATURES_BORE%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set=${FEATURES%+}" >> "$GITHUB_OUTPUT"
           echo "feature_set_no_bore=${FEATURES_NO_BORE%+}" >> "$GITHUB_OUTPUT"
@@ -1279,7 +1278,7 @@ jobs:
     uses: ./.github/workflows/prepare.yml
     with:
       config_file: .github/config/android16-6.12.json
-      # The only family with SDP 900 mA; 6.6 and 6.1 take feature_set_bore.
+      # 6.6 and 6.1 take feature_set_bore.
       feature_set: ${{ needs.resolve-sources.outputs.feature_set }}
       susfs_commit: ${{ matrix.root.root_flavor == 'bakasu' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_bakasu || (matrix.root.root_flavor == 'sukisu-ultra' && needs.resolve-sources.outputs.susfs_commit_android16_6_12_sukisu_ultra || needs.resolve-sources.outputs.susfs_commit_android16_6_12) }}
       nomount_commit: ${{ needs.resolve-sources.outputs.nomount_commit }}

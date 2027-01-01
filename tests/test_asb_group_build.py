@@ -333,7 +333,7 @@ class GroupBuildTests(unittest.TestCase):
         self.assertEqual((args["kernel_build_version"], args["os_patch_level"], args["page_size"]),
                          ("6.1.x-android14", "2025-12", "4k"))
         self.assertEqual((args["use_perf"], args["power_app_features"], args["compatibility_patches"]),
-                         ("bore_adios", "both", "both+exec-gate"))
+                         ("bore_adios", "all", "both+exec-gate"))
         self.assertEqual(reference["run_id"], 7)
         # The OnePlus 12 GKI of the same family and patch level keeps its AOSP request.
         args, _ = self.dispatch("OnePlus 12 · android14-6.1.157")
@@ -391,7 +391,7 @@ class GroupBuildTests(unittest.TestCase):
             other = subject.feature_settings("KowSU", "6.1.x-android14")
             self.assertEqual(other["use_susfs"], "false")
             self.assertEqual(other["use_perf"], "bore_adios")
-            self.assertEqual(other["power_app_features"], "both")
+            self.assertEqual(other["power_app_features"], "all")
         with patch.dict(os.environ, {"ASB_DISABLED_FEATURES": "unknown"}):
             with self.assertRaises(ValueError): subject.feature_settings("KernelSU-Next", "6.12.x-android16")
         with patch.dict(os.environ, {"ASB_DISABLED_FEATURES": "susfs"}):
