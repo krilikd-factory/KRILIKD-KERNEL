@@ -80,7 +80,7 @@ class ReleaseChangesTests(unittest.TestCase):
         old, _ = self.snapshots()
         d = rc.diff(old, old)
         self.assertIn("External components and the feature set are the same", rc.render_md(d, "t", "en", 2))
-        self.assertIn("пересборка", rc.render_tg(d, "t", 2))
+        self.assertIn("Внешние компоненты и набор функций те же", rc.render_tg(d, "t", 2))
 
     def test_notes_get_both_languages_at_their_headings_or_markers(self):
         notes = "intro\n\n## 🇬🇧 English\n\nEN text\n\n## 🇷🇺 Русский\n\nRU text\n"
