@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Port the three BORE 7.0.0 hunks that do not fit android16-6.12 (6.12.69 GKI) by hand.
+"""Port the three BORE 7.0.6 hunks that do not fit android16-6.12 (6.12.69 GKI) by hand.
 
-BORE 7.0.0 was cut against upstream 6.12.37. The Android common kernel moved on, so after
+BORE 7.0.6 was cut against upstream 6.12.37. The Android common kernel moved on, so after
 `patch -F3` three places need care:
 
   1. sysctl block (hunk rejected): GKI keeps its own 700000ULL slice and exports
@@ -106,7 +106,7 @@ def fix_protect(s):
     if s.count(old) == 0:
         # Sublevels before the protect argument (6.12.38, 2025-09): pick_eevdf still reads
         # "if (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr))", the form BORE
-        # 7.0.0 was written for, so its own hunk applied. Only the NULL guard on the
+        # 7.0.6 was written for, so its own hunk applied. Only the NULL guard on the
         # out-of-line bore_ctx is added, as in the ported form above.
         native = ("\tif (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr)) {\n"
                   "#ifdef CONFIG_SCHED_BORE\n"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply BORE 7.0.0 to an android16-6.12 common tree and keep the GKI KMI layout.
+# Apply BORE 7.0.6 to an android16-6.12 common tree and keep the GKI KMI layout.
 # Usage: bore_apply.sh <kernel/common> <bore.patch>
 # Any anchor that does not fit stops the build; nothing is skipped silently.
 set -euo pipefail

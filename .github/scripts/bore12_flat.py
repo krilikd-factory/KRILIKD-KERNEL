@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Translate BORE 7.0.0 accessor/alloc/free sites for out-of-line bore_ctx.
+"""Translate BORE 7.0.6 accessor/alloc/free sites for out-of-line bore_ctx.
 
 Companion to bore12_state.py, which removes the inline `struct bore_ctx
 bore` member from task_struct and consumes KABI slot 8 for a

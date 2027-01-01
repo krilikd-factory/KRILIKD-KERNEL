@@ -13,8 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / ".github/scripts"
-PATCH = ROOT / ".github/actions/bore/patches/0001-linux6.12.37-bore-7.0.0.patch"
-PATCH_SHA256 = "4362579319376f47d0c38e2aa30347082d73e6f122d32442def194462243e2c6"
+PATCH = ROOT / ".github/actions/bore/patches/0001-linux6.12.37-bore-7.0.6.patch"
+PATCH_SHA256 = "993f7e21b76b84923df3c4e90f91086286acedb51d2605d8342c9b2cd6e36049"
 
 FAIR = """\
 unsigned int sysctl_sched_tunable_scaling = SCHED_TUNABLESCALING_LOG;

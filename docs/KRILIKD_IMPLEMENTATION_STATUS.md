@@ -110,7 +110,7 @@ and a dispatch that names another Kernel Version, or All, is refused. The workfl
 form is at GitHub's limit of 25 inputs, so this is a third value of `use_perf` instead of a new
 switch.
 
-- **Patch:** BORE 7.0.0 for 6.12 from the upstream author, vendored with its SHA-256 pinned in
+- **Patch:** BORE 7.0.6 for 6.12 from the upstream author, vendored with its SHA-256 pinned in
   `tests/test_bore.py`, applied after the other performance patches.
 - **Fit on 6.12.69:** the patch was cut against 6.12.37. Dry-run on the 2026-03 tree (6.12.69):
   two hunks of `fair.c` are rejected and one lands inside a comment. `bore_gki612_fixups.py`
