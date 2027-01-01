@@ -47,7 +47,7 @@ Already in krilikd-2027.01.01.2 and kept here:
 
 | Component | 6.12.69 · 6.12.38 | 6.6 · 6.1 | State |
 |---|---|---|---|
-| `bpf` security module | fixed 🆕 | worked before | 🟢 Stable |
+| `bpf` security module | fixed 🆕 | 6.6: worked before · 6.1: not part of this kernel | 🟢 Stable |
 | SukiSU Nova driver | 35207, `6ab9d653` | 35207, `6ab9d653` | 🟡 Fresh: the authors' commits after 3.0.1, not in a numbered release yet |
 | SukiSU Nova manager | 3.0.1 | 3.0.1 | 🟢 Stable |
 | CVE-2026-146208 fix | ✅ | ✅ | 🟢 Stable: accepted into Linux |
@@ -164,7 +164,7 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 
 | Компонент | 6.12.69 · 6.12.38 | 6.6 · 6.1 | Состояние |
 |---|---|---|---|
-| Модуль безопасности `bpf` | исправлен 🆕 | работал и раньше | 🟢 Стабильное |
+| Модуль безопасности `bpf` | исправлен 🆕 | 6.6: работал и раньше · 6.1: в это ядро не входит | 🟢 Стабильное |
 | Драйвер SukiSU Nova | 35207, `6ab9d653` | 35207, `6ab9d653` | 🟡 Свежее: коммиты авторов после 3.0.1, номерной версии ещё нет |
 | Менеджер SukiSU Nova | 3.0.1 | 3.0.1 | 🟢 Стабильное |
 | Исправление CVE-2026-146208 | ✅ | ✅ | 🟢 Стабильное: принято в Linux |
