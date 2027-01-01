@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/SukiSU_Nova-v3.0.1-16a34a?style=for-the-badge" alt="SukiSU Nova 3.0.1">
   <img src="https://img.shields.io/badge/SUSFS-v2.4.0-0f766e?style=for-the-badge" alt="SUSFS">
   <img src="https://img.shields.io/badge/NoMount-v2.4.1_·_923-7c3aed?style=for-the-badge" alt="NoMount v2.4.1 build 923">
-  <img src="https://img.shields.io/badge/BORE-7.0.6_everywhere-15803d?style=for-the-badge" alt="BORE 7.0.6 in every kernel">
+  <img src="https://img.shields.io/badge/BORE-7.1.0_·_7.0.6-15803d?style=for-the-badge" alt="BORE 7.1.0 on 6.12, 7.0.6 on 6.6 and 6.1">
   <img src="https://img.shields.io/badge/FAIR-6.12_·_6.6_·_6.1-e11d48?style=for-the-badge" alt="FAIR scheduler on 6.12, 6.6 and 6.1">
   <img src="https://img.shields.io/badge/BORE_%2B_ADIOS-all_kernels-dc2626?style=for-the-badge" alt="BORE and ADIOS in every kernel">
   <img src="https://img.shields.io/badge/EXEC_GATE-KriZygisk-0ea5e9?style=for-the-badge" alt="Exec gate">
@@ -21,7 +21,7 @@
 
 ## 🇬🇧 English
 
-### ⚡ KRILIKD — fresh SukiSU Nova driver, one more vulnerability closed
+### ⚡ KRILIKD — fresh SukiSU Nova driver, BORE 7.1.0 and ADIOS 4 on 6.12
 
 GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next, **SUSFS** and the **KRILIKD exec gate**. SukiSU Nova is the new name of SukiSU Ultra, so the kernel files still carry `SukiSU-Ultra` in their names.
 
@@ -34,6 +34,23 @@ GKI kernels for **OnePlus**, built with **SukiSU Nova** instead of KernelSU-Next
   - **SELinux hiding is steadier.** If a hook cannot be set at the first try, the original function is no longer lost, and the status file opens with all of the kernel's own locks.
   - **The root log tells more.** Real time instead of time since boot, and each `su` call with its result.
 - **CVE-2026-146208 closed in all seven kernels.** A new network socket could inherit a lock that was already taken. The next request for the owner of that socket then held a CPU core forever, and the phone froze.
+- **BORE 7.1.0 on 6.12, a testing version** (it was 7.0.6). An app that Android froze in the background no longer gets a clean record: after a heavy load it does not push ahead of the app on the screen. The 6.6 and 6.1 kernels already do this in their 7.0.6. The author's monitoring file `/proc/bore` is left out, because every app could see it.
+- **ADIOS 4.0.0-rc1 on 6.12, a testing version** (it was 3.3.0). Storage is now shared fairly between apps, so one app that writes a lot does not hold back the reads of the others. The 6.6 and 6.1 kernels already had it. ADIOS is still built in but not forced.
+
+**What is stable and what is testing**
+
+| Component | 6.12.69 · 6.12.38 | 6.6 · 6.1 | State |
+|---|---|---|---|
+| SukiSU Nova driver | 35207, `6ab9d653` 🆕 | 35207, `6ab9d653` 🆕 | 🟡 Fresh: the authors' commits after 3.0.1, not in a numbered release yet |
+| SukiSU Nova manager | 3.0.1 | 3.0.1 | 🟢 Stable |
+| CVE-2026-146208 fix | 🆕 | 🆕 | 🟢 Stable: accepted into Linux |
+| BORE | 7.1.0 🆕 | 7.0.6 | 🧪 7.1.0 is testing · 🟢 7.0.6 is stable |
+| ADIOS | 4.0.0-rc1 🆕 | 4.0.0-rc1 | 🧪 Testing, a release candidate |
+| NoMount | 2.4.1, build 923 | 2.4.1, build 923 | 🟡 Fresh: the development branch |
+
+🟢 stable · 🟡 newer than the last numbered release · 🧪 the author calls it testing. 🆕 is new in this release.
+
+To switch a testing part off without flashing, in a root shell until the next reboot: `echo 0 > /proc/sys/kernel/sched_bore` turns BORE off, `cat /sys/block/sda/queue/scheduler` shows the storage schedulers and `echo none > /sys/block/sda/queue/scheduler` leaves ADIOS.
 
 | Kernel | Vulnerabilities closed | Other fixes |
 |---|:-:|:-:|
@@ -73,8 +90,8 @@ The manager and the modules have not changed. If you already use SukiSU Nova 3.0
 | 🔌 | **USB Arsenal** — USB gadget and ISO/CD-ROM modes | ✅ | ✅ | ✅ | ✅ |
 | 🚪 | **KRILIKD exec gate** | ✅ | ✅ | ✅ | ✅ |
 | 🩹 | **Security fixes** from Linux stable and Android | ✅ | ✅ | ✅ | ✅ |
-| ⚙️ | **BORE** scheduler | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
-| 🗄 | **ADIOS** I/O scheduler | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
+| ⚙️ | **BORE** scheduler | 🧪 7.1.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
+| 🗄 | **ADIOS** I/O scheduler | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 |
 | 🏁 | **FAIR** (Sultan sched/fair + 16 ms PELT) | ✅ | ✅ | ✅ | ✅ |
 | 🧮 | Small **kernfs** writes without allocation · unbound **RCU** workers | ✅ | ✅ | ✅ | ✅ |
 | 🔋 | **Re-Kernel** · **ASB wakeup blocker** (empty by default) | ✅ | ✅ | ✅ | ✅ |
@@ -114,7 +131,7 @@ The manager and the modules have not changed. If you already use SukiSU Nova 3.0
 
 ## 🇷🇺 Русский
 
-### ⚡ KRILIKD — свежий драйвер SukiSU Nova и ещё одна закрытая уязвимость
+### ⚡ KRILIKD — свежий драйвер SukiSU Nova, BORE 7.1.0 и ADIOS 4 на 6.12
 
 GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, с **SUSFS** и **KRILIKD exec gate**. SukiSU Nova — новое имя SukiSU Ultra, поэтому в именах файлов ядер осталось `SukiSU-Ultra`.
 
@@ -127,6 +144,23 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
   - **Скрытие SELinux работает надёжнее.** Если хук не встал с первого раза, исходная функция больше не теряется, а файл состояния открывается со всеми блокировками самого ядра.
   - **Журнал root подробнее.** Настоящее время вместо времени от загрузки, и каждый вызов `su` вместе с результатом.
 - **Закрыта CVE-2026-146208 во всех семи ядрах.** Новый сетевой сокет мог унаследовать уже захваченную блокировку. Следующий запрос о владельце такого сокета навсегда занимал ядро процессора, и телефон зависал.
+- **BORE 7.1.0 на 6.12, тестовая версия** (был 7.0.6). Приложение, которое Android заморозил в фоне, больше не начинает с чистого листа: после тяжёлой нагрузки оно не лезет вперёд приложения на экране. В ядрах 6.6 и 6.1 это уже есть в их 7.0.6. Файл `/proc/bore` для монитора автора убран, потому что его видело бы каждое приложение.
+- **ADIOS 4.0.0-rc1 на 6.12, тестовая версия** (был 3.3.0). Накопитель теперь делится между приложениями честно: одно приложение с большой записью не задерживает чтение остальных. В ядрах 6.6 и 6.1 эта версия уже была. ADIOS по-прежнему встроен, но не навязан.
+
+**Что стабильное, а что тестовое**
+
+| Компонент | 6.12.69 · 6.12.38 | 6.6 · 6.1 | Состояние |
+|---|---|---|---|
+| Драйвер SukiSU Nova | 35207, `6ab9d653` 🆕 | 35207, `6ab9d653` 🆕 | 🟡 Свежее: коммиты авторов после 3.0.1, номерной версии ещё нет |
+| Менеджер SukiSU Nova | 3.0.1 | 3.0.1 | 🟢 Стабильное |
+| Исправление CVE-2026-146208 | 🆕 | 🆕 | 🟢 Стабильное: принято в Linux |
+| BORE | 7.1.0 🆕 | 7.0.6 | 🧪 7.1.0 тестовая · 🟢 7.0.6 стабильная |
+| ADIOS | 4.0.0-rc1 🆕 | 4.0.0-rc1 | 🧪 Тестовое, кандидат в релиз |
+| NoMount | 2.4.1, сборка 923 | 2.4.1, сборка 923 | 🟡 Свежее: ветка разработки |
+
+🟢 стабильное · 🟡 новее последней номерной версии · 🧪 сам автор называет версию тестовой. 🆕 — новое в этом релизе.
+
+Тестовое можно выключить без прошивки, в root-оболочке до перезагрузки: `echo 0 > /proc/sys/kernel/sched_bore` выключает BORE, `cat /sys/block/sda/queue/scheduler` показывает планировщики накопителя, `echo none > /sys/block/sda/queue/scheduler` уводит с ADIOS.
 
 | Ядро | Закрыто уязвимостей | Другие исправления |
 |---|:-:|:-:|
@@ -166,8 +200,8 @@ GKI-ядра для **OnePlus** с **SukiSU Nova** вместо KernelSU-Next, �
 | 🔌 | **USB Arsenal** — режимы USB-гаджета и ISO/CD-ROM | ✅ | ✅ | ✅ | ✅ |
 | 🚪 | **KRILIKD exec gate** | ✅ | ✅ | ✅ | ✅ |
 | 🩹 | **Исправления безопасности** из Linux stable и Android | ✅ | ✅ | ✅ | ✅ |
-| ⚙️ | Планировщик **BORE** | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
-| 🗄 | I/O-планировщик **ADIOS** | ✅ 3.3.0 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 | ✅ 4.0.0-rc1 |
+| ⚙️ | Планировщик **BORE** | 🧪 7.1.0 | ✅ 7.0.6 | ✅ 7.0.6 | ✅ 7.0.6 |
+| 🗄 | I/O-планировщик **ADIOS** | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 | 🧪 4.0.0-rc1 |
 | 🏁 | **FAIR** (Sultan sched/fair + PELT 16 мс) | ✅ | ✅ | ✅ | ✅ |
 | 🧮 | Мелкие записи **kernfs** без выделения памяти · потоки **RCU** без привязки к ядру | ✅ | ✅ | ✅ | ✅ |
 | 🔋 | **Re-Kernel** · **ASB wakeup blocker** (по умолчанию пустой) | ✅ | ✅ | ✅ | ✅ |

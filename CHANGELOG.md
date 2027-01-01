@@ -8,7 +8,7 @@ GitHub release with the files and the "What changed since the previous release" 
 
 ## ⚛️ KRILIKD Kernel · krilikd-2027.01.01.2
 
-**Fresh SukiSU Nova driver, one more vulnerability closed.**
+**Fresh SukiSU Nova driver, BORE 7.1.0 and ADIOS 4 on 6.12.**
 
 - **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), BORE + ADIOS **+ FAIR**
 - **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS **+ FAIR**
