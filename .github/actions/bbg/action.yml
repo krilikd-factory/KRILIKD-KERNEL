@@ -41,6 +41,12 @@ runs:
         [ -d "$BBG_DIR" ] || { echo "ERROR: $BBG_DIR not found after setup.sh" >&2; exit 1; }
         python3 "${GITHUB_WORKSPACE}/.github/scripts/bbg_618_compat.py" "$BBG_DIR"
 
+    - name: Count Baseband Guard among the security modules
+      # 6.12+ has a fixed number of slots for them; without this "bpf" lost its own.
+      shell: bash
+      working-directory: ${{ github.workspace }}/kernel
+      run: python3 "${GITHUB_WORKSPACE}/.github/scripts/bbg_lsm_slot.py" common
+
     - name: Configure Baseband Guard
       shell: bash
       working-directory: ${{ github.workspace }}/kernel
