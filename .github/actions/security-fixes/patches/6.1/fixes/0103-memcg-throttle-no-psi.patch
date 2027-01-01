@@ -1,0 +1,30 @@
+From: Suren Baghdasaryan <surenb@google.com>
+Subject: ANDROID: memcg: skip psi recording on allocation throttling
+
+A task throttled at its memcg limit was counted as a memory stall of the whole system, so the PSI
+numbers could report pressure that is not there.
+
+ACK 022730ea3c79, Change-Id: Ia1dc8acd80ddef6b3983f9e7776b592635ca7d25
+
+Adapted for android 6.1 by krilikd: same change, context of this tree.
+---
+--- a/mm/memcontrol.c
++++ b/mm/memcontrol.c
+@@ -2581,7 +2581,6 @@
+ void mem_cgroup_handle_over_high(gfp_t gfp_mask)
+ {
+ 	unsigned long penalty_jiffies;
+-	unsigned long pflags;
+ 	unsigned long nr_reclaimed;
+ 	unsigned int nr_pages = current->memcg_nr_pages_over_high;
+ 	int nr_retries = MAX_RECLAIM_RETRIES;
+@@ -2649,9 +2648,7 @@
+ 	 * schedule_timeout_killable sets TASK_KILLABLE). This means we don't
+ 	 * need to account for any ill-begotten jiffies to pay them off later.
+ 	 */
+-	psi_memstall_enter(&pflags);
+ 	schedule_timeout_killable(penalty_jiffies);
+-	psi_memstall_leave(&pflags);
+ 
+ out:
+ 	css_put(&memcg->css);

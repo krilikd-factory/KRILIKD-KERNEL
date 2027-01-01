@@ -1,0 +1,31 @@
+From: Samuel Wu <wusamuel@google.com>
+Subject: workqueue: Skip non-freezable workqueues in freeze and thaw
+
+Freeze and thaw change nothing in a workqueue without WQ_FREEZABLE, yet they take its mutex.
+
+On a v7.3 Pixel 9 device this reduces thaw_processes latency by 4-5% (about 0.7 ms).
+
+Upstream commit 4f338225cc2a9af081ea1eb20b28895e25b23ed0 (wq for-7.5), ACK ee891cdd90e7
+
+Adapted for android 6.12 by krilikd: same change, context of this tree.
+---
+--- a/kernel/workqueue.c
++++ b/kernel/workqueue.c
+@@ -6808,6 +6808,8 @@
+ 	workqueue_freezing = true;
+ 
+ 	list_for_each_entry(wq, &workqueues, list) {
++		if (!(wq->flags & WQ_FREEZABLE))
++			continue;
+ 		mutex_lock(&wq->mutex);
+ 		wq_adjust_max_active(wq);
+ 		mutex_unlock(&wq->mutex);
+@@ -6884,6 +6886,8 @@
+ 
+ 	/* restore max_active and repopulate worklist */
+ 	list_for_each_entry(wq, &workqueues, list) {
++		if (!(wq->flags & WQ_FREEZABLE))
++			continue;
+ 		mutex_lock(&wq->mutex);
+ 		wq_adjust_max_active(wq);
+ 		mutex_unlock(&wq->mutex);

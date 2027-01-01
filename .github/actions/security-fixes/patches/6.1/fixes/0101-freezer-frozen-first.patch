@@ -1,0 +1,23 @@
+From: Samuel Wu <wusamuel@google.com>
+Subject: freezer: Check frozen() before freezing() in freeze_task()
+
+Every pass over the task list during suspend sees more tasks that are already frozen. Checking that
+first skips the more expensive freezing_slow_path(). The result is the same.
+
+On a v7.3 Pixel 9 device this reduces freeze_processes latency by about 10% (about 4.5 ms).
+
+Upstream commit 0589f51fe4871a50b045c5b4a96ed203ddd90b54 (linux-pm), ACK b8373bdc9f4437d69ee8fffa00c5548ec5a78fb7
+
+Adapted for android 6.1 by krilikd: same change, context of this tree.
+---
+--- a/kernel/freezer.c
++++ b/kernel/freezer.c
+@@ -164,7 +164,7 @@
+ 	unsigned long flags;
+ 
+ 	spin_lock_irqsave(&freezer_lock, flags);
+-	if (!freezing(p) || frozen(p) || __freeze_task(p)) {
++	if (frozen(p) || !freezing(p) || __freeze_task(p)) {
+ 		spin_unlock_irqrestore(&freezer_lock, flags);
+ 		return false;
+ 	}

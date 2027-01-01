@@ -6,13 +6,19 @@ Source: `Bouteillepleine/kernel_patches`, commit `9063c86d88c258e83cacaa47deb914
 Common Kernel; each keeps its author and, where there is one, the upstream commit in its header.
 The `ashmem` checks are the collection's own.
 
+`fixes/0101`-`0103` come from the Android Common Kernel (`android16-6.12`, December 2026) instead,
+with the context adapted to each tree: two shorten entering and leaving suspend (the list of frozen
+tasks and the workqueues that cannot be frozen are no longer walked in full), the third stops a
+throttled memcg from being reported as memory pressure of the whole phone. The time saved was
+measured by Google on a Pixel 9, not here.
+
 Left out: `*-android-folder-names.patch`. The `Unicode` feature already covers invisible
 characters in folder names.
 
 | Set | What it covers |
 |---|---|
 | `cve` | network stack, AF_UNIX, epoll, aio, futex, signals, binder, pipes, exFAT, HID |
-| `fixes` | f2fs data loss on fsync during a checkpoint, FUSE-BPF use-after-free and stale entries, an ashmem range check |
+| `fixes` | f2fs data loss on fsync during a checkpoint, FUSE-BPF use-after-free and stale entries, an ashmem range check, shorter suspend and resume, memcg pressure accounting |
 
 ## How it is applied
 
@@ -29,8 +35,8 @@ The result of every fix is in `security-fixes.json` in the BuildInfo artifact.
 
 | Source | Applied | Already present |
 |---|---|---|
-| AOSP 6.12.69 (2026-03) | 25: 22 CVE, 3 other | 27 |
-| AOSP 6.12.38 (2025-09) | 31: 26 CVE, 5 other | 21 |
-| AOSP 6.6.118 (2026-01) | 25: 21 CVE, 4 other | 25 |
-| AOSP 6.1.157 (2025-12) | 21: 17 CVE, 4 other | 28 |
-| OnePlus sm8650 6.1.157 (13R branch) | 35: 28 CVE, 7 other | 14 |
+| AOSP 6.12.69 (2026-03) | 28: 22 CVE, 6 other | 27 |
+| AOSP 6.12.38 (2025-09) | 34: 26 CVE, 8 other | 21 |
+| AOSP 6.6.118 (2026-01) | 28: 21 CVE, 7 other | 25 |
+| AOSP 6.1.157 (2025-12) | 24: 17 CVE, 7 other | 28 |
+| OnePlus sm8650 6.1.157 (13R branch) | 38: 28 CVE, 10 other | 14 |
