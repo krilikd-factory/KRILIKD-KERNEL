@@ -82,11 +82,11 @@ FEATURE_GUIDE = {
         "Effects are patch-specific. This pass must not be read as a measured battery, responsiveness or FPS improvement, and it does not override vendor thermal ownership.",
         "Stock-config and KMI guards limit integration risk. Patch success and zero rejects still do not prove device boot or runtime superiority."),
     "BORE": (
-        "Applies the BORE scheduler patch: 7.0.6 on every wired tree (the author's patch on 6.12, Bouteillepleine's ports on 6.6 and 6.1). Its state lives in reserved KABI slots, so the structures keep their stock layout and the KMI guard still compares against the stock ABI.",
+        "Applies the BORE scheduler patch: 7.1.0 on 6.12 (the author's testing version, without its /proc/bore), 7.0.6 on 6.6 and 6.1 (stable, Bouteillepleine's ports). Its state lives in reserved KABI slots, so the structures keep their stock layout and the KMI guard still compares against the stock ABI.",
         "Changes how the fair scheduler (EEVDF, CFS on 6.1) picks the next task, mostly for interactive responsiveness. No battery or frame-rate gain is claimed here, and the phone's vendor scheduler still makes most placement decisions.",
         "Compilation proves nothing about boot. The 6.12 patch needed three hand ports on 6.12.69, and the same patch on another sublevel can stop the build. Boot-test and measure before relying on it."),
     "ADIOS": (
-        "Adds the reviewed ADIOS block I/O scheduler beside BORE: 3.3.0 on 6.12, 4.0.0-rc1 (Bouteillepleine's port) on 6.6 and 6.1. BORE schedules CPU tasks; ADIOS schedules block requests, so their roles do not overlap. The upstream desktop-only Makefile targets were removed for Android in-tree builds.",
+        "Adds the reviewed ADIOS block I/O scheduler beside BORE: 4.0.0-rc1, a testing version (the author's patch on 6.12, Bouteillepleine's ports on 6.6 and 6.1). BORE schedules CPU tasks; ADIOS schedules block requests, so their roles do not overlap. The upstream desktop-only Makefile targets were removed for Android in-tree builds.",
         "ADIOS is intended to adapt request deadlines and batching under I/O load. No OnePlus/UFS latency, throughput or battery improvement is claimed without an on-device A/B against mq-deadline, kyber, bfq and none.",
         "CONFIG_MQ_IOSCHED_ADIOS=y only exposes the scheduler; CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=n preserves the normal kernel default. ASB may select it only after per-device runtime discovery and readback. Patch application is not boot or field validation."),
     "FAIR": (

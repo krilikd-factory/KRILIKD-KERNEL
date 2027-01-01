@@ -13,8 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / ".github/scripts"
-PATCH = ROOT / ".github/actions/bore/patches/0001-linux6.12.37-bore-7.0.6.patch"
-PATCH_SHA256 = "993f7e21b76b84923df3c4e90f91086286acedb51d2605d8342c9b2cd6e36049"
+PATCH = ROOT / ".github/actions/bore/patches/0001-linux6.12.37-bore-7.1.0r2.patch"
+PATCH_SHA256 = "f20d578c9b6575e9ac902aa925925f6392b4815bb77d19df8e288f1f22e58318"
 
 FAIR = """\
 unsigned int sysctl_sched_tunable_scaling = SCHED_TUNABLESCALING_LOG;
@@ -40,7 +40,7 @@ static void update_curr(struct cfs_rq *cfs_rq)
 \t\t * If the fair_server is active, we need to account for the
 \t\t * fair_server time whether or not the task is running on
 #ifdef CONFIG_SCHED_BORE
-\t\tupdate_curr_bore(p, delta_exec);
+\t\tbore_run(p, delta_exec);
 #endif /* CONFIG_SCHED_BORE */
 \t\t * behalf of fair_server or not:
 \t\t */
@@ -239,11 +239,11 @@ class BoreFixups(unittest.TestCase):
                         after.index("EXPORT_SYMBOL_GPL(sysctl_sched_base_slice);"))
         self.assertIn("__maybe_unused", after)
         self.assertIn("sched_burst_protect_slice_cond_key", after)
-        self.assertIn("!task_of(curr)->bore->futex_waiting", after)
-        self.assertEqual(after.count("update_curr_bore("), 1)
-        self.assertIn("if (entity_is_task(curr)) {\n#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore(task_of(curr), delta_exec);",
+        self.assertIn("!bore_futex_waiting(task_of(curr))", after)
+        self.assertEqual(after.count("bore_run("), 1)
+        self.assertIn("if (entity_is_task(curr)) {\n#ifdef CONFIG_SCHED_BORE\n\t\tbore_run(task_of(curr), delta_exec);",
                       after)
-        self.assertNotIn("update_curr_bore(p,", after)
+        self.assertNotIn("bore_run(p,", after)
 
     def test_a_missing_anchor_stops_the_build(self):
         for old in ("\tif (curr && protect && protect_slice(curr))\n\t\treturn curr;\n",
@@ -252,13 +252,13 @@ class BoreFixups(unittest.TestCase):
             self.assertEqual(first.returncode, 1)
             self.assertIn("bore-gki612", first.stderr)
 
-    def test_6_12_38_native_run_to_parity_form_gets_the_null_guard(self):
+    def test_6_12_38_native_run_to_parity_form_stays(self):
         native = ("\tif (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr)) {\n"
                   "#ifdef CONFIG_SCHED_BORE\n"
                   "\t\tif (static_branch_likely(&sched_bore_key)) {\n"
                   "\t\t\tif ((static_branch_likely(&sched_burst_protect_slice_cond_key) ||\n"
                   "\t\t\t     static_branch_unlikely(&sched_burst_protect_slice_prefer_key)) &&\n"
-                  "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n"
+                  "\t\t\t    (!entity_is_task(curr) || !bore_futex_waiting(task_of(curr))))\n"
                   "\t\t\t\treturn curr;\n"
                   "\t\t} else\n"
                   "#endif /* CONFIG_SCHED_BORE */\n"
@@ -269,19 +269,19 @@ class BoreFixups(unittest.TestCase):
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(after, again, "a second run changed the file")
-        self.assertIn("!task_of(curr)->bore ||\n\t\t\t     !task_of(curr)->bore->futex_waiting", after)
+        self.assertIn(native, after)
         self.assertEqual(after.count("sched_burst_protect_slice_cond_key"), 1)
         self.assertNotIn("curr && protect && protect_slice", after)
 
     def test_already_correct_call_is_left_alone(self):
         fixed = FAIR.replace(
-            "\t\t * fair_server time whether or not the task is running on\n#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore(p, delta_exec);\n#endif /* CONFIG_SCHED_BORE */\n",
+            "\t\t * fair_server time whether or not the task is running on\n#ifdef CONFIG_SCHED_BORE\n\t\tbore_run(p, delta_exec);\n#endif /* CONFIG_SCHED_BORE */\n",
             "\t\t * fair_server time whether or not the task is running on\n").replace(
             "\tif (entity_is_task(curr)) {\n",
-            "\tif (entity_is_task(curr)) {\n#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore(task_of(curr), delta_exec);\n#endif /* CONFIG_SCHED_BORE */\n")
+            "\tif (entity_is_task(curr)) {\n#ifdef CONFIG_SCHED_BORE\n\t\tbore_run(task_of(curr), delta_exec);\n#endif /* CONFIG_SCHED_BORE */\n")
         first, _, after, _ = self.run_fixups(fixed)
         self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertEqual(after.count("update_curr_bore("), 1)
+        self.assertEqual(after.count("bore_run("), 1)
 
 
 class BorePatchFailureTest(unittest.TestCase):
@@ -317,6 +317,7 @@ class BoreFullApply(unittest.TestCase):
             sched = (tree / "include/linux/sched.h").read_text()
             self.assertIn("ANDROID_KABI_USE(8, struct bore_ctx *bore);", sched)
             self.assertNotIn("struct bore_ctx bore;", sched)
+            self.assertNotIn("bore_seq", (tree / "kernel/sched/bore.c").read_text())
             self.assertEqual(list(tree.rglob("*.rej")), [])
             again = run(["bash", str(SCRIPTS / "bore_apply.sh"), str(tree), str(PATCH)])
             self.assertNotEqual(again.returncode, 0, "a second apply must refuse an already patched tree")

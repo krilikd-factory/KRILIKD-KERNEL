@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / ".github/actions/adios/patches/0001-linux6.12-ADIOS-3.3.0.patch"
-PATCH_SHA256 = "ebcd195e0715165f4cc27fcbf690f325150b47d75fcdf29719fc8a5158815af8"
+PATCH = ROOT / ".github/actions/adios/patches/0001-linux6.12-ADIOS-4.0.0-rc1.patch"
+PATCH_SHA256 = "061c0c44bbd62e4022b85dddd876c20751f4fb1edbcf830e23c8f1d85a4eedb2"
 PORTS = {6: ("adios-4.0.0-rc1-android15-6.6.patch", "5141699d594097598fff5632aa9a3ae57917ae5fc9edf5f903d0989f8a923a52"),
          1: ("adios-4.0.0-rc1-android14-6.1.patch", "08f24b91ef1d9dea6b6d3c5481834f97a80a7f368cba02f8c2226fbdd4a68cd1")}
 
@@ -20,7 +20,7 @@ class AdiosIntegration(unittest.TestCase):
         raw = PATCH.read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(), PATCH_SHA256)
         text = raw.decode()
-        self.assertIn('#define ADIOS_VERSION "3.3.0"', text)
+        self.assertIn('#define ADIOS_VERSION "4.0.0-rc1"', text)
         self.assertNotIn('/lib/modules/$(shell uname -r)', text)
         paths = [line.split()[2][2:] for line in text.splitlines() if line.startswith('diff --git a/')]
         self.assertEqual(paths, ['block/Kconfig.iosched', 'block/Makefile', 'block/adios.c', 'block/elevator.c'])
@@ -49,7 +49,7 @@ class AdiosIntegration(unittest.TestCase):
                 proc = subprocess.run(['bash', str(ROOT / '.github/scripts/adios_apply.sh'), str(tree), str(patch)],
                                       text=True, capture_output=True)
                 self.assertNotEqual(proc.returncode, 0)
-                self.assertIn('the patch is another version', proc.stderr)
+                self.assertIn('the patch is for another kernel', proc.stderr)
 
     def test_fail_closed_apply_and_config(self):
         script = (ROOT / '.github/scripts/adios_apply.sh').read_text()

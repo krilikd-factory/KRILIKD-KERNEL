@@ -110,12 +110,12 @@ and a dispatch that names another Kernel Version, or All, is refused. The workfl
 form is at GitHub's limit of 25 inputs, so this is a third value of `use_perf` instead of a new
 switch.
 
-- **Patch:** BORE 7.0.6 for 6.12 from the upstream author, vendored with its SHA-256 pinned in
+- **Patch:** BORE 7.1.0r2 (testing) for 6.12 from the upstream author, vendored with its SHA-256 pinned in
   `tests/test_bore.py`, applied after the other performance patches.
 - **Fit on 6.12.69:** the patch was cut against 6.12.37. Dry-run on the 2026-03 tree (6.12.69):
   two hunks of `fair.c` are rejected and one lands inside a comment. `bore_gki612_fixups.py`
   ports the base-slice sysctl block (the export of `sysctl_sched_base_slice` stays outside the
-  `#ifdef`), moves the `update_curr_bore()` call to its real place and applies BORE's condition
+  `#ifdef`), moves the `bore_run()` call to its real place and applies BORE's condition
   to the slice protection in `__pick_eevdf`. Every anchor is checked; a tree that drifted stops
   the build. Another sublevel can need new ports.
 - **KMI:** BORE's per-task state is not left in `task_struct`. It is a `struct bore_ctx *` in the
@@ -130,7 +130,7 @@ switch.
 - **Switching it off at runtime:** BORE exposes `/proc/sys/kernel/sched_bore` (0 = plain EEVDF),
   so a boot that works can be compared against stock behaviour without reflashing.
 
-## ADIOS 3.3.0 with BORE (kernel dev66)
+## ADIOS 4.0.0-rc1 with BORE (kernel dev66)
 
 `use_perf=bore_adios` composes BORE and ADIOS on `android16-6.12`; `use_perf=bore` remains the
 exact BORE-only composition for reproducing older known-good builds. Scheduled candidates request

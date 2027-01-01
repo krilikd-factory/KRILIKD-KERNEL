@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Move BORE 7.0.6's inline `struct bore_ctx bore` member out of task_struct.
+"""Move BORE 7.1.0's inline `struct bore_ctx bore` member out of task_struct.
 
-BORE 7.0.6 embeds a 40-byte bore_ctx in task_struct (between scx and
+BORE 7.1.0 embeds a 40-byte bore_ctx in task_struct (between scx and
 sched_class). Inline, it shifts every member after it - the KMI break that
 bootlooped stock-vendor 6.12 devices (run 38015274643). bore_task_slots_7.py
 fixed that by flattening the members into task_struct's KABI slots 4..8, but

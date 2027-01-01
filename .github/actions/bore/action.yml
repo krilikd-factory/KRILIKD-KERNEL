@@ -1,5 +1,5 @@
 name: 'Apply BORE Scheduler'
-description: 'Apply the vendored BORE patch (7.0.6 on android16-6.12, android15-6.6 and android14-6.1) and keep the KMI layout'
+description: 'Apply the vendored BORE patch (7.1.0r2 on android16-6.12, 7.0.6 on android15-6.6 and android14-6.1) and keep the KMI layout'
 
 inputs:
   kernel_version:
@@ -16,7 +16,7 @@ runs:
       run: |
         set -euo pipefail
         case "$KERNEL_VERSION" in
-          6.12) FILE=0001-linux6.12.37-bore-7.0.6.patch; APPLY=bore_apply.sh ;;
+          6.12) FILE=0001-linux6.12.37-bore-7.1.0r2.patch; APPLY=bore_apply.sh ;;
           6.6)  FILE=bore-7.0.6-android15-6.6.patch;     APPLY=bore_apply_port.sh ;;
           6.1)  FILE=bore-7.0.6-android14-6.1.patch;     APPLY=bore_apply_port.sh ;;
           *) echo "BORE is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Port the three BORE 7.0.6 hunks that do not fit android16-6.12 (6.12.69 GKI) by hand.
+"""Port the three BORE 7.1.0 hunks that do not fit android16-6.12 (6.12.69 GKI) by hand.
 
-BORE 7.0.6 was cut against upstream 6.12.37. The Android common kernel moved on, so after
+BORE 7.1.0 was cut against upstream 6.12.37. The Android common kernel moved on, so after
 `patch -F3` three places need care:
 
   1. sysctl block (hunk rejected): GKI keeps its own 700000ULL slice and exports
      sysctl_sched_base_slice. The BORE variables are added under CONFIG_SCHED_BORE and the stock
      ones stay in the #else, with the export outside the #ifdef so the KMI symbol is unchanged.
-  2. update_curr_bore() call (fuzz-spliced): the hunk lands inside the fair_server comment of
+  2. bore_run() call (fuzz-spliced): the hunk lands inside the fair_server comment of
      update_curr(). It is moved to its real place after `if (entity_is_task(curr)) {` and calls
      task_of(curr), because GKI no longer has a local `p` there.
   3. pick_eevdf slice protection (hunk rejected): GKI reached the protect-slice code through
@@ -68,11 +68,11 @@ def fix_sysctl(s):
 
 
 def fix_update_curr(s):
-    if "update_curr_bore" not in s:
-        die("update_curr_bore is not in fair.c; the BORE patch did not apply")
-    m = re.search(r"#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore\(.*\);\n#endif /\* CONFIG_SCHED_BORE \*/\n", s)
+    if "bore_run" not in s:
+        die("bore_run is not in fair.c; the BORE patch did not apply")
+    m = re.search(r"#ifdef CONFIG_SCHED_BORE\n\t\tbore_run\(.*\);\n#endif /\* CONFIG_SCHED_BORE \*/\n", s)
     if not m:
-        die("update_curr_bore call site not found")
+        die("bore_run call site not found")
     before = s[:m.start()].rstrip("\n").split("\n")[-1]
     if not re.match(r"\s*(\*|/\*)", before):
         return s, "update_curr: already anchored"
@@ -82,7 +82,7 @@ def fix_update_curr(s):
     if pos < 0 or s[pos:m.start()].count("\n") > 4:
         die("'if (entity_is_task(curr)) {' anchor not found in update_curr()")
     pos += len(anchor)
-    call = ("#ifdef CONFIG_SCHED_BORE\n\t\tupdate_curr_bore(task_of(curr), delta_exec);\n"
+    call = ("#ifdef CONFIG_SCHED_BORE\n\t\tbore_run(task_of(curr), delta_exec);\n"
             "#endif /* CONFIG_SCHED_BORE */\n")
     return s[:pos] + call + s[pos:], "update_curr: relocated"
 
@@ -96,8 +96,7 @@ def fix_protect(s):
            "\t\tif (static_branch_likely(&sched_bore_key)) {\n"
            "\t\t\tif ((static_branch_likely(&sched_burst_protect_slice_cond_key) ||\n"
            "\t\t\t     static_branch_unlikely(&sched_burst_protect_slice_prefer_key)) &&\n"
-           "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore ||\n"
-           "\t\t\t     !task_of(curr)->bore->futex_waiting))\n"
+           "\t\t\t    (!entity_is_task(curr) || !bore_futex_waiting(task_of(curr))))\n"
            "\t\t\t\treturn curr;\n"
            "\t\t} else\n"
            "#endif /* CONFIG_SCHED_BORE */\n"
@@ -106,20 +105,16 @@ def fix_protect(s):
     if s.count(old) == 0:
         # Sublevels before the protect argument (6.12.38, 2025-09): pick_eevdf still reads
         # "if (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr))", the form BORE
-        # 7.0.6 was written for, so its own hunk applied. Only the NULL guard on the
-        # out-of-line bore_ctx is added, as in the ported form above.
+        # 7.1.0 was written for, so its own hunk applied. bore_futex_waiting() checks for
+        # the missing bore_ctx itself (bore12_flat.py).
         native = ("\tif (sched_feat(RUN_TO_PARITY) && curr && protect_slice(curr)) {\n"
                   "#ifdef CONFIG_SCHED_BORE\n"
                   "\t\tif (static_branch_likely(&sched_bore_key)) {\n"
                   "\t\t\tif ((static_branch_likely(&sched_burst_protect_slice_cond_key) ||\n"
                   "\t\t\t     static_branch_unlikely(&sched_burst_protect_slice_prefer_key)) &&\n"
-                  "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n")
-        guarded = native.replace("#ifdef CONFIG_SCHED_BORE\n", "#ifdef CONFIG_SCHED_BORE /* " + MARK + ": protect */\n").replace(
-            "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore->futex_waiting))\n",
-            "\t\t\t    (!entity_is_task(curr) || !task_of(curr)->bore ||\n"
-            "\t\t\t     !task_of(curr)->bore->futex_waiting))\n")
+                  "\t\t\t    (!entity_is_task(curr) || !bore_futex_waiting(task_of(curr))))\n")
         if s.count(native) == 1:
-            return s.replace(native, guarded), "protect: native RUN_TO_PARITY form, NULL guard added"
+            return s, "protect: native RUN_TO_PARITY form, already in place"
     return once(s, old, new, "pick_eevdf protect_slice"), "protect: ported"
 
 

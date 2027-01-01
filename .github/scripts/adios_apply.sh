@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the reviewed Android in-tree ADIOS patch atomically: 3.3.0 on 6.12, 4.0.0-rc1 on 6.6 and 6.1.
+# Apply the reviewed Android in-tree ADIOS patch atomically: 4.0.0-rc1 on 6.12, 6.6 and 6.1.
 # Usage: adios_apply.sh <kernel/common> <adios.patch>
 set -euo pipefail
 
@@ -12,13 +12,15 @@ cd "$COMMON"
 [ -f block/Kconfig.iosched ] && [ -f block/Makefile ] && [ -f block/elevator.c ] \
   || die "$COMMON is not a kernel block tree"
 grep -q '^VERSION = 6$' Makefile || die "ADIOS integration is wired for Linux 6.12, 6.6 and 6.1 only"
+WANT=4.0.0-rc1
 case "$(sed -n 's/^PATCHLEVEL = //p' Makefile)" in
-  12) WANT=3.3.0;     DEFAULT_HOOK='elevator_find_get("adios")' ;;
-  6)  WANT=4.0.0-rc1; DEFAULT_HOOK='elevator_find_get(q, "adios")' ;;
-  1)  WANT=4.0.0-rc1; DEFAULT_HOOK='elevator_get(q, "adios", false)' ;;
+  12) DEFAULT_HOOK='elevator_find_get("adios")' ;;
+  6)  DEFAULT_HOOK='elevator_find_get(q, "adios")' ;;
+  1)  DEFAULT_HOOK='elevator_get(q, "adios", false)' ;;
   *)  die "ADIOS integration is wired for Linux 6.12, 6.6 and 6.1 only" ;;
 esac
 grep -qF "#define ADIOS_VERSION \"$WANT\"" "$PATCH" || die "this kernel takes ADIOS $WANT, the patch is another version"
+grep -qF "$DEFAULT_HOOK" "$PATCH" || die "the patch is for another kernel"
 [ ! -e block/adios.c ] || die "tree already carries ADIOS"
 grep -q '/lib/modules' "$PATCH" && die "desktop host-module targets must not enter an Android in-tree patch"
 

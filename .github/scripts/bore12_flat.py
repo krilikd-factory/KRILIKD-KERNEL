@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Translate BORE 7.0.6 accessor/alloc/free sites for out-of-line bore_ctx.
+"""Translate BORE 7.1.0 accessor/alloc/free sites for out-of-line bore_ctx.
 
 Companion to bore12_state.py, which removes the inline `struct bore_ctx
 bore` member from task_struct and consumes KABI slot 8 for a
@@ -8,17 +8,16 @@ bore` member from task_struct and consumes KABI slot 8 for a
   1. Arrow hops:    `X->bore.MEMBER` -> `X->bore->MEMBER`   (all files)
   2. ctx locals:    `struct bore_ctx *ctx = &X->bore;`
                               -> `struct bore_ctx *ctx = X->bore;`
-  3. bore.h bore_score: NULL-guarded (0 score -> stock prio) - covers
-     set_load_weight on init_task before sched_init_bore and idle forks.
-  4. NULL guards on the extern entry points that can see a stateless
-     task (only idle tasks, pid 0): update_curr_bore, restart_burst_bore,
-     bore_note_sleep, bore_credit_ns (stock 0 credit), task_fork_bore
-     (also requires parent state), reset_task_bore. effective_prio_bore
-     is covered through bore_score.
+  3. bore.h: bore_score (0 score -> stock prio) and bore_futex_waiting are
+     NULL-guarded. The first covers set_load_weight on init_task before
+     bore_init and idle forks, and with it bore_prio.
+  4. NULL guards on the entry points that can see a stateless task (only
+     idle tasks, pid 0): bore_run, restart_burst, bore_sleep, bore_wake,
+     bore_fork (also requires parent state).
   5. fork.c copy_process: `p->bore = NULL;` immediately after
      dup_task_struct - CRITICAL: the dup memcpy aliases the parent's
      pointer; without the early NULL, an early-failure free_task would
-     kfree the parent's live context. Then kzalloc + task_fork_bore for
+     kfree the parent's live context. Then kzalloc + bore_fork for
      pid != 0 at the patch's call site, failure unwinding to a private
      bad_fork_cleanup_bore label that falls through to
      bad_fork_cancel_cgroup (the same unwind sched_cgroup_fork's own
@@ -26,14 +25,16 @@ bore` member from task_struct and consumes KABI slot 8 for a
   6. fork.c free_task: kfree the state. free_task is the single choke
      point every task_struct death path funnels into (__put_task_struct,
      bad_fork_free via delayed_free_task).
-  7. bore.c sched_init_bore: allocate init_task's state before
-     reset_task_bore(&init_task); sched_init_bore runs inside sched_init
-     before set_load_weight(&init_task), so the first bore_score read on
-     init_task sees real state. Alloc failure leaves NULL - every entry
-     is guarded.
+  7. bore.c bore_init: allocate init_task's state instead of clearing the
+     inline member; bore_init runs inside sched_init before
+     set_load_weight(&init_task), so the first bore_score read on init_task
+     sees real state. Alloc failure leaves NULL - every entry is guarded.
+  8. bore.c /proc/bore (new in 7.1.0) is left out. It only feeds the
+     author's desktop monitor, and a name in /proc that no stock phone has
+     is visible to every app that lists the directory.
 
 Stateless tasks are exactly: idle threads (pid 0) and init_task before
-sched_init_bore. Guards make those exactly stock-BORE-disabled.
+bore_init. Guards make those exactly stock-BORE-disabled.
 
 Usage: bore12_flat.py <file.c-or-.h> [more files...]
 Idempotent: a second run finds no `->bore.` hop and no anchors to add.
@@ -61,116 +62,78 @@ def rewrite_bore_h(src: str, path: str) -> str:
     elif "unlikely(!p->bore) ? 0" not in src:
         print(f"bore12-flat: {path}: bore_score anchor missing", file=sys.stderr)
         sys.exit(1)
+    old = "{ return p->bore->futex_waiting; }"
+    new = "{ return likely(p->bore) && p->bore->futex_waiting; }"
+    if old in src:
+        src = src.replace(old, new, 1)
+    elif new not in src:
+        print(f"bore12-flat: {path}: bore_futex_waiting anchor missing", file=sys.stderr)
+        sys.exit(1)
     return src
 
 
 def rewrite_bore_c(src: str, path: str) -> str:
     src = rewrite_generic(src, path)
 
-    # update_curr_bore: guard right after the ctx decl (statement after a
-    # declaration - C89-clean).
-    old = ("\tstruct bore_ctx *ctx = p->bore;\n"
-           "\tif (ctx->stop_update) return;\n")
-    new = ("\tstruct bore_ctx *ctx = p->bore;\n"
-           "\tif (unlikely(!ctx)) return;\n"
-           "\tif (ctx->stop_update) return;\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "if (unlikely(!ctx)) return;" not in src:
-        print(f"bore12-flat: {path}: update_curr_bore anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    def edit(old, new, done, what):
+        nonlocal src
+        if src.count(old) == 1:
+            src = src.replace(old, new)
+        elif done not in src:
+            print(f"bore12-flat: {path}: {what} anchor missing", file=sys.stderr)
+            sys.exit(1)
 
-    # restart_burst_bore: the second declaration initializes from ctx, so
-    # split the declaration and guard between the two (C89-clean).
-    old = ("\tstruct bore_ctx *ctx = p->bore;\n"
-           "\tu32 new_penalty = binary_smooth(ctx->curr_penalty, "
-           "ctx->prev_penalty);\n")
-    new = ("\tstruct bore_ctx *ctx = p->bore;\n"
-           "\tu32 new_penalty;\n"
-           "\tif (unlikely(!ctx)) return;\n"
-           "\tnew_penalty = binary_smooth(ctx->curr_penalty, "
-           "ctx->prev_penalty);\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "u32 new_penalty;\n" in src:
-        pass
-    else:
-        print(f"bore12-flat: {path}: restart_burst_bore anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    edit("\tstruct bore_ctx *ctx = p->bore;\n"
+         "\tif (ctx->stop_update) return;\n",
+         "\tstruct bore_ctx *ctx = p->bore;\n"
+         "\tif (unlikely(!ctx)) return;\n"
+         "\tif (ctx->stop_update) return;\n",
+         "if (unlikely(!ctx)) return;\n\tif (ctx->stop_update)", "bore_run")
 
-    # bore_note_sleep: single-statement body, guard goes first.
-    old = ("void bore_note_sleep(struct task_struct *p, u64 now)\n"
-           "{\n"
-           "\tp->bore->credit_sleep = now;\n"
-           "}\n")
-    new = ("void bore_note_sleep(struct task_struct *p, u64 now)\n"
-           "{\n"
-           "\tif (unlikely(!p->bore)) return;\n"
-           "\tp->bore->credit_sleep = now;\n"
-           "}\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "void bore_note_sleep(struct task_struct *p, u64 now)" not in src:
-        print(f"bore12-flat: {path}: bore_note_sleep anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    # The second declaration initializes from ctx: split it and guard between.
+    edit("\tu32 new_penalty = binary_smooth(ctx->curr_penalty, ctx->prev_penalty);\n",
+         "\tu32 new_penalty;\n"
+         "\tif (unlikely(!ctx)) return;\n"
+         "\tnew_penalty = binary_smooth(ctx->curr_penalty, ctx->prev_penalty);\n",
+         "\tu32 new_penalty;\n", "restart_burst")
 
-    # bore_credit_ns: declarations first, guard after them.
-    old = "\tu64 slept = 0, credit = 0;\n"
-    new = ("\tu64 slept = 0, credit = 0;\n"
-           "\n"
-           "\tif (unlikely(!p->bore)) return 0;\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "if (unlikely(!p->bore)) return 0;" in src:
-        pass
-    else:
-        print(f"bore12-flat: {path}: bore_credit_ns anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    edit("\tp->bore->sleep_start = now;\n",
+         "\tif (unlikely(!p->bore)) return;\n"
+         "\tp->bore->sleep_start = now;\n",
+         "if (unlikely(!p->bore)) return;\n\tp->bore->sleep_start = now;", "bore_sleep")
 
-    # reset_task_bore: NULL-guarded memset through the pointer.
-    old = "{ memset(&p->bore, 0, sizeof(struct bore_ctx)); }"
-    new = ("{ if (unlikely(!p->bore)) return; "
-           "memset(p->bore, 0, sizeof(struct bore_ctx)); }")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "memset(p->bore, 0, sizeof(struct bore_ctx))" not in src:
-        print(f"bore12-flat: {path}: reset_task_bore anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    edit("\ts64 slept = rq_clock(task_rq(p)) - p->bore->sleep_start;\n"
+         "\tu64 credit;\n"
+         "\n"
+         "\tif (!p->bore->sleep_start || slept <= 0) return;\n",
+         "\ts64 slept;\n"
+         "\tu64 credit;\n"
+         "\n"
+         "\tif (unlikely(!p->bore)) return;\n"
+         "\tslept = rq_clock(task_rq(p)) - p->bore->sleep_start;\n"
+         "\tif (!p->bore->sleep_start || slept <= 0) return;\n",
+         "\ts64 slept;\n", "bore_wake")
 
-    # sched_init_bore: init_task is static (never forked) - allocate its
-    # state before the first reset. sched_init calls sched_init_bore before
-    # set_load_weight(&init_task), so ordering is guaranteed.
-    old = "\treset_task_bore(&init_task);\n"
-    new = ("\tinit_task.bore = kzalloc(sizeof(struct bore_ctx), GFP_KERNEL);\n"
-           "\tif (!init_task.bore)\n"
-           "\t\tprintk(KERN_ERR \"BORE: init_task bore_ctx alloc failed\\n\");\n"
-           "\treset_task_bore(&init_task);\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "init_task.bore = kzalloc" not in src:
-        print(f"bore12-flat: {path}: sched_init_bore anchor missing",
-              file=sys.stderr)
-        sys.exit(1)
+    # init_task is static (never forked): allocate its state here. sched_init
+    # calls bore_init before set_load_weight(&init_task).
+    edit("\tmemset(&init_task.bore, 0, sizeof(init_task.bore));\n",
+         "\tinit_task.bore = kzalloc(sizeof(struct bore_ctx), GFP_KERNEL);\n"
+         "\tif (!init_task.bore)\n"
+         "\t\tprintk(KERN_ERR \"BORE: init_task bore_ctx alloc failed\\n\");\n",
+         "init_task.bore = kzalloc", "bore_init")
 
-    # task_fork_bore: guard after the author's own first statement (the
-    # function already mixes statements and declarations, so appending a
-    # statement introduces no new C89 violation).
+    # After the author's own first statement: no new C89 violation.
     old = ("\tif (!static_branch_likely(&sched_bore_key) || "
            "!task_is_bore_eligible(p)) return;\n")
-    new = (old +
-           "\tif (unlikely(!p->bore || !parent->bore)) return;\n")
-    if old in src:
-        src = src.replace(old, new, 1)
-    elif "if (unlikely(!p->bore || !parent->bore)) return;" in src:
-        pass
-    else:
-        print(f"bore12-flat: {path}: task_fork_bore anchor missing",
-              file=sys.stderr)
+    edit(old, old + "\tif (unlikely(!p->bore || !parent->bore)) return;\n",
+         "if (unlikely(!p->bore || !parent->bore)) return;", "bore_fork")
+
+    # No /proc/bore: drop its whole block.
+    start, end = "#ifdef CONFIG_PROC_FS\n#define BORE_SEQ_NEAR", "#endif /* CONFIG_PROC_FS */\n"
+    if src.count(start) == 1 and src.count(end) == 1:
+        src = src[:src.index(start)] + src[src.index(end) + len(end):]
+    elif "bore_seq" in src or "proc_create" in src:
+        print(f"bore12-flat: {path}: /proc/bore block not recognised", file=sys.stderr)
         sys.exit(1)
 
     return src
@@ -200,18 +163,18 @@ def rewrite_fork_c(src: str, path: str) -> str:
               file=sys.stderr)
         sys.exit(1)
 
-    # 2. Alloc at the patch's task_fork_bore call site; failure unwinds to
+    # 2. Alloc at the patch's bore_fork call site; failure unwinds to
     # our private label (same unwind sched_cgroup_fork's failure uses).
     old = ("#ifdef CONFIG_SCHED_BORE\n"
            "\tif (likely(p->pid))\n"
-           "\t\ttask_fork_bore(p, current, clone_flags, p->start_time);\n"
+           "\t\tbore_fork(p, current, clone_flags, p->start_time);\n"
            "#endif /* CONFIG_SCHED_BORE */\n")
     new = ("#ifdef CONFIG_SCHED_BORE\n"
            "\tif (likely(p->pid)) {\n"
            "\t\tp->bore = kzalloc(sizeof(struct bore_ctx), GFP_KERNEL);\n"
            "\t\tif (unlikely(!p->bore))\n"
            "\t\t\tgoto bad_fork_cleanup_bore;\n"
-           "\t\ttask_fork_bore(p, current, clone_flags, p->start_time);\n"
+           "\t\tbore_fork(p, current, clone_flags, p->start_time);\n"
            "\t}\n"
            "#endif /* CONFIG_SCHED_BORE */\n")
     if old in src:
@@ -219,7 +182,7 @@ def rewrite_fork_c(src: str, path: str) -> str:
     elif "goto bad_fork_cleanup_bore;" in src:
         pass
     else:
-        print(f"bore12-flat: {path}: task_fork_bore call-site anchor missing",
+        print(f"bore12-flat: {path}: bore_fork call-site anchor missing",
               file=sys.stderr)
         sys.exit(1)
 

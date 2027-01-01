@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply BORE 7.0.6 to an android16-6.12 common tree and keep the GKI KMI layout.
+# Apply BORE 7.1.0 to an android16-6.12 common tree and keep the GKI KMI layout.
 # Usage: bore_apply.sh <kernel/common> <bore.patch>
 # Any anchor that does not fit stops the build; nothing is skipped silently.
 set -euo pipefail
@@ -56,5 +56,6 @@ grep -q 'struct bore_ctx \*bore' include/linux/sched.h || die "task_struct has n
 if grep -n 'struct bore_ctx bore;' include/linux/sched.h; then
   die "task_struct still embeds bore_ctx; offsets would shift"
 fi
-grep -q 'update_curr_bore' kernel/sched/fair.c || die "update_curr_bore call is missing"
+grep -q 'bore_run(task_of(curr), delta_exec);\|bore_run(p, delta_exec);' kernel/sched/fair.c || die "bore_run call is missing"
+if grep -n 'proc_create' kernel/sched/bore.c; then die "/proc/bore is still created"; fi
 echo "bore: applied, task_struct layout preserved"

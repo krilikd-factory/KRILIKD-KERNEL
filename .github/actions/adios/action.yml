@@ -1,5 +1,5 @@
 name: 'Apply ADIOS I/O Scheduler'
-description: 'Apply reviewed ADIOS (3.3.0 on android16-6.12, 4.0.0-rc1 on android15-6.6 and android14-6.1) without making it the unconditional default'
+description: 'Apply reviewed ADIOS (4.0.0-rc1 on android16-6.12, android15-6.6 and android14-6.1) without making it the unconditional default'
 
 inputs:
   kernel_version:
@@ -16,7 +16,7 @@ runs:
       run: |
         set -euo pipefail
         case "$KERNEL_VERSION" in
-          6.12) FILE=0001-linux6.12-ADIOS-3.3.0.patch ;;
+          6.12) FILE=0001-linux6.12-ADIOS-4.0.0-rc1.patch ;;
           6.6)  FILE=adios-4.0.0-rc1-android15-6.6.patch ;;
           6.1)  FILE=adios-4.0.0-rc1-android14-6.1.patch ;;
           *) echo "ADIOS is wired for 6.12, 6.6 and 6.1 only (got $KERNEL_VERSION)" >&2; exit 1 ;;
