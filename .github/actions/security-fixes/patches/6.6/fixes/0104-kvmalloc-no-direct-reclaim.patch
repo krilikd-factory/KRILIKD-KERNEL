@@ -1,0 +1,33 @@
+From: Michal Hocko <mhocko@suse.com>
+Subject: mm: kvmalloc: make kmalloc fast path real fast path
+
+A large kvmalloc() first tried hard for a contiguous block and made the caller reclaim and compact
+memory for it, although vmalloc was ready as the fallback. Now that first try does not stall the
+caller; kswapd and kcompactd still start. __GFP_RETRY_MAYFAIL keeps the old behaviour.
+
+Upstream commit 46459154f9979387486fb5f50e4aa425e33a306c, ACK 9f8b67bd8430
+
+Adapted for android 6.6 by krilikd: same change, context of this tree.
+---
+--- a/mm/util.c
++++ b/mm/util.c
+@@ -612,14 +612,16 @@
+ 	 * We want to attempt a large physically contiguous block first because
+ 	 * it is less likely to fragment multiple larger blocks and therefore
+ 	 * contribute to a long term fragmentation less than vmalloc fallback.
+-	 * However make sure that larger requests are not too disruptive - no
+-	 * OOM killer and no allocation failure warnings as we have a fallback.
++	 * However make sure that larger requests are not too disruptive - i.e.
++	 * do not direct reclaim unless physically continuous memory is preferred
++	 * (__GFP_RETRY_MAYFAIL mode). We still kick in kswapd/kcompactd to
++	 * start working in the background
+ 	 */
+ 	if (size > PAGE_SIZE) {
+ 		kmalloc_flags |= __GFP_NOWARN;
+ 
+ 		if (!(kmalloc_flags & __GFP_RETRY_MAYFAIL))
+-			kmalloc_flags |= __GFP_NORETRY;
++			kmalloc_flags &= ~__GFP_DIRECT_RECLAIM;
+ 
+ 		/* nofail semantic is implemented by the vmalloc fallback */
+ 		kmalloc_flags &= ~__GFP_NOFAIL;

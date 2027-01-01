@@ -1,0 +1,26 @@
+From: Chris Wiseman <chriswiseman@google.com>
+Subject: ANDROID: binder: fix page leak in concurrent page installation
+
+Two threads that install the same buffer page at once left an extra reference on it, so the page was
+never freed. Drop the reference that get_user_pages_remote() took.
+
+Fixes: d1716b4b78fb ("binder: concurrent page installation")
+ACK a9733b5aa3e3, Change-Id: I7b849e615048a2c3d95716420831947562819403
+
+Adapted for android 6.12 by krilikd: same change, context of this tree.
+---
+--- a/drivers/android/binder_alloc.c
++++ b/drivers/android/binder_alloc.c
+@@ -254,7 +254,11 @@
+ 					       &page, NULL);
+ 	mmap_read_unlock(mm);
+ 
+-	return npages > 0 ? page : NULL;
++	if (npages <= 0)
++		return NULL;
++
++	put_page(page);
++	return page;
+ }
+ 
+ static int binder_page_insert(struct binder_alloc *alloc,

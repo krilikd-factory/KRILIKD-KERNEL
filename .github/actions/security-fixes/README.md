@@ -6,10 +6,12 @@ Source: `Bouteillepleine/kernel_patches`, commit `9063c86d88c258e83cacaa47deb914
 Common Kernel; each keeps its author and, where there is one, the upstream commit in its header.
 The `ashmem` checks are the collection's own.
 
-`fixes/0101`-`0103` come from the Android Common Kernel (`android16-6.12`, December 2026) instead,
+`fixes/0101`-`0105` come from the Android Common Kernel (`android16-6.12`, December 2026) instead,
 with the context adapted to each tree: two shorten entering and leaving suspend (the list of frozen
 tasks and the workqueues that cannot be frozen are no longer walked in full), the third stops a
-throttled memcg from being reported as memory pressure of the whole phone. The time saved was
+throttled memcg from being reported as memory pressure of the whole phone, `0104` lets a large
+allocation fall back to vmalloc instead of stalling the caller, and `0105` (6.12 only) fixes a page
+leak in binder. The time saved was
 measured by Google on a Pixel 9, not here.
 
 Left out: `*-android-folder-names.patch`. The `Unicode` feature already covers invisible
@@ -35,8 +37,8 @@ The result of every fix is in `security-fixes.json` in the BuildInfo artifact.
 
 | Source | Applied | Already present |
 |---|---|---|
-| AOSP 6.12.69 (2026-03) | 28: 22 CVE, 6 other | 27 |
-| AOSP 6.12.38 (2025-09) | 34: 26 CVE, 8 other | 21 |
-| AOSP 6.6.118 (2026-01) | 28: 21 CVE, 7 other | 25 |
-| AOSP 6.1.157 (2025-12) | 24: 17 CVE, 7 other | 28 |
-| OnePlus sm8650 6.1.157 (13R branch) | 38: 28 CVE, 10 other | 14 |
+| AOSP 6.12.69 (2026-03) | 30: 22 CVE, 8 other | 27 |
+| AOSP 6.12.38 (2025-09) | 36: 26 CVE, 10 other | 21 |
+| AOSP 6.6.118 (2026-01) | 29: 21 CVE, 8 other | 25 |
+| AOSP 6.1.157 (2025-12) | 25: 17 CVE, 8 other | 28 |
+| OnePlus sm8650 6.1.157 (13R branch) | 39: 28 CVE, 11 other | 14 |
