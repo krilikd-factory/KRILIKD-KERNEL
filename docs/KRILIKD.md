@@ -287,6 +287,16 @@ KernelSU‑Next + SUSFS 2.4.0, NoMount, Baseband‑guard, сеть (BBR/BBRv3, C
 
 `SDP900` применяет вендоренный `.github/patches/android16-6.12/oplus-sdp-900ma.patch` (WildKernels/kernel_patches `a9ccf6e`, `oneplus/0001-misc-oplus-sdp-900ma.patch`). На раннем boot он правит live device tree: лимит входного тока для обычного USB-порта данных (SDP) поднимается с 500 до 900 mA, включая таблицу мощности charger V2. Вендорные модули зарядки остаются стоковыми, DCP/CDP/PD не трогаются, все температурные ограничения работают как раньше. Состояние на устройстве: `cat /proc/sdp900ma`. Отключить без пересборки: параметр загрузки `oplus_sdp_900ma=0`, либо выбрать `both`. Для портов USB 2.0 это выше спецификации (500 mA); сборка не доказывает фактический ток зарядки.
 
+Патч один для 6.12, 6.6 и 6.1: таблица режимов зарядки в исходниках OnePlus 13 и 13R та же. Отличие от оригинала: он менял только значение ровно 2500 мВт, а в дереве устройств OnePlus 13 (`oplus-chg-23821.dtsi`) стоит 2250, и телефон пропускался молча. Теперь поднимается любое значение ниже 4500 мВт и никогда не снижается.
+
+### Защита от запрета отката (ARB)
+
+OnePlus добавил в `qcom-scm.ko` функцию `qcom_scm_update_rollback_version()`: вызов TrustZone (служба `0x01`, команда `0x1E`, SIP) записывает версию прошивки в однократно прожигаемые fuse, после чего более старая прошивка не загрузится. Она есть в опубликованных исходниках SM8750 и SM8650; в исходниках SM8850 (ветка OnePlus 15) её нет.
+
+Вызов проходит через `__arm_smccc_smc()` в самом ядре. `.github/scripts/krilikd_arb_apply.py` ставит на её входе проверку: этот один идентификатор получает ответ «успешно» и не доходит до TrustZone, остальные вызовы идут прежним путём. Модули прошивки не подменяются, символы и их CRC не меняются. Включено в 6.12, 6.6 и 6.1.
+
+Состояние: `/sys/kernel/krilikd/caps`, строки `arb=on|off` и `arb_blocked=N`. Отключить: параметр загрузки `krilikd_arb=0`. Строка `qcom arb_update: success` в журнале ядра при `arb_blocked` больше нуля означает наш ответ, а не прожиг. Уже прожжённую метку защита не возвращает, загрузчик не охватывает.
+
 ### KRILIKD exec gate (opt-in)
 
 `EXECGATE` копирует `.github/kernel-src/krilikd_exec_gate/krilikd_exec_gate.c` в `drivers/misc/` и программно добавляет `config KRILIKD_EXEC_GATE` (bool, default n) перед последним `endmenu` и строку объекта в конец Makefile — одинаково для 6.1, 6.6 и 6.12, без патчей под конкретный sublevel. До изменений скрипт проверяет версию дерева, прототип tracepoint `sched_process_exec`, `task_work_add`/`TWA_RESUME` и anchors; повторный запуск ничего не меняет, частичная интеграция отклоняется. Драйвер не экспортирует символы и не меняет общие типы, поэтому KMI и KMI CRC guard не затрагиваются.
@@ -374,7 +384,7 @@ Resolver раскрывает choices в прежние feature flags; release-n
 | KRILIKD caps | применяется | `krilikd_caps_apply.py`: `status: applied` |
 | BORE / ADIOS | применяются | BORE 7.0.6 и ADIOS 4.0.0-rc1 (порты Bouteillepleine); `git apply --check` чистый и на AOSP, и на 13R |
 | Re-Kernel / wakeup blocker | применяются | `wakeup.c` и `Makefile` совпадают с AOSP 6.1.157; пять vendor hooks Re-Kernel экспортированы в обоих деревьях |
-| SDP 900 mA | не для 6.1 | шаг идёт только на 6.12 |
+| SDP 900 mA | есть | тот же драйвер, что на 6.12 |
 | ntsync | применяется | файлы совпадают с AOSP |
 | vpnhide | применяется | все 13 файлов `android14-6.1` из правил vpnhide v1.3.1 совпадают с AOSP |
 | USB Arsenal | как на AOSP, не проверено патчами | `f_mass_storage.*` и `storage_common.*` совпадают, `drivers/usb/gadget/composite.c` у OnePlus другой; неподходящий патч шаг сам пропускает с предупреждением |

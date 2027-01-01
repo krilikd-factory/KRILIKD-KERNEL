@@ -187,8 +187,9 @@ class EnergySourceTest(unittest.TestCase):
     def test_energy_token_is_effectively_unconditional(self):
         text = SOURCE.read_text()
         tokens = re.findall(r'\{ "([A-Z]+)", IS_ENABLED\((CONFIG_[A-Z0-9_]+)\) \}', text)
-        self.assertEqual(tokens[-2:], [("ENERGY", "CONFIG_PM_SLEEP"), ("FAIR", "CONFIG_KRILIKD_FAIR")])
-        self.assertEqual(load("krilikd_caps_apply").TOKENS[-2:], ("ENERGY", "FAIR"))
+        self.assertEqual(tokens[-3:], [("ENERGY", "CONFIG_PM_SLEEP"), ("FAIR", "CONFIG_KRILIKD_FAIR"),
+                                       ("ARB", "CONFIG_KRILIKD_ARB")])
+        self.assertEqual(load("krilikd_caps_apply").TOKENS[-3:], ("ENERGY", "FAIR", "ARB"))
         self.assertRegex(text, r"#define KRILIKD_CAPS_CONTRACT 1\n")
         self.assertRegex(text, r"#define KRILIKD_ENERGY_CONTRACT 1\n")
         # The energy file is created under the same condition as the token.

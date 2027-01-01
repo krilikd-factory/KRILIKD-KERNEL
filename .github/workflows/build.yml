@@ -586,7 +586,7 @@ jobs:
           version: ${{ inputs.version }}
 
       - name: Integrate OPLUS SDP 900 mA
-        if: (contains(inputs.feature_set, 'SDP900') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        if: (contains(inputs.feature_set, 'SDP900') || inputs.feature_set == 'All') && (inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1')
         uses: ./.github/actions/oplus-sdp-900ma
         with:
           version: ${{ inputs.version }}
@@ -808,6 +808,15 @@ jobs:
       - name: Remove Protected Exports
         uses: ./.github/actions/remove-protected-exports
 
+      # OnePlus firmware can burn the anti-rollback fuses from qcom-scm.ko; the call goes through
+      # __arm_smccc_smc in this image, so it is stopped here without replacing a vendor module.
+      # Before the capability file, which reports it.
+      - name: Integrate KRILIKD anti-rollback guard
+        if: inputs.version == 'android16-6.12' || inputs.version == 'android15-6.6' || inputs.version == 'android14-6.1'
+        uses: ./.github/actions/krilikd-arb
+        with:
+          version: ${{ inputs.version }}
+
       # Contract C1: /sys/kernel/krilikd/caps tells ASB and KriZygisk which KRILIKD components
       # this image carries (tokens from the final .config) and its stack_id; the same built-in
       # driver adds /sys/kernel/krilikd/energy (token ENERGY, sleep/awake drain for ASB). Every stack input is
@@ -903,13 +912,11 @@ jobs:
               if [[ "+${{ inputs.feature_set }}+" == *"+AWL+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
                 REQUIRE+=(--require power.wakeup_blocker)
               fi
+              if [[ "+${{ inputs.feature_set }}+" == *"+SDP900+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
+                REQUIRE+=(--require charging.sdp_900ma)
+              fi
               ;;
           esac
-          if [ "${{ inputs.version }}" = "android16-6.12" ]; then
-            if [[ "+${{ inputs.feature_set }}+" == *"+SDP900+"* ]] || [ "${{ inputs.feature_set }}" = "All" ]; then
-              REQUIRE+=(--require charging.sdp_900ma)
-            fi
-          fi
           case "${{ inputs.version }}" in
             android14-6.1|android15-6.6|android16-6.12)
               if [[ "+${{ inputs.feature_set }}+" == *"+EXECGATE+"* ]]; then

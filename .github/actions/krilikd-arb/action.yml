@@ -1,0 +1,26 @@
+name: 'KRILIKD anti-rollback fuse guard'
+description: 'Keep the running system from burning the anti-rollback fuses through qcom-scm (6.1, 6.6, 6.12)'
+
+inputs:
+  version:
+    description: 'Kernel family'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Apply the guard
+      shell: bash
+      run: |
+        set -euo pipefail
+        case "${{ inputs.version }}" in android14-6.1|android15-6.6|android16-6.12) ;;
+          *) echo "::error::the anti-rollback guard is reviewed for 6.1, 6.6 and 6.12 only" >&2; exit 1 ;; esac
+        python3 -I "$GITHUB_WORKSPACE/.github/scripts/krilikd_arb_apply.py" \
+          --tree "$GITHUB_WORKSPACE/kernel/common" \
+          --source "$GITHUB_WORKSPACE/.github/kernel-src/krilikd_arb/krilikd_arb.c"
+        {
+          echo '### KRILIKD anti-rollback guard'
+          echo '- `qcom_scm_update_rollback_version()` is answered in the kernel and does not reach TrustZone; vendor modules stay stock.'
+          echo '- Read it on the device: `cat /sys/kernel/krilikd/caps` (`arb=on`, `arb_blocked=N`). Off: boot parameter `krilikd_arb=0`.'
+          echo '- It cannot undo a blown fuse and does not cover a boot loader that updates the fuses itself.'
+        } >> "$GITHUB_STEP_SUMMARY"

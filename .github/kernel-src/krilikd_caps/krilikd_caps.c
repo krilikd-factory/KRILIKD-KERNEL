@@ -8,8 +8,10 @@
  * joint feature on by detection instead of guessing from version strings:
  *
  *   contract=1
- *   tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR
+ *   tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR ARB
  *   stack_id=k-0123456789ab
+ *   arb=on
+ *   arb_blocked=0
  *
  * tokens lists only the components present in the final .config, in this
  * fixed order, separated by one space (an empty value when none is). stack_id
@@ -37,6 +39,7 @@
 
 #define pr_fmt(fmt) "krilikd_caps: " fmt
 
+#include <linux/atomic.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/kobject.h>
@@ -56,6 +59,12 @@
 #define KRILIKD_STACK_ID "unknown"
 #endif
 
+#if IS_ENABLED(CONFIG_KRILIKD_ARB)
+/* drivers/misc/krilikd_arb.c */
+extern int krilikd_arb_on;
+extern atomic_t krilikd_arb_blocked;
+#endif
+
 struct kc_token {
 	const char *name;
 	bool on;
@@ -72,6 +81,8 @@ static const struct kc_token kc_tokens[] = {
 	{ "ENERGY", IS_ENABLED(CONFIG_PM_SLEEP) },
 	/* No Kconfig entry: krilikd_caps_apply.py defines it when the tree carries FAIR. */
 	{ "FAIR", IS_ENABLED(CONFIG_KRILIKD_FAIR) },
+	/* Same for the anti-rollback fuse guard. */
+	{ "ARB", IS_ENABLED(CONFIG_KRILIKD_ARB) },
 };
 
 static ssize_t caps_show(struct kobject *kobj, struct kobj_attribute *attr,
@@ -90,6 +101,11 @@ static ssize_t caps_show(struct kobject *kobj, struct kobj_attribute *attr,
 		first = false;
 	}
 	len += sysfs_emit_at(buf, len, "\nstack_id=%s\n", KRILIKD_STACK_ID);
+#if IS_ENABLED(CONFIG_KRILIKD_ARB)
+	len += sysfs_emit_at(buf, len, "arb=%s\narb_blocked=%d\n",
+			     krilikd_arb_on ? "on" : "off",
+			     atomic_read(&krilikd_arb_blocked));
+#endif
 	return len;
 }
 

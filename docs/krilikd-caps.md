@@ -9,14 +9,18 @@ Every KRILIKD image built after this change has two read-only files:
 
 ```
 contract=1
-tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR
+tokens=BORE ADIOS AWL RK EXECGATE SUSFS NOMOUNT ENERGY FAIR ARB
 stack_id=k-0123456789ab
+arb=on
+arb_blocked=0
 ```
 
 | Line | Meaning |
 |---|---|
 | `contract` | Version of this format. |
 | `tokens` | KRILIKD components present in the final `.config`, in this fixed order, one space apart. A component that is not built is simply absent; the value can be empty. |
+| `arb` | `on` or `off`: the anti-rollback fuse guard; `off` after the boot parameter `krilikd_arb=0`. Only with the token `ARB`. |
+| `arb_blocked` | How many requests to burn the anti-rollback fuses this boot has answered without passing them on. Only with the token `ARB`. |
 | `stack_id` | The build's component-stack id, the same value as `stack_id` in the BuildInfo `build-identity.json`. `unknown` when the build could not compute it. |
 
 | Token | Config |
@@ -30,6 +34,7 @@ stack_id=k-0123456789ab
 | `NOMOUNT` | `CONFIG_NOMOUNT` |
 | `ENERGY` | `CONFIG_PM_SLEEP` (`/sys/kernel/krilikd/energy`). Always set in GKI, so in practice every image with the caps file carries it; it was added without a contract change |
 | `FAIR` | The FAIR scheduler patch is in the sources: 16 ms PELT half-life and migration cost 0. It has no config option; `krilikd_caps_apply.py` checks the tree. ASB Smart uses the token to recognise a FAIR kernel |
+| `ARB` | The anti-rollback fuse guard is in the sources (`krilikd_arb_apply.py`, 6.1, 6.6, 6.12). No config option either |
 
 ## Rules for readers (ASB, KriZygisk)
 

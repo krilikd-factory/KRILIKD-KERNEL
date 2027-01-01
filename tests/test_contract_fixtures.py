@@ -73,9 +73,9 @@ class ContractFixturesTest(unittest.TestCase):
             self.assertEqual(read_energy(FIX / entry["file"]), want, entry["file"])
 
     def test_current_caps_follows_the_driver(self):
-        self.assertEqual(emitted_keys("caps_show"), ["contract", "stack_id"])
+        self.assertEqual(emitted_keys("caps_show"), ["contract", "stack_id", "arb", "arb_blocked"])
         lines = (FIX / "caps/current.txt").read_text(encoding="utf-8").splitlines()
-        self.assertEqual([l.split("=", 1)[0] for l in lines], ["contract", "tokens", "stack_id"])
+        self.assertEqual([l.split("=", 1)[0] for l in lines], ["contract", "tokens", "stack_id", "arb", "arb_blocked"])
         self.assertIn("contract=%d\\ntokens=", DRIVER)
         self.assertEqual(lines[1], "tokens=" + " ".join(TOKENS))
         contract = re.search(r"#define KRILIKD_CAPS_CONTRACT\s+(\d+)", DRIVER).group(1)
