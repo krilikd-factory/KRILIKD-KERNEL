@@ -394,7 +394,7 @@ def main() -> int:
                 continue
             tip = ls_remote(url, ref).get(ref, "")
             if url == ROOT_SOURCES["SukiSU-Ultra"][1] and tip == sukisu["stale_builtin"]:
-                tip = sukisu["seen"]["driver"]  # the branch on GitHub is left behind, see sukisu.json
+                tip = sukisu["pin"]  # the branch on GitHub is left behind, see sukisu.json
             if not tip:
                 row(name, pinned, "", "?", "unreachable")
                 sets[name] = {"status": "unreachable"}

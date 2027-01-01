@@ -1,6 +1,6 @@
 # Security and data-loss fixes
 
-Source: `Bouteillepleine/kernel_patches`, commit `9063c86d88c258e83cacaa47deb9147f6058e944`,
+Source: `Bouteillepleine/kernel_patches`, commit `4c49e032429bee25a91a909444069cd1eb9ffdce`,
 `common/cve/<kernel>` and `common/fixes/<kernel>`, vendored unmodified and pinned in
 `patches/SHA256SUMS`. The patches are backports of commits from Linux stable and the Android
 Common Kernel; each keeps its author and, where there is one, the upstream commit in its header.
@@ -37,8 +37,8 @@ The result of every fix is in `security-fixes.json` in the BuildInfo artifact.
 
 | Source | Applied | Already present |
 |---|---|---|
-| AOSP 6.12.69 (2026-03) | 30: 22 CVE, 8 other | 27 |
-| AOSP 6.12.38 (2025-09) | 36: 26 CVE, 10 other | 21 |
-| AOSP 6.6.118 (2026-01) | 29: 21 CVE, 8 other | 25 |
-| AOSP 6.1.157 (2025-12) | 25: 17 CVE, 8 other | 28 |
-| OnePlus sm8650 6.1.157 (13R branch) | 39: 28 CVE, 11 other | 14 |
+| AOSP 6.12.69 (2026-03) | 31: 23 CVE, 8 other | 27 |
+| AOSP 6.12.38 (2025-09) | 37: 27 CVE, 10 other | 21 |
+| AOSP 6.6.118 (2026-01) | 30: 22 CVE, 8 other | 25 |
+| AOSP 6.1.157 (2025-12) | 26: 18 CVE, 8 other | 28 |
+| OnePlus sm8650 6.1.157 (13R branch) | 40: 29 CVE, 11 other | 14 |

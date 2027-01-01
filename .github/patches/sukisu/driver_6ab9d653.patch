@@ -1,0 +1,857 @@
+SukiSU Nova driver: upstream commits after c776d8ab, up to 6ab9d65343882dca2c70ffa2555cc227823cf31b
+(branch builtin, 2027-01-01, GPL-2.0), unmodified. Upstream works on a server of its own and its GitHub
+repository does not serve these commits yet, so they travel as a patch. The newest commit carries the
+author's signature (.github/keys/shirkneko1.asc). A tree that already has them is left alone.
+
+9b7a8319 Wang Han: fix(kernel): Restore locking when opening SELinux status file (#4128)
+cb5ec098 Wang Han: fix(kernel): Fix SELinux policy reads after rule updates (#4148)
+8b9d3323 Wang Han: kernel: Record Unix timestamps for sulog events (#4140)
+cac04f55 Wang Han: kernel: Preserve original SELinux callbacks across hook rollback (#4141)
+df058a2c Anan: kernel: parse context and access once in selinux hide (#4129)
+708364e6 ShirkNeko1: fix(kernel): Fix selinux_hide callback helper build on arm64
+faa72507 ShirkNeko1: kernel: Update SUSFS symbol hiding Kconfig description
+6ab9d653 ShirkNeko1: kernel: Sync SUSFS integration with gki-android13-5.15 (35502a89)
+
+diff --git a/kernel/Kconfig b/kernel/Kconfig
+index c6cd5642..46cafb2f 100644
+--- a/kernel/Kconfig
++++ b/kernel/Kconfig
+@@ -208,11 +208,11 @@ config KSU_SUSFS_ENABLE_LOG
+ 	  - Allow logging susfs log to kernel, uncheck it to completely disable all susfs log.
+ 
+ config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+-	bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
++	bool "Enable to hide ksu and susfs symbols from /proc/kallsyms"
+ 	depends on KSU_SUSFS
+ 	default y
+ 	help
+-	  - Automatically hide ksu and susfs symbols from '/proc/kallsyms'.
++	  - Remove ksu and susfs symbols during compile time so it will be hidden from '/proc/kallsyms'.
+ 	  - Effective on all processes.
+ 
+ config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+diff --git a/kernel/feature/selinux_hide.c b/kernel/feature/selinux_hide.c
+index 2ba02ef0..d4030b0e 100644
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -127,6 +127,32 @@ static __always_inline int ksu_hide_setxattr_inline(const char *name, void *valu
+ 	return 0;
+ }
+ 
++/*
++ * Compatibility port of upstream #4141 for the thin hook path: keep the saved
++ * original callback across retries and failed patches.  Never replace it with
++ * our own hook when the slot was already hooked, and only undo the save made
++ * by this call if patching the slot fails.
++ */
++nodiscard static int ksu_hook_selinux_callback(uintptr_t slot_addr, const void *hook, void **orig)
++{
++	void *cur = READ_ONCE(*(void **)slot_addr);
++	bool saved_orig;
++	int ret;
++
++	if (cur == hook)
++		return 0;
++
++	saved_orig = !READ_ONCE(*orig);
++	if (saved_orig)
++		WRITE_ONCE(*orig, cur);
++
++	ret = patch_ro_slot(slot_addr, (uintptr_t)hook);
++	if (ret && saved_orig)
++		WRITE_ONCE(*orig, NULL);
++
++	return ret;
++}
++
+ // selinux_transaction_write hijack
+ static ssize_t (*selinux_transaction_write_fn)(struct file *file, const char __user *buf, size_t size, loff_t *pos) __read_mostly = nullptr;
+ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const char __user *buf, size_t size, loff_t *pos)
+@@ -135,6 +161,11 @@ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const ch
+ 	char *kbuf = NULL;
+ 	enum ksu_hide_query_mode mode;
+ 	const char *name = file->f_path.dentry->d_name.name;
++	ssize_t (*orig)(struct file *file, const char __user *buf, size_t size, loff_t *pos) =
++		READ_ONCE(selinux_transaction_write_fn);
++
++	if (unlikely(!orig))
++		return -EINVAL;
+ 
+ 	if (unlikely(!ksu_selinux_hide_enabled))
+ 		goto skip_destroy;
+@@ -177,7 +208,7 @@ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const ch
+ 	 * turn the result into the same -EINVAL a stock invalid query returns.
+ 	 * Returning before this call is what the same-fd reuse probe detects.
+ 	 */
+-	ssize_t ret = selinux_transaction_write_fn(file, buf, size, pos);
++	ssize_t ret = orig(file, buf, size, pos);
+ 	if (hidden && ret > 0) {
+ 		struct simple_transaction_argresp *ar = file->private_data;
+ 
+@@ -215,7 +246,7 @@ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const ch
+ 
+ skip_destroy:
+ 	kfree(kbuf);
+-	return selinux_transaction_write_fn(file, buf, size, pos);
++	return orig(file, buf, size, pos);
+ }
+ 
+ static ssize_t (*sel_write_validatetrans_fn)(struct file *file,
+@@ -234,10 +265,17 @@ static __nocfi ssize_t ksu_sel_write_validatetrans(struct file *file,
+ 						   const char __user *buf,
+ 						   size_t count, loff_t *pos)
+ {
+-	ssize_t ret = sel_write_validatetrans_fn(file, buf, count, pos);
++	ssize_t (*orig)(struct file *file, const char __user *buf,
++			size_t count, loff_t *pos) =
++		READ_ONCE(sel_write_validatetrans_fn);
++	ssize_t ret;
+ 	char *kbuf;
+ 	bool hidden;
+ 
++	if (unlikely(!orig))
++		return -EINVAL;
++	ret = orig(file, buf, count, pos);
++
+ 	if (!ksu_selinux_hide_enabled)
+ 		return ret;
+ 
+@@ -284,9 +322,9 @@ static void ksu_init_hook_validatetrans_write(void)
+ 	if (!fops || !fops->write)
+ 		goto bail_out;
+ 
+-	sel_write_validatetrans_fn = fops->write;
+-	int ret = patch_ro_slot((uintptr_t)&fops->write,
+-				(uintptr_t)ksu_sel_write_validatetrans);
++	int ret = ksu_hook_selinux_callback((uintptr_t)&fops->write,
++					    (const void *)ksu_sel_write_validatetrans,
++					    (void **)&sel_write_validatetrans_fn);
+ 	pr_info("selinux_hide: validatetrans->write hijack ret: %d\n", ret);
+ 
+ bail_out:
+@@ -320,9 +358,9 @@ static void ksu_init_hook_transaction_ops_write()
+ 		goto bail_out;
+ 
+ 	pr_info("selinux_hide: found transaction_ops->write at 0x%lx \n", (uintptr_t)fops->write);
+-	selinux_transaction_write_fn = fops->write;
+-
+-	int ret = patch_ro_slot((uintptr_t)&fops->write, (uintptr_t)ksu_selinux_transaction_write);
++	int ret = ksu_hook_selinux_callback((uintptr_t)&fops->write,
++					    (const void *)ksu_selinux_transaction_write,
++					    (void **)&selinux_transaction_write_fn);
+ 	pr_info("selinux_hide: transaction_ops->write hijack ret: %d\n", ret);
+ 
+ bail_out:
+@@ -447,26 +485,33 @@ void initialize_fake_status(void)
+ static int (*sel_open_handle_status_fn)(struct inode *inode, struct file *filp) __read_mostly = nullptr;
+ static __nocfi int ksu_sel_open_handle_status(struct inode *inode, struct file *filp)
+ {
++	int (*orig)(struct inode *inode, struct file *filp) =
++		READ_ONCE(sel_open_handle_status_fn);
++	int ret;
++
++	if (unlikely(!orig))
++		return -EINVAL;
++	ret = orig(inode, filp);
++	if (ret)
++		return ret;
++
+ 	if (unlikely(!ksu_selinux_hide_enabled))
+-		goto orig_page;
++		return 0;
+ 
+ 	if (!ksu_is_seccomp_enabled())
+-		goto orig_page;
++		return 0;
+ 
+ 	if (current_uid().val < 10000)
+-		goto orig_page;
++		return 0;
+ 
+ 	assume(!!ksu_fake_status_page);
+ 	if (unlikely(!ksu_fake_status_page))
+-		goto orig_page;
++		return 0;
+ 
+ 	filp->private_data = ksu_fake_status_page;
+ 
+ 	pr_info("selinux_hide: sel_open_handle_status: served fake_page\n");
+ 	return 0;
+-
+-orig_page:
+-	return sel_open_handle_status_fn(inode, filp);
+ }
+ 
+ static void ksu_init_hook_sel_handle_status_ops_open()
+@@ -497,9 +542,9 @@ static void ksu_init_hook_sel_handle_status_ops_open()
+ 
+ 	pr_info("selinux_hide: found sel_handle_status_ops->open at 0x%lx\n", (uintptr_t)fops->open);
+ 
+-	sel_open_handle_status_fn = fops->open;
+-
+-	int ret = patch_ro_slot((uintptr_t)&fops->open, (uintptr_t)ksu_sel_open_handle_status);
++	int ret = ksu_hook_selinux_callback((uintptr_t)&fops->open,
++					    (const void *)ksu_sel_open_handle_status,
++					    (void **)&sel_open_handle_status_fn);
+ 	pr_info("selinux_hide: sel_handle_status_ops->open hijack ret: %d\n", ret);
+ 
+ bail_out:
+diff --git a/kernel/feature/selinux_hide_arm64.c b/kernel/feature/selinux_hide_arm64.c
+index e4986450..028069cd 100644
+--- a/kernel/feature/selinux_hide_arm64.c
++++ b/kernel/feature/selinux_hide_arm64.c
+@@ -61,13 +61,16 @@ __attribute__((used)) struct page *sh_selinux_kernel_status_page(void)
+ 	return ksu_fake_status_page;
+ 
+ orig_page:
+-	if (unlikely(!sh_selinux_status_page_fn))
+-		return nullptr;
++	{
++		ksu_selinux_status_page_fn orig = READ_ONCE(sh_selinux_status_page_fn);
++		if (unlikely(!orig))
++			return nullptr;
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0) && defined(KSU_COMPAT_HAS_SELINUX_STATE)
+-	return sh_selinux_status_page_fn(state);
++		return orig(state);
+ #else
+-	return sh_selinux_status_page_fn();
++		return orig();
+ #endif
++	}
+ }
+ 
+ static void patch_branch_sel_open_handle_status(void)
+@@ -77,7 +80,8 @@ static void patch_branch_sel_open_handle_status(void)
+ 	if (!symbol_addr || !target_callsite)
+ 		goto hook_classic;
+ 
+-	sh_selinux_status_page_fn = (ksu_selinux_status_page_fn)symbol_addr;
++	if (!READ_ONCE(sh_selinux_status_page_fn))
++		WRITE_ONCE(sh_selinux_status_page_fn, (ksu_selinux_status_page_fn)symbol_addr);
+ 
+ 	int ret = patch_arm64_branches_trampolined(target_callsite, symbol_addr, (uintptr_t)&sh_selinux_kernel_status_page);
+ 	pr_info("selinux_hide: hook_site: sel_open_handle_status->selinux_kernel_status_page ret: %d \n", ret);
+@@ -184,9 +188,12 @@ static void (*security_compute_av_user_fn)(struct selinux_state *state, u32 ssid
+ 
+ static void sh_security_compute_av_user(struct selinux_state *state, u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd)
+ {
+-	if (unlikely(!security_compute_av_user_fn))
++	void (*orig)(struct selinux_state *state, u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd) =
++		READ_ONCE(security_compute_av_user_fn);
++
++	if (unlikely(!orig))
+ 		return;
+-	security_compute_av_user_fn(state, ssid, tsid, tclass, avd);
++	orig(state, ssid, tsid, tclass, avd);
+ 	sh_swap_seqno(avd);
+ }
+ #else
+@@ -195,9 +202,12 @@ static void (*security_compute_av_user_fn)(u32 ssid, u32 tsid, u16 tclass,
+ 
+ static void sh_security_compute_av_user(u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd)
+ {
+-	if (unlikely(!security_compute_av_user_fn))
++	void (*orig)(u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd) =
++		READ_ONCE(security_compute_av_user_fn);
++
++	if (unlikely(!orig))
+ 		return;
+-	security_compute_av_user_fn(ssid, tsid, tclass, avd);
++	orig(ssid, tsid, tclass, avd);
+ 	sh_swap_seqno(avd);
+ }
+ #endif
+@@ -255,7 +265,8 @@ static void patch_branches_selinux_transaction_write(void)
+ 		goto hook_classic;
+ 	}
+ 
+-	security_compute_av_user_fn = (typeof(security_compute_av_user_fn))symbol_addr;
++	if (!READ_ONCE(security_compute_av_user_fn))
++		WRITE_ONCE(security_compute_av_user_fn, (typeof(security_compute_av_user_fn))symbol_addr);
+ 
+ 	ret = patch_arm64_branches_trampolined(target_callsite, symbol_addr, (uintptr_t)&sh_security_compute_av_user);
+ 	pr_info("selinux_hide: hook_site: sel_write_access->security_compute_av_user ret: %d \n", ret);
+@@ -312,19 +323,31 @@ static __always_inline bool ksu_hide_match_context(const char *scontext,
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0) && defined(KSU_COMPAT_HAS_SELINUX_STATE)
+ static __nocfi int sh_security_context_to_sid_core(struct selinux_state *state, const char *scontext, u32 scontext_len, u32 *sid, u32 def_sid, gfp_t gfp_flags, int force)
+ {
+-	bool hidden = ksu_hide_match_context(scontext, scontext_len);
+-	int ret = ((typeof (sh_security_context_to_sid_core) *)security_context_to_sid_core_fn)(state, scontext, scontext_len, sid, def_sid, gfp_flags, force);
++	void *orig = READ_ONCE(security_context_to_sid_core_fn);
++	int ret;
++
++	if (unlikely(!orig))
++		return -EINVAL;
++	ret = ((typeof (sh_security_context_to_sid_core) *)orig)(state, scontext, scontext_len, sid, def_sid, gfp_flags, force);
+ 
+ 	/* Keep the hide guaranteed if a device policy defines the poison name. */
+-	return hidden ? -EINVAL : ret;
++	if (!ret && ksu_hide_match_context(scontext, scontext_len))
++		return -EINVAL;
++	return ret;
+ }
+ #else
+ static __nocfi int sh_security_context_to_sid_core(const char *scontext, u32 scontext_len, u32 *sid, u32 def_sid, gfp_t gfp_flags, int force)
+ {
+-	bool hidden = ksu_hide_match_context(scontext, scontext_len);
+-	int ret = ((typeof (sh_security_context_to_sid_core) *)security_context_to_sid_core_fn)(scontext, scontext_len, sid, def_sid, gfp_flags, force);
++	void *orig = READ_ONCE(security_context_to_sid_core_fn);
++	int ret;
++
++	if (unlikely(!orig))
++		return -EINVAL;
++	ret = ((typeof (sh_security_context_to_sid_core) *)orig)(scontext, scontext_len, sid, def_sid, gfp_flags, force);
+ 
+-	return hidden ? -EINVAL : ret;
++	if (!ret && ksu_hide_match_context(scontext, scontext_len))
++		return -EINVAL;
++	return ret;
+ }
+ #endif
+ 
+@@ -339,31 +362,40 @@ static void *security_context_to_sid_fn __read_mostly = nullptr;
+ #define SECURITY_CONTEXT_TO_SID_sstate	struct selinux_state *state, const char *scontext, u32 scontext_len, u32 *sid, gfp_t gfp
+ __overloaded static int sh_security_context_to_sstate(SECURITY_CONTEXT_TO_SID_sstate)
+ {
+-	bool hidden = ksu_hide_match_context(scontext, scontext_len);
+-	if (unlikely(!security_context_to_sid_fn))
++	void *orig = READ_ONCE(security_context_to_sid_fn);
++	int ret;
++	if (unlikely(!orig))
+ 		return -EINVAL;
+-	int ret = ((typeof(sh_security_context_to_sstate) *)(void *)security_context_to_sid_fn)(state, scontext, scontext_len, sid, gfp);
+-	return hidden ? -EINVAL : ret;
++	ret = ((typeof(sh_security_context_to_sstate) *)(void *)orig)(state, scontext, scontext_len, sid, gfp);
++	if (!ret && ksu_hide_match_context(scontext, scontext_len))
++		return -EINVAL;
++	return ret;
+ }
+ 
+ #define SECURITY_CONTEXT_TO_SID_gfp	const char *scontext, u32 scontext_len, u32 *sid, gfp_t gfp
+ __overloaded static int sh_security_context_to_sid_gfp(SECURITY_CONTEXT_TO_SID_gfp)
+ {
+-	bool hidden = ksu_hide_match_context(scontext, scontext_len);
+-	if (unlikely(!security_context_to_sid_fn))
++	void *orig = READ_ONCE(security_context_to_sid_fn);
++	int ret;
++	if (unlikely(!orig))
+ 		return -EINVAL;
+-	int ret = ((typeof(sh_security_context_to_sid_gfp) *)(void *)security_context_to_sid_fn)(scontext, scontext_len, sid, gfp);
+-	return hidden ? -EINVAL : ret;
++	ret = ((typeof(sh_security_context_to_sid_gfp) *)(void *)orig)(scontext, scontext_len, sid, gfp);
++	if (!ret && ksu_hide_match_context(scontext, scontext_len))
++		return -EINVAL;
++	return ret;
+ }
+ 
+ #define SECURITY_CONTEXT_TO_SID_legacy	const char *scontext, u32 scontext_len, u32 *sid
+ __overloaded static int sh_security_context_to_sid_legacy(SECURITY_CONTEXT_TO_SID_legacy)
+ {
+-	bool hidden = ksu_hide_match_context(scontext, scontext_len);
+-	if (unlikely(!security_context_to_sid_fn))
++	void *orig = READ_ONCE(security_context_to_sid_fn);
++	int ret;
++	if (unlikely(!orig))
+ 		return -EINVAL;
+-	int ret = ((typeof(sh_security_context_to_sid_legacy) *)(void *)security_context_to_sid_fn)(scontext, scontext_len, sid);
+-	return hidden ? -EINVAL : ret;
++	ret = ((typeof(sh_security_context_to_sid_legacy) *)(void *)orig)(scontext, scontext_len, sid);
++	if (!ret && ksu_hide_match_context(scontext, scontext_len))
++		return -EINVAL;
++	return ret;
+ }
+ 
+ #define sh_security_context_to_sid_overloaded _Generic(					\
+diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
+index 0a58cf21..2505f463 100644
+--- a/kernel/feature/sucompat.c
++++ b/kernel/feature/sucompat.c
+@@ -80,15 +80,16 @@ static int ksu_handle_execveat_init(struct filename *filename, struct user_arg_p
+ 	if (current->pid == 1)
+ 		return -EINVAL;
+ 
+-	if (!is_init(get_current_cred()))
++	if (!is_init(current_cred()))
+ 		return -EINVAL;
+ 
+ 	if (unlikely(!strcmp(filename->name, KSUD_PATH))) {
++		struct ksu_sulog_pending_event *pending_sucompat = NULL;
++
+ 		pr_info("hook_manager: escape to root for init executing ksud: %d\n", current->pid);
+-#ifdef CONFIG_KSU_FEATURE_SULOG
+-		ksu_sulog_emit(KSU_SULOG_EVENT_SUCOMPAT, NULL, 0, GFP_KERNEL);
+-#endif
++		pending_sucompat = ksu_sulog_capture_sucompat_argp(filename->name, argv_user, GFP_KERNEL);
+ 		ret = escape_to_root_for_init();
++		ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
+ 		if (ret) {
+ 			pr_err("escape_to_root_for_init() failed: %d\n", ret);
+ 			return ret;
+@@ -130,6 +131,7 @@ static int ksu_handle_execveat_init(struct filename *filename, struct user_arg_p
+ int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
+ 				 void *argv_user, void *envp_user, int *flags)
+ {
++	struct ksu_sulog_pending_event *pending_sucompat = NULL;
+ 	struct filename *filename;
+ 	int ret;
+ 
+@@ -150,19 +152,20 @@ int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
+ 	if (likely(memcmp(filename->name, su_path, sizeof(su_path))))
+ 		return -EINVAL;
+ 
++	pending_sucompat = ksu_sulog_capture_sucompat_argp(filename->name,
++							  (struct user_arg_ptr *)argv_user,
++							  GFP_KERNEL);
+ 	ret = escape_with_root_profile();
++	ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
++
++	pr_info("ksu_handle_execveat_sucompat: su->ksud!\n");
++	memcpy_inline(filename->name, ksud_path, sizeof(ksud_path));
++
+ 	if (ret) {
+ 		pr_err("escape_with_root_profile() failed: %d\n", ret);
+ 		return -EINVAL;
+ 	}
+ 
+-	pr_info("ksu_handle_execveat_sucompat: su->ksud!\n");
+-
+-#ifdef CONFIG_KSU_FEATURE_SULOG
+-	ksu_sulog_emit(KSU_SULOG_EVENT_SUCOMPAT, NULL, 0, GFP_KERNEL);
+-#endif
+-
+-	memcpy_inline(filename->name, ksud_path, sizeof(ksud_path));
+ 	return 0;
+ }
+ 
+@@ -255,14 +258,15 @@ static bool ksu_legacy_has_ksud(void)
+ 	return found;
+ }
+ 
+-static bool ksu_legacy_escape(const char *syscall_name)
++static bool ksu_legacy_escape(const char *syscall_name, struct ksu_sulog_pending_event *pending_sucompat)
+ {
++	int ret;
++
+ 	pr_info("su_compat: %s su found\n", syscall_name);
+ 
+-#ifdef CONFIG_KSU_FEATURE_SULOG
+-	ksu_sulog_emit(KSU_SULOG_EVENT_SUCOMPAT, NULL, 0, GFP_KERNEL);
+-#endif
+-	if (!!escape_with_root_profile())
++	ret = escape_with_root_profile();
++	ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
++	if (ret)
+ 		return false;
+ 
+ 	ksu_install_su_fd(); // ksu#3679
+@@ -272,6 +276,8 @@ static bool ksu_legacy_escape(const char *syscall_name)
+ /* sys_execve / compat_sys_execve, user filename pointer */
+ int ksu_handle_sys_execve(const char __user **filename_user, void *argv, void *envp)
+ {
++	struct ksu_sulog_pending_event *pending_sucompat = NULL;
++
+ 	if (likely(!ksu_su_compat_active()))
+ 		return 0;
+ 
+@@ -287,7 +293,9 @@ int ksu_handle_sys_execve(const char __user **filename_user, void *argv, void *e
+ 		return 0;
+ 
+ 	write_sulog('x');
+-	if (!ksu_legacy_escape("sys_execve"))
++	pending_sucompat = ksu_sulog_capture_sucompat_userptr(NULL, *filename_user,
++							      (void ***)argv);
++	if (!ksu_legacy_escape("sys_execve", pending_sucompat))
+ 		return 0;
+ 
+ 	if (ksu_legacy_has_ksud()) {
+@@ -304,6 +312,8 @@ int ksu_handle_sys_execve(const char __user **filename_user, void *argv, void *e
+ /* do_execve_common, kernel filename pointer */
+ int ksu_legacy_execve_sucompat(const char **filename_ptr, void *argv, void *envp)
+ {
++	struct ksu_sulog_pending_event *pending_sucompat = NULL;
++
+ 	if (likely(!ksu_su_compat_active()))
+ 		return 0;
+ 
+@@ -327,7 +337,10 @@ int ksu_legacy_execve_sucompat(const char **filename_ptr, void *argv, void *envp
+ 		return 0;
+ 
+ 	write_sulog('x');
+-	if (!ksu_legacy_escape("do_execve_common"))
++	pending_sucompat = ksu_sulog_capture_sucompat_argp(*filename_ptr,
++							   (struct user_arg_ptr *)argv,
++							   GFP_KERNEL);
++	if (!ksu_legacy_escape("do_execve_common", pending_sucompat))
+ 		return 0;
+ 
+ 	/*
+diff --git a/kernel/infra/event_queue.c b/kernel/infra/event_queue.c
+index b6b2fefb..a58c8a3a 100644
+--- a/kernel/infra/event_queue.c
++++ b/kernel/infra/event_queue.c
+@@ -126,7 +126,7 @@ int ksu_event_queue_push(struct ksu_event_queue *queue, __u16 type, __u16 flags,
+ 	}
+ 
+ 	node->hdr.seq = seq;
+-	node->hdr.ts_ns = ktime_get_ns();
++	node->hdr.ts_ns = ktime_get_real_ns();
+ 	list_add_tail(&node->list, &queue->pending);
+ 	queue->queued++;
+ 	wake = true;
+@@ -208,7 +208,7 @@ static ssize_t ksu_event_queue_read_drop(struct ksu_event_queue *queue, char __u
+ 	hdr.flags = KSU_EVENT_RECORD_FLAG_INTERNAL;
+ 	hdr.len = sizeof(info);
+ 	hdr.seq = queue->dropped_first_seq;
+-	hdr.ts_ns = ktime_get_ns();
++	hdr.ts_ns = ktime_get_real_ns();
+ 
+ 	info.dropped = queue->dropped_pending;
+ 	info.first_seq = queue->dropped_first_seq;
+diff --git a/kernel/selinux/rules.c b/kernel/selinux/rules.c
+index e625226b..0ab4952a 100644
+--- a/kernel/selinux/rules.c
++++ b/kernel/selinux/rules.c
+@@ -609,6 +609,11 @@ void apply_kernelsu_rules(void)
+ 
+ 	apply_kernelsu_rules_fn((void *)db);
+ 
++	if (ksu_update_sepolicy_len(db, &old_pol->policydb)) {
++		ksu_destroy_sepolicy(pol);
++		goto out_unlock;
++	}
++
+ 	pol->latest_granting = old_pol->latest_granting + 1;
+ 	rcu_assign_pointer(selinux_state.policy, pol);
+ 	synchronize_rcu();
+@@ -1000,6 +1005,10 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
+ 		cmd_index++;
+ 	}
+ 
++	ret = ksu_update_sepolicy_len(db, &old_pol->policydb);
++	if (ret)
++		goto out_drop_new_policy;
++
+ 	pol->latest_granting = old_pol->latest_granting + 1;
+ 	rcu_assign_pointer(selinux_state.policy, pol);
+ 	synchronize_rcu();
+diff --git a/kernel/selinux/sepolicy.c b/kernel/selinux/sepolicy.c
+index d1714633..baa8993e 100644
+--- a/kernel/selinux/sepolicy.c
++++ b/kernel/selinux/sepolicy.c
+@@ -125,16 +125,6 @@ static struct avtab_node *get_avtab_node(struct policydb *db,
+ 		}
+ 		/* this is used to get the node - insertion is actually unique */
+ 		node = avtab_insert_nonunique(&db->te_avtab, key, &avdatum);
+-		if (!node)
+-			return NULL;
+-
+-		// extra size: add_type() can grow policy without updating db->len
+-		int grow_size = sizeof(struct avtab_key);
+-		grow_size += sizeof(struct avtab_datum);
+-		if (key->specified & AVTAB_XPERMS) {
+-			grow_size += sizeof(avdatum.u.xperms->specified) + sizeof(avdatum.u.xperms->driver) + sizeof(avdatum.u.xperms->perms.p);
+-		}
+-		db->len += grow_size;
+ 	}
+ 
+ 	return node;
+@@ -185,8 +175,6 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
+ {
+ 	int i;
+ 	int ret;
+-	// https://github.com/torvalds/linux/blob/v6.1/security/selinux/ss/avtab.c#L619
+-	int shrink_size = sizeof(node->key.source_type) + sizeof(node->key.target_type) + sizeof(node->key.target_class) + sizeof(node->key.specified);
+ 	struct avtab removed = {};
+ 	struct avtab_node *n;
+ 	struct avtab_node *prev;
+@@ -209,21 +197,10 @@ static bool remove_avtab_node(struct policydb *db, struct avtab_node *node)
+ 			if (db->te_avtab.nel > 0)
+ 				db->te_avtab.nel--;
+ 
+-			if ((n->key.specified & AVTAB_XPERMS) && n->datum.u.xperms) {
+-				shrink_size += sizeof(u8) + sizeof(u8) + sizeof(u32) * ARRAY_SIZE(n->datum.u.xperms->perms.p);
+-			}
+-			if (n->key.specified & AVTAB_XPERMS)
+-				// specified and driver are u8, perms.p holds 8 u32s
+-				shrink_size += sizeof(n->datum.u.xperms->specified) + sizeof(n->datum.u.xperms->driver) + sizeof(n->datum.u.xperms->perms.p);
+-			else 
+-				// data is u32
+-				shrink_size += sizeof(n->datum.u.data);
+ 			n->next = NULL;
+ 			avtab_set_slot(&removed, 0, n);
+ 			removed.nel = 1;
+ 			avtab_destroy(&removed);
+-			if (db->len >= shrink_size)
+-				db->len -= shrink_size;
+ 			return true;
+ 		}
+ 	}
+@@ -1262,35 +1239,73 @@ void ksu_destroy_sepolicy(struct selinux_policy *pol)
+ 	kfree(pol);
+ }
+ 
+-struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol)
++static void *serialize_policydb(struct policydb *db, size_t *len)
+ {
+-	int ret;
+-	size_t len;
+-	struct selinux_policy *new_pol;
+-	void *data;
+-	struct policy_file fp;
++	size_t capacity, prev_len = 0;
+ 
+ 	// Some device policy db seems not marking type itself in type_attr_map_array
+-	// policydb_read() adds each type to its own attribute map, so old_pol->policydb.len may be smaller
++	// policydb_read() adds each type to its own attribute map, so db->len may be smaller
+ 	// preserve one ebitmap entry for this condition to avoid trigger -EINVAL
+-	len = old_pol->policydb.len + (size_t)old_pol->policydb.p_types.nprim * (sizeof(u32) + sizeof(u64));
++	capacity = *len + (size_t)db->p_types.nprim * (sizeof(u32) + sizeof(u64));
+ 
+-	data = vmalloc(len);
+-	if (!data) {
+-		pr_err("alloc policy buffer len %zu\n", len);
+-		ret = -ENOMEM;
+-		goto out_free_data;
+-	}
++	for (;;) {
++		void *data = vmalloc(capacity);
++		struct policy_file fp = { .data = data, .len = capacity };
++		size_t written;
++		int ret;
+ 
+-	fp.data = data;
+-	fp.len = len;
++		if (!data) {
++			pr_err("alloc policy buffer len %zu\n", capacity);
++			return ERR_PTR(-ENOMEM);
++		}
+ 
+-	ret = policydb_write(&old_pol->policydb, &fp);
+-	if (ret) {
+-		pr_err("sepolicy: policydb_write: %d\n", ret);
+-		goto out_free_data;
++		ret = policydb_write(db, &fp);
++		written = capacity - fp.len;
++		if (!ret) {
++			*len = written;
++			return data;
++		}
++		kvfree(data);
++
++		// put_entry() returns -EINVAL on a short buffer. Stop if a larger buffer made no progress
++		if (ret != -EINVAL || written <= prev_len || capacity > SIZE_MAX / 2) {
++			pr_err("sepolicy: policydb_write: %d\n", ret);
++			return ERR_PTR(ret);
++		}
++		prev_len = written;
++		capacity *= 2;
+ 	}
+-	len -= fp.len;
++}
++
++int ksu_update_sepolicy_len(struct policydb *db, const struct policydb *old_db)
++{
++	size_t len = db->len;
++	void *data;
++
++	// Estimate space for new rules so large batches usually fit on the first write
++	if (db->te_avtab.nel > old_db->te_avtab.nel)
++		len += (db->te_avtab.nel - old_db->te_avtab.nel) * (sizeof(struct avtab_key) + sizeof(struct avtab_datum));
++
++	data = serialize_policydb(db, &len);
++	if (IS_ERR(data))
++		return PTR_ERR(data);
++	db->len = len;
++	kvfree(data);
++	return 0;
++}
++
++struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol)
++{
++	int ret;
++	size_t len = old_pol->policydb.len;
++	struct selinux_policy *new_pol;
++	void *data;
++	struct policy_file fp;
++
++	data = serialize_policydb(&old_pol->policydb, &len);
++	if (IS_ERR(data))
++		return ERR_CAST(data);
++
+ 	// https://android.googlesource.com/kernel/common/+/35a7845718734ae638b85b420534cb859498dab6%5E%21
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
+ 	// https://android-review.googlesource.com/c/kernel/common/+/3009995/11/security/selinux/ss/policydb.c
+@@ -1323,7 +1338,6 @@ struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol)
+ 	}
+ 	memset(&new_pol->policydb, 0, sizeof(new_pol->policydb));
+ 
+-	// rewind fp
+ 	fp.data = data;
+ 	fp.len = len;
+ 
+diff --git a/kernel/selinux/sepolicy.h b/kernel/selinux/sepolicy.h
+index 8ae79e3d..398d79de 100644
+--- a/kernel/selinux/sepolicy.h
++++ b/kernel/selinux/sepolicy.h
+@@ -6,6 +6,8 @@
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+ struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol);
+ 
++int ksu_update_sepolicy_len(struct policydb *db, const struct policydb *old_db);
++
+ void ksu_destroy_sepolicy(struct selinux_policy *orig);
+ #endif
+ 
+diff --git a/kernel/sulog/event.c b/kernel/sulog/event.c
+index bfa08ed7..373e3c82 100644
+--- a/kernel/sulog/event.c
++++ b/kernel/sulog/event.c
+@@ -105,9 +105,30 @@ static __u32 ksu_sulog_copy_filename(const char __user *filename_user, char *dst
+ 	return ret + 1;
+ }
+ 
+-static __u32 ksu_sulog_flatten_argv(const char __user *const __user *argv_user, char *dst, __u32 dst_len)
++static __u32 ksu_sulog_copy_filename_kernel(const char *filename, char *dst, __u32 dst_len)
++{
++	long ret;
++
++	if (!dst_len)
++		return 0;
++
++	if (!filename)
++		return ksu_sulog_copy_empty_string(dst);
++
++	ret = strscpy(dst, filename, dst_len);
++	if (ret <= 0)
++		return ksu_sulog_copy_empty_string(dst);
++
++	if (ret >= dst_len) {
++		dst[dst_len - 1] = '\0';
++		return dst_len;
++	}
++
++	return ret + 1;
++}
++
++static __u32 ksu_sulog_flatten_argv_argp(struct user_arg_ptr *argv_user, char *dst, __u32 dst_len)
+ {
+-	struct user_arg_ptr argv = ksu_sulog_user_argv(argv_user);
+ 	char arg[KSU_SULOG_MAX_ARG_CHUNK];
+ 	__u32 used = 0;
+ 	int i;
+@@ -126,7 +147,7 @@ static __u32 ksu_sulog_flatten_argv(const char __user *const __user *argv_user,
+ 		if (fatal_signal_pending(current))
+ 			break;
+ 
+-		arg_user = ksu_sulog_get_user_arg_ptr(argv, i);
++		arg_user = ksu_sulog_get_user_arg_ptr(*argv_user, i);
+ 		if (!arg_user)
+ 			break;
+ 		if (IS_ERR(arg_user))
+@@ -162,7 +183,21 @@ static __u32 ksu_sulog_flatten_argv(const char __user *const __user *argv_user,
+ 	return used + 1;
+ }
+ 
+-static struct ksu_sulog_pending_event *ksu_sulog_capture(__u16 event_type, const char *kernel_filename, const char __user *filename_user, const char __user *const __user *argv_user, gfp_t gfp)
++static __u32 ksu_sulog_flatten_argv(const char __user *const __user *argv_user, char *dst, __u32 dst_len)
++{
++	struct user_arg_ptr argv;
++
++	if (!dst_len)
++		return 0;
++
++	if (!argv_user)
++		return ksu_sulog_copy_empty_string(dst);
++
++	argv = ksu_sulog_user_argv(argv_user);
++	return ksu_sulog_flatten_argv_argp(&argv, dst, dst_len);
++}
++
++static struct ksu_sulog_pending_event *ksu_sulog_capture(__u16 event_type, const char *kernel_filename, const char __user *filename_user, struct user_arg_ptr *argv_argp, const char __user *const __user *argv_user, gfp_t gfp)
+ {
+ 	struct ksu_sulog_pending_event *pending = NULL;
+ 	struct ksu_sulog_event *event;
+@@ -189,19 +224,19 @@ static struct ksu_sulog_pending_event *ksu_sulog_capture(__u16 event_type, const
+ 
+ 	remaining = KSU_SULOG_MAX_PAYLOAD_LEN - sizeof(*event);
+ 	filename_buf = (char *)payload + sizeof(*event);
+-	if (!kernel_filename) {
++	if (!kernel_filename)
+ 		filename_len = ksu_sulog_copy_filename(filename_user, filename_buf, min(remaining, KSU_SULOG_MAX_FILENAME_LEN));
+-		if (!filename_len)
+-			goto out_free_payload;
+-	} else {
+-		filename_len = strscpy(filename_buf, kernel_filename, KSU_SULOG_MAX_FILENAME_LEN);
+-		if (!filename_len || filename_len < 0)
+-			goto out_free_payload;		
+-	}
++	else
++		filename_len = ksu_sulog_copy_filename_kernel(kernel_filename, filename_buf, min(remaining, KSU_SULOG_MAX_FILENAME_LEN));
++	if (!filename_len)
++		goto out_free_payload;
+ 
+ 	remaining -= filename_len;
+ 	argv_buf = filename_buf + filename_len;
+-	argv_len = ksu_sulog_flatten_argv(argv_user, argv_buf, remaining);
++	if (argv_argp)
++		argv_len = ksu_sulog_flatten_argv_argp(argv_argp, argv_buf, remaining);
++	else
++		argv_len = ksu_sulog_flatten_argv(argv_user, argv_buf, remaining);
+ 	if (!argv_len)
+ 		goto out_free_payload;
+ 
+@@ -231,7 +266,7 @@ static struct ksu_sulog_pending_event *ksu_sulog_capture_grant_root(const struct
+ 	struct ksu_sulog_pending_event *pending;
+ 	struct ksu_sulog_event *event;
+ 
+-	pending = ksu_sulog_capture(KSU_SULOG_EVENT_IOCTL_GRANT_ROOT, NULL, NULL, NULL, gfp);
++	pending = ksu_sulog_capture(KSU_SULOG_EVENT_IOCTL_GRANT_ROOT, NULL, NULL, NULL, NULL, gfp);
+ 	if (!pending)
+ 		return NULL;
+ 
+@@ -261,12 +296,17 @@ static void ksu_sulog_free_pending(struct ksu_sulog_pending_event *pending)
+ 
+ struct ksu_sulog_pending_event *ksu_sulog_capture_root_execve(const char *filename_kernel, const char __user *filename_user, const char __user *const __user *argv_user, gfp_t gfp)
+ {
+-	return ksu_sulog_capture(KSU_SULOG_EVENT_ROOT_EXECVE, filename_kernel, filename_user, argv_user, gfp);
++	return ksu_sulog_capture(KSU_SULOG_EVENT_ROOT_EXECVE, filename_kernel, filename_user, NULL, argv_user, gfp);
+ }
+ 
+ struct ksu_sulog_pending_event *ksu_sulog_capture_sucompat(const char *filename_kernel, const char __user *filename_user, const char __user *const __user *argv_user, gfp_t gfp)
+ {
+-	return ksu_sulog_capture(KSU_SULOG_EVENT_SUCOMPAT, filename_kernel, filename_user, argv_user, gfp);
++	return ksu_sulog_capture(KSU_SULOG_EVENT_SUCOMPAT, filename_kernel, filename_user, NULL, argv_user, gfp);
++}
++
++struct ksu_sulog_pending_event *ksu_sulog_capture_sucompat_argp(const char *filename_kernel, struct user_arg_ptr *argv_user, gfp_t gfp)
++{
++	return ksu_sulog_capture(KSU_SULOG_EVENT_SUCOMPAT, filename_kernel, NULL, argv_user, NULL, gfp);
+ }
+ 
+ void ksu_sulog_emit_pending(struct ksu_sulog_pending_event *pending, int retval, gfp_t gfp)
+diff --git a/kernel/sulog/event.h b/kernel/sulog/event.h
+index bf27c1e9..bca010d7 100644
+--- a/kernel/sulog/event.h
++++ b/kernel/sulog/event.h
+@@ -9,11 +9,21 @@ void ksu_sulog_events_exit(void);
+ 
+ struct ksu_sulog_pending_event *ksu_sulog_capture_root_execve(const char *filename_kernel, const char __user *filename_user, const char __user *const __user *argv_user, gfp_t gfp);
+ struct ksu_sulog_pending_event *ksu_sulog_capture_sucompat(const char *filename_kernel, const char __user *filename_user, const char __user *const __user *argv_user, gfp_t gfp);
++struct ksu_sulog_pending_event *ksu_sulog_capture_sucompat_argp(const char *filename_kernel, struct user_arg_ptr *argv_user, gfp_t gfp);
+ void ksu_sulog_emit_pending(struct ksu_sulog_pending_event *pending, int retval, gfp_t gfp);
+ int ksu_sulog_emit_grant_root(int retval, __u32 uid, __u32 euid, gfp_t gfp);
+ 
+ struct ksu_event_queue *ksu_sulog_get_queue(void);
+ 
++static inline struct ksu_sulog_pending_event *ksu_sulog_capture_sucompat_userptr(const char *filename_kernel,
++										   const char __user *filename_user,
++										   void ***argv)
++{
++	const char __user *const __user *argv_user = argv ? (const char __user *const __user *)*argv : NULL;
++
++	return ksu_sulog_capture_sucompat(filename_kernel, filename_user, argv_user, GFP_KERNEL);
++}
++
+ static noinline void do_ksu_sulog_emit_sucompat_pre(const char *filename_kernel, const char __user *filename_user, void ***argv)
+ {
+ 	const char __user *const __user *argv_user = (const char __user *const __user *)*argv;

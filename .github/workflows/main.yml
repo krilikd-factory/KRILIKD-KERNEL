@@ -326,7 +326,7 @@ jobs:
           # 14-6.1) fs patches reference `fake_state` and will fail to link with
           # latest BakaSU; 6.6/6.12/6.18 are unaffected. Watch those 5 families.
           PIN_BAKASU="548d1dda060ca198823d8808804d01f5209ef4a9"
-          # SukiSU-Ultra: builtin c776d8ab (2026-12-17), for the 3.0.1 manager, see docs/KRILIKD.md
+          # SukiSU-Ultra: builtin c776d8ab + .github/patches/sukisu/driver_6ab9d653.patch, see docs/KRILIKD.md
           PIN_SUKISU_ULTRA="c776d8abddc2e67a4cfed5f2b6acff0f6869ada1"
           # FinaSU: susfs-integrated fork of the tiann restructure; pin tracks
           # the susfs4ksu v2.3 ABI era its supercall dispatch is written against.

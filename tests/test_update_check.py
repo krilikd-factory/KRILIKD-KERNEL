@@ -315,7 +315,7 @@ class AutomaticRootTest(unittest.TestCase):
 
     def test_the_branch_sukisu_left_behind_does_not_bring_the_old_driver_back(self):
         sukisu = json.loads((ROOT / ".github/sukisu.json").read_text())
-        stale, driver = sukisu["stale_builtin"], sukisu["seen"]["driver"]
+        stale, driver = sukisu["stale_builtin"], sukisu["pin"]
         name, url, _ = update_check.ROOT_SOURCES["SukiSU-Ultra"]
         known = json.loads((ROOT / ".github/known-good.json").read_text())
         sets, _ = update_check.automatic_sets(known, json.loads((ROOT / ".github/device.json").read_text()))

@@ -30,6 +30,7 @@ GITHUB = pathlib.Path(__file__).resolve().parents[1]
 CONFIG = GITHUB / "sukisu.json"
 DRIVER_7 = GITHUB / "patches/sukisu/driver_uapi7.patch"
 UNITY = GITHUB / "patches/sukisu/builtin_3.0.1.patch"
+UPSTREAM = GITHUB / "patches/sukisu/driver_6ab9d653.patch"  # commits after the pinned one
 UNITY_VERSION = 35207  # the 3.0.1 manager; upstream counts main for every branch, this is its number
 VERSION_CODES = {6: 35000, 7: 35198}  # the 3.0.0 release; main 4d2be92, where the port comes from
 OLD_TAG = "VERSION_TAG     := $(or $(KSU_GITHUB_VER),$(git_latest_tag),3.0.0)\n"
@@ -109,6 +110,9 @@ def fix_unity(checkout, interface):
         sys.exit(f"ERROR: this SukiSU driver speaks interface 7, {CONFIG.name} says {interface}")
     if (checkout / "kernel/infra/seccomp_keep.c").exists():
         return "already_applied"
+    header = checkout / "kernel/selinux/sepolicy.h"
+    if not header.is_file() or "ksu_update_sepolicy_len" not in header.read_text(encoding="utf-8"):
+        git_apply(UPSTREAM, checkout)
     git_apply(UNITY, checkout)
     # The header folder is a link to ../../uapi, out of the driver's own folder: a real copy, so
     # that the build sees it wherever drivers/kernelsu is taken from.

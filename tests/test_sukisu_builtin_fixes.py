@@ -84,10 +84,23 @@ class SukisuBuiltinFixesTest(unittest.TestCase):
             (core / "unity.h").write_text("changed\n")
             run = subprocess.run([sys.executable, SCRIPT, tmp], capture_output=True, text=True)
             self.assertNotEqual(run.returncode, 0)
+            self.assertIn("driver_6ab9d653.patch does not fit", run.stderr)
+            # A tree that has the upstream commits goes straight to our own patch.
+            (pathlib.Path(tmp, "kernel/selinux")).mkdir()
+            pathlib.Path(tmp, "kernel/selinux/sepolicy.h").write_text("int ksu_update_sepolicy_len(void);\n")
+            run = subprocess.run([sys.executable, SCRIPT, tmp], capture_output=True, text=True)
             self.assertIn("builtin_3.0.1.patch does not fit", run.stderr)
             self.assertEqual((core / "unity.h").read_text(), "changed\n")
             with self.assertRaises(SystemExit):
                 mod.fix_unity(pathlib.Path(tmp), 6)
+
+    def test_upstream_commits_end_at_the_one_the_watch_knows(self):
+        config, patch = json.loads(mod.CONFIG.read_text()), mod.UPSTREAM.read_text()
+        self.assertIn(config["seen"]["driver"], patch.split("diff --git", 1)[0])
+        self.assertTrue(config["seen"]["driver"].startswith(mod.UPSTREAM.stem.removeprefix("driver_")))
+        self.assertIn("+int ksu_update_sepolicy_len(", patch)
+        # The manager talks to the driver through uapi: a change there needs another manager.
+        self.assertNotIn("uapi/", patch)
 
     def test_new_tree_patch_carries_all_three_changes(self):
         patch = mod.UNITY.read_text()

@@ -1,12 +1,14 @@
 {
   "note": "SukiSU interface the kernel speaks. The 3.0.1 driver (c776d8ab) speaks 7 itself. For the old builtin tree 4bec532d: 6 = as it is, for the released manager 3.0.0; 7 = with .github/patches/sukisu/driver_uapi7.patch, for a 3.0.1 manager. Kernel and manager must match, so change both together.",
   "interface": 7,
-  "stale_note": "Upstream left its builtin branch on GitHub at this commit and works elsewhere. While the branch still ends here, its tip counts as seen.driver, so that a latest build does not go back to the old driver.",
+  "stale_note": "Upstream left its builtin branch on GitHub at this commit and works elsewhere. While the branch still ends here, its tip counts as pin, so that a latest build does not go back to the old driver.",
   "stale_builtin": "4bec532dd447e2852aa8932afa768255350c103a",
+  "pin_note": "The driver commit the builds fetch, the same as PIN_SUKISU_ULTRA. Newer upstream commits that GitHub does not serve yet come as .github/patches/sukisu/driver_6ab9d653.patch.",
+  "pin": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
   "seen_note": "What sukisu-watch.yml already knows: the newest builtin driver commit and the manager version code. Raise both when the kernels take a newer one.",
   "seen": {
-    "driver": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
-    "driver_date": 1797505525,
+    "driver": "6ab9d65343882dca2c70ffa2555cc227823cf31b",
+    "driver_date": 1798800503,
     "manager": 35207
   }
 }
