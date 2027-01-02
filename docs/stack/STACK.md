@@ -15,6 +15,8 @@ setting that more than one of them could write.
 | KriZygisk | `krilikd_stack.sh` | Action status |
 
 - `krilikd_stack.js` is the WebUI card, shared the same way by KriSUSFS and KRINTEGRITY (`webroot/krilikd_stack.js`).
+- `krilikd_ui.css` and `krilikd_ui.js` are the look and the theme switch the WebUIs of KriZygisk, KriSUSFS and
+  KRINTEGRITY share (`krilikd_ui.css` and `krilikd_ui.js` next to each `index.html`); see "WebUI look" below.
 - Each module's CI compares its copy with the original. Change the original first, then the copies.
 - It only reads files. It is run as a process (`sh krilikd_stack.sh`), never sourced.
 
@@ -53,3 +55,21 @@ An `owner.*` line says which module has the right to write a setting, not that i
 - Accept `contract` 1, ignore unknown keys, states and notes. New ones are added without a version
   change; removing one or changing its meaning raises `contract`.
 - Use the output for display and diagnostics. A boot script must not wait for another module.
+
+## WebUI look
+
+KriZygisk's black canvas and controls with the masonic layer of KriSUSFS and KRINTEGRITY: one set of
+colours, materials and movements, and each module keeps its own mark, seal and layout.
+
+- Order in `<head>`: `krilikd_ui.js` (no `defer`, `data-key` names the module's localStorage key),
+  the module's `style.css`, then `krilikd_ui.css`.
+- Two switches: theme (`html[data-theme]`, `dark` or `light`) and Liquid Glass (`html[data-glass]`) over
+  either. Stored as `dark`, `light`, `glass` or `glass-light`.
+- Classes the module puts on its elements: `kui-header`, `kui-logo`, `kui-name`, `kui-slogan`, `kui-btn` (header
+  button), `kui-button` (with `primary` or `danger`), `kui-menu`. Shared names used as they are: `card`, `card-rule`,
+  `hero` with `tone-ok|ready|warn|down`, `switch`, `segmented`, `tabbar`, `tab-ico`, `tab-label`, `toast`, `sheet`, `view`.
+- A module's `style.css` holds layout and its own parts, takes colours from the shared tokens and does
+  not restyle the names above.
+- One column: `--side` and `--column` set the side edges of header, cards, tab bar and windows. The tab bar is
+  never wider than the cards above it; `kui-page` goes on the element that holds the views (`main`).
+- Motion uses opacity and transform, ends by itself, and is off with reduced motion. No timers.
