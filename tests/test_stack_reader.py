@@ -133,7 +133,7 @@ class StackReaderTest(unittest.TestCase):
     def test_owners_without_the_preferred_one(self):
         self.module("krisusfs")
         self.module("krintegrity", "disable")
-        self.module("krizygisk", extra="managedFeatures=kernel_umount_extra")
+        self.module("krizygisk", extra="managedFeatures=kernel_umount_extra,kernel_umount2,2kernel_umount")
         self.module("AutoSystemBoost", "disable")
         kv = self.read()
         self.assertEqual({kv["owner.props"], kv["owner.unmount"], kv["owner.phantom_limit"]}, {"krisusfs"})
