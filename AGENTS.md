@@ -7,6 +7,8 @@
 - Все тесты: `python3 tests/run.py` (как в CI `validate.yml`).
 - Контракт с ASB: `docs/asb-kernel-contract.json`; меняешь его — проверь и AutoSystemBoost
   (`tests/asb_features.sh krilikd_contract_fixtures`).
+- Контракт стека: `docs/stack/STACK.md`. Здесь эталон `krilikd_stack.sh` и `krilikd_stack.js`, в модулях —
+  побайтные копии: меняешь эталон — обнови копии в KriSUSFS, KRINTEGRITY, AutoSystemBoost и KriZygisk.
 - Закреплённые версии и манифесты (`RELEASE_MANIFEST.json`, пины в workflow) не менять без причины,
   записанной в `CHANGELOG.md`.
 
