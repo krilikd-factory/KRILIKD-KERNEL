@@ -91,5 +91,31 @@
     });
     dock();
   });
-  window.KriUI = { theme: current, setTheme: set };
+  // One header in every module: the name is sized by the longest name of the family, not by its own,
+  // so the bars look alike beside each other. Only a slogan too long for the room gets smaller.
+  function width(el, text) {
+    var p = el.cloneNode(false);
+    p.removeAttribute("id");
+    p.style.cssText = "position:absolute;left:-9999px;top:0;width:auto;max-width:none;overflow:visible;visibility:hidden;font-size:100px";
+    p.textContent = text;
+    el.parentNode.appendChild(p);
+    var w = p.getBoundingClientRect().width / 100;
+    el.parentNode.removeChild(p);
+    return w;
+  }
+  function fitBrand() {
+    var n = d.querySelector(".kui-name"), s = d.querySelector(".kui-slogan"), a = d.querySelector(".header-actions");
+    if (!n || !s || !a) return;
+    var room = a.getBoundingClientRect().left - n.getBoundingClientRect().left - 10;
+    if (room < 24) return;
+    var size = Math.max(9, Math.min(18, Math.floor(room / width(n, "KRINTEGRITY") * 2) / 2));
+    var sub = Math.min(Math.round(size * 1.12) / 2, Math.floor(room / (width(s, s.textContent) || 1) * 4) / 4);
+    n.style.fontSize = size + "px";
+    s.style.fontSize = Math.max(7, sub) + "px";
+    // The line keeps the height of its full size, so a smaller slogan does not move the name.
+    // Too long even at 7px (a narrow phone, a long language): two lines instead of one under the buttons.
+    s.style.whiteSpace = width(s, s.textContent) * 7 > room + 6 ? "normal" : "";
+    s.style.lineHeight = s.style.whiteSpace ? "" : Math.round(size * 1.12) / 2 * 1.25 + "px";
+  }
+  window.KriUI = { theme: current, setTheme: set, fitBrand: fitBrand };
 })();

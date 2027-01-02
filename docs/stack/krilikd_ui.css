@@ -121,6 +121,9 @@ html .kui-logo{border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,
 html .kui-name{background:linear-gradient(90deg,var(--accent),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 html[data-theme="light"] .kui-name{background-image:linear-gradient(90deg,var(--accent-text),var(--gold))}
 html .kui-slogan{color:var(--faint)}
+/* Both lines of the brand have one scale in every module: KriUI.fitBrand() sets the sizes. */
+html .kui-name{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.1;text-transform:uppercase;white-space:nowrap}
+html .kui-slogan{display:block;margin-top:2px;font-size:9.5px;font-weight:400;letter-spacing:.05em;line-height:1.25;text-transform:uppercase;white-space:nowrap}
 html .kui-btn,html .theme-toggle{
   background:var(--control);border:1px solid var(--control-edge);color:var(--text);
   box-shadow:inset 0 1px 0 var(--line-soft);
