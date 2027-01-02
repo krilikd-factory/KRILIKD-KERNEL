@@ -60,10 +60,7 @@ runs:
         FILE_NAME="${{ inputs.kernel_version }}.${SUBLEVEL}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}"
         # Append variant only when it's provided and not the default 'Normal'
         if [ -n "${{ inputs.variant }}" ] && [ "${{ inputs.variant }}" != "Normal" ]; then
-          # The variant is the build system's id (SukiSU's repository is still called
-          # SukiSU-Ultra); the file is named after the manager it works with, SukiSU Nova.
-          VARIANT="${{ inputs.variant }}"
-          FILE_NAME="${FILE_NAME}-${VARIANT/#SukiSU-Ultra/SukiSU-Nova}"
+          FILE_NAME="${FILE_NAME}-${{ inputs.variant }}"
         fi
         # A OnePlus-source build for a catalog phone (13R, Ace 5, ...) names the phone, so it
         # cannot be mistaken for the generic GKI of the same version (which does not boot there).

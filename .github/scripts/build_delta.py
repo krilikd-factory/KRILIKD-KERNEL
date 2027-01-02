@@ -19,7 +19,7 @@ ROOT_REPOS = {
     "KernelSU": ("https://github.com/tiann/KernelSU", "kernel/KernelSU"),
     "KernelSU-Next": ("https://github.com/KernelSU-Next/KernelSU-Next", "kernel/KernelSU-Next"),
     "BakaSU": ("https://github.com/Baka-SU/BakaSU", "kernel/BakaSU"),
-    "SukiSU-Ultra": ("https://github.com/SukiSU-Ultra/SukiSU-Ultra", "kernel/SukiSU-Ultra"),
+    "SukiSU-Nova": ("https://github.com/SukiSU-Ultra/SukiSU-Ultra", "kernel/SukiSU-Ultra"),
     "KowSU": ("https://github.com/KOWX712/KernelSU", "kernel/KowSU"),
     "FinaSU": ("https://github.com/LyraVoid/FinaSU", "kernel/FinaSU"),
 }

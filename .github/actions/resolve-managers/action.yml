@@ -292,7 +292,7 @@ runs:
           KernelSU-Next-SUSFS) resolve_one next-susfs; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           KernelSU) resolve_one kernelsu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           BakaSU) resolve_one bakasu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
-          SukiSU-Ultra) resolve_one sukisu-ultra; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
+          SukiSU-Nova) resolve_one sukisu-ultra; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           KowSU) resolve_one kowsu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           FinaSU) resolve_one finasu; LIST=$(jq -c -n '[inputs]' <<< "$REC") ;;
           *) echo "Skipping manager resolution (no root flavor / none)." >&2 ;;

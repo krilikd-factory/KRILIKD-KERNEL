@@ -23,7 +23,8 @@ GROUP_RUN = re.compile(r"ASB-group-(\d+)-(\d+)-")
 
 
 def root_name(text: str) -> str:
-    """SukiSU Nova's name instead of the build system's id of it (the upstream repository's name)."""
+    """SukiSU-Nova in file names, pins and saved builds made while it was called SukiSU-Ultra here.
+    The upstream repository is still SukiSU-Ultra/SukiSU-Ultra: never pass its URL through this."""
     return text.replace("SukiSU-Ultra", "SukiSU-Nova")
 
 

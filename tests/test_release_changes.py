@@ -181,8 +181,8 @@ class ReleaseChangesTests(unittest.TestCase):
             return json.dumps(snaps[int(path.rsplit("/", 1)[1])]) if "/assets/" in path else [rel("nova", 1), rel("ksun", 2)]
         with patch.object(rc, "gh", side_effect=gh), patch.object(rc, "repo", return_value="o/r"):
             self.assertEqual(rc.previous_release({9}, {"KernelSU-Next"})[0], "ksun")
-            self.assertEqual(rc.previous_release({9}, {"SukiSU-Ultra"})[0], "nova")
-            self.assertIsNone(rc.previous_release({11}, {"SukiSU-Ultra"}))
+            self.assertEqual(rc.previous_release({9}, {"SukiSU-Nova"})[0], "nova")
+            self.assertIsNone(rc.previous_release({11}, {"SukiSU-Nova"}))
             self.assertEqual(rc.previous_release({9})[0], "nova")
 
     def test_a_release_whose_builds_are_gone_is_skipped(self):
@@ -196,9 +196,9 @@ class ReleaseChangesTests(unittest.TestCase):
                 raise rc.subprocess.CalledProcessError(1, "gh")
             return json.dumps(snap) if "/assets/" in path else rels
         with patch.object(rc, "gh", side_effect=gh), patch.object(rc, "repo", return_value="o/r"):
-            self.assertEqual(rc.previous_release({9}, {"SukiSU-Ultra"})[0], "older")
+            self.assertEqual(rc.previous_release({9}, {"SukiSU-Nova"})[0], "older")
             rels.pop()
-            self.assertIsNone(rc.previous_release({9}, {"SukiSU-Ultra"}))
+            self.assertIsNone(rc.previous_release({9}, {"SukiSU-Nova"}))
 
     def test_other_root_flavours_are_their_own_family(self):
         self.assertEqual(rc.family_key("android16-6.12", "KernelSU-Next"), "android16-6.12")

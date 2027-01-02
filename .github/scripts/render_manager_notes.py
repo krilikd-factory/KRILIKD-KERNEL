@@ -29,7 +29,7 @@ lines.append("")
 if root == "All":
     lines.append("- All manager flavors (KernelSU-Next, KernelSU, BakaSU, SukiSU Nova, FinaSU, KernelSU-Next-SUSFS)")
 else:
-    lines.append("- " + root.replace("SukiSU-Ultra", "SukiSU Nova"))
+    lines.append("- " + root.replace("SukiSU-Nova", "SukiSU Nova"))
 lines.append(f"- {'Built from source' if src else 'Fetched prebuilt (upstream CI)'}")
 lines.append("")
 lines.append("## Commits")

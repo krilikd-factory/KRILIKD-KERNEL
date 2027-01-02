@@ -22,7 +22,7 @@ class LatestPinsTest(unittest.TestCase):
             try:
                 Path(".github").mkdir()
                 Path(".github/known-good.json").write_text(json.dumps({"a-1/KernelSU-Next": {"bbg_commit": "a" * 40, "root_commit": "b" * 40}}))
-                Path(".github/device.json").write_text(json.dumps({"auto_root": "FinaSU"}))
+                Path(".github/device.json").write_text(json.dumps({"auto_root": "SukiSU-Nova"}))
                 runs = [
                     {"databaseId": 3, "status": "completed", "conclusion": "failure"},
                     {"databaseId": 2, "status": "completed", "conclusion": "success"},
@@ -38,20 +38,20 @@ class LatestPinsTest(unittest.TestCase):
                     folder = Path(args[args.index("--dir") + 1])
                     feature_set = "SUSFS"
                     (folder / "known-good-candidate.json").write_text(
-                        json.dumps({"a-1/FinaSU" if run_id == "1" else "a-1/KernelSU-Next": {
+                        json.dumps({"a-1/SukiSU-Ultra" if run_id == "1" else "a-1/KernelSU-Next": {
                             "feature_set": feature_set, "bbg_commit": "a" * 40, "root_commit": "c" * 40}}))
                     return type("Result", (), {"returncode": 0})()
 
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"}), \
                      patch.object(latest.update_check, "select_automatic_candidate_composition",
-                                  return_value=("a-1/FinaSU", "SUSFS", {})), \
+                                  return_value=("a-1/SukiSU-Nova", "SUSFS", {})), \
                      patch.object(latest, "gh", side_effect=fake_gh), \
                      patch.object(latest.subprocess, "run", side_effect=download):
                     self.assertEqual(latest.main(), 0)
                 pins = json.loads(Path("latest-built-pins.json").read_text())
-                self.assertEqual(pins["a-1/FinaSU"]["feature_set"], "SUSFS")
-                self.assertEqual(pins["a-1/FinaSU"]["bbg_commit"], "a" * 40)
-                self.assertEqual(pins["a-1/FinaSU"]["root_commit"], "c" * 40)
+                self.assertEqual(pins["a-1/SukiSU-Nova"]["feature_set"], "SUSFS")
+                self.assertEqual(pins["a-1/SukiSU-Nova"]["bbg_commit"], "a" * 40)
+                self.assertEqual(pins["a-1/SukiSU-Nova"]["root_commit"], "c" * 40)
             finally:
                 os.chdir(previous)
 

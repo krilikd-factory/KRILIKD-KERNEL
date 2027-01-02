@@ -80,7 +80,7 @@ on:
           - KernelSU-Next
           - KernelSU
           - BakaSU
-          - SukiSU-Ultra
+          - SukiSU-Nova
           - KowSU
           - FinaSU
           - No Root
@@ -393,10 +393,10 @@ jobs:
           echo "kernelsu_branch=dev" >> "$GITHUB_OUTPUT"
 
           # Selected root implementation(s). Maps the human-facing choice
-          # (KernelSU-Next / KernelSU / BakaSU / SukiSU-Ultra / KowSU /
+          # (KernelSU-Next / KernelSU / BakaSU / SukiSU-Nova / KowSU /
           # No Root / All) to internal root-setup flavors (next / kernelsu /
           # bakasu / sukisu-ultra / kowsu / none). 'All' emits a matrix of
-          # the three core root flavors plus each pinned commit; SukiSU-Ultra,
+          # the three core root flavors plus each pinned commit; SukiSU-Nova,
           # KowSU, and No Root are opt-in only and never part of 'All'.
           #
           # kernelsu, bakasu, and sukisu-ultra pin in verified mode;
@@ -504,10 +504,10 @@ jobs:
               emit root_commit "$BAKASU_COMMIT"
               ROOT_MATRIX="[$(mk_entry bakasu BakaSU "$BAKASU_COMMIT" true)]"
               ;;
-            SukiSU-Ultra)
+            SukiSU-Nova)
               echo "root_flavor=sukisu-ultra" >> "$GITHUB_OUTPUT"
               emit root_commit "$SUKISU_ULTRA_COMMIT"
-              ROOT_MATRIX="[$(mk_entry sukisu-ultra SukiSU-Ultra "$SUKISU_ULTRA_COMMIT" true)]"
+              ROOT_MATRIX="[$(mk_entry sukisu-ultra SukiSU-Nova "$SUKISU_ULTRA_COMMIT" true)]"
               ;;
             FinaSU)
               if [ "${{ inputs.use_susfs }}" = "false" ]; then
@@ -636,7 +636,7 @@ jobs:
           # A Release/Pre-Release ships whichever manger build(s) were resolved
           # in the manager step above (exact match per root flavor). No root
           # restriction applies here anymore -- KernelSU-Next, KernelSU, BakaSU,
-          # SukiSU-Ultra, KowSU, FinaSU, or 'All' are all valid release targets ('No Root'
+          # SukiSU-Nova, KowSU, FinaSU, or 'All' are all valid release targets ('No Root'
           # ships no manager).
 
           # Scheduled (nightly) runs carry NO inputs - the use_* booleans are

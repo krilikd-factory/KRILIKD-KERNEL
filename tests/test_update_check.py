@@ -268,7 +268,7 @@ class AutomaticRootTest(unittest.TestCase):
         options = yaml.safe_load(text)[True]["workflow_dispatch"]["inputs"]["root_flavor"]["options"]
         for label in update_check.ROOT_SOURCES:
             self.assertIn(label, options)
-        for repo, label in (("LyraVoid/FinaSU.git ", "FinaSU"), ("SukiSU-Ultra/SukiSU-Ultra.git ", "SukiSU-Ultra")):
+        for repo, label in (("LyraVoid/FinaSU.git ", "FinaSU"), ("SukiSU-Ultra/SukiSU-Ultra.git ", "SukiSU-Nova")):
             self.assertIn(repo + update_check.ROOT_SOURCES[label][2], text)
 
     def _run(self, built, tips):
@@ -300,23 +300,23 @@ class AutomaticRootTest(unittest.TestCase):
         known = json.loads((ROOT / ".github/known-good.json").read_text())
         device = json.loads((ROOT / ".github/device.json").read_text())
         sets, root = update_check.automatic_sets(known, device)
-        self.assertEqual(root, "SukiSU-Ultra")
+        self.assertEqual(root, "SukiSU-Nova")
         key, features, _ = update_check.select_automatic_candidate_composition(sets)
         entry = {f: "d" * 40 for f in sets[key] if f.endswith("_commit")}
         built = {key: {**sets[key], **entry, "feature_set": features}}
         summary, asked = self._run(built, {})
         self.assertEqual(summary["updates"], 0)
-        self.assertEqual(summary["build_inputs"]["root_flavor"], "SukiSU-Ultra")
+        self.assertEqual(summary["build_inputs"]["root_flavor"], "SukiSU-Nova")
         self.assertFalse(any("KernelSU-Next" in u or "FinaSU" in u for u in asked))
-        moved, _ = self._run(built, {update_check.ROOT_SOURCES["SukiSU-Ultra"][1]: "e" * 40})
+        moved, _ = self._run(built, {update_check.ROOT_SOURCES["SukiSU-Nova"][1]: "e" * 40})
         self.assertEqual((moved["updates"], moved["update_plan"]["action"]), (1, "full_build"))
         first, _ = self._run(None, {})
-        self.assertEqual(first["sets"][key][update_check.ROOT_SOURCES["SukiSU-Ultra"][0]]["status"], "newer")
+        self.assertEqual(first["sets"][key][update_check.ROOT_SOURCES["SukiSU-Nova"][0]]["status"], "newer")
 
     def test_the_branch_sukisu_left_behind_does_not_bring_the_old_driver_back(self):
         sukisu = json.loads((ROOT / ".github/sukisu.json").read_text())
         stale, driver = sukisu["stale_builtin"], sukisu["pin"]
-        name, url, _ = update_check.ROOT_SOURCES["SukiSU-Ultra"]
+        name, url, _ = update_check.ROOT_SOURCES["SukiSU-Nova"]
         known = json.loads((ROOT / ".github/known-good.json").read_text())
         sets, _ = update_check.automatic_sets(known, json.loads((ROOT / ".github/device.json").read_text()))
         key, features, _ = update_check.select_automatic_candidate_composition(sets)

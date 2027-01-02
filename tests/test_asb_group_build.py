@@ -584,7 +584,7 @@ class PublishRunsTests(unittest.TestCase):
     def test_seven_nova_builds_are_posted_under_their_own_name(self):
         nova = {k: v.replace("KernelSU-Next", "SukiSU-Nova").replace("-KRILIKD-", "-20270102-0354-KRILIKD-") for k, v in self.KERNELS.items() if k != "66"}
         edits = []
-        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra", "ASB_PERF_MODE": "bore_adios_fair"}):
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Nova", "ASB_PERF_MODE": "bore_adios_fair"}):
             caption = self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova, edits=edits)[0]
         self.assertIn("SukiSU Nova · 4K", caption)
         self.assertNotIn("KernelSU-Next", caption)
@@ -594,7 +594,7 @@ class PublishRunsTests(unittest.TestCase):
         flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
         self.assertIn("🧩 SukiSU Nova", flat)
         old = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
-        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra"}):   # builds before the new names
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Nova"}):   # builds before the new names
             self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=old)
         with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
             self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova)
@@ -604,7 +604,7 @@ class PublishRunsTests(unittest.TestCase):
         release = {"tag_name": "nova", "html_url": "https://example.org/rel", "body": "", "assets": [
             {"name": "SukiSU_v3.0.1_35207-release.apk", "browser_download_url": "https://example.org/apk"}]}
         args = dict(runs="11,44,22,33,88,55,77", checked="", kernels=nova, manager=None)
-        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra", "ASB_PERF_MODE": "bore_adios_fair"}):
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Nova", "ASB_PERF_MODE": "bore_adios_fair"}):
             edits = []
             with patch.object(subject, "group_release", return_value=release):
                 self.run_publish(edits=edits, **args)

@@ -55,7 +55,7 @@ ROOT_SOURCES = {
     "KernelSU-Next": ("https://github.com/pershoot/KernelSU-Next", "refs/heads/dev-susfs"),
     "KernelSU": ("https://github.com/tiann/KernelSU", "HEAD"),
     "BakaSU": ("https://github.com/Baka-SU/BakaSU", "HEAD"),
-    "SukiSU-Ultra": ("https://github.com/SukiSU-Ultra/SukiSU-Ultra", "HEAD"),
+    "SukiSU-Nova": ("https://github.com/SukiSU-Ultra/SukiSU-Ultra", "HEAD"),
     "KowSU": ("https://github.com/KOWX712/KernelSU", "HEAD"),
     "FinaSU": ("https://github.com/LyraVoid/FinaSU", "HEAD"),
 }
@@ -132,7 +132,7 @@ def _flavor_label(flavor: str) -> str:
     the same family ("+oneplus#ace_5") names its phone."""
     flavor, _, device = flavor.partition("#")
     base = flavor.removesuffix("+oneplus")
-    text = {"NoRoot": "No Root"}.get(base, root_name(base))
+    text = {"NoRoot": "No Root"}.get(base, base)
     if flavor.endswith("+oneplus"):
         text = ("" if base == "KernelSU-Next" else text + " ") + "OnePlus source"
     return text + (f" ({device.replace('_', ' ').title()})" if device else "")
@@ -154,7 +154,7 @@ def snapshot_from_runs(run_ids: list[str]) -> dict:
             with tempfile.TemporaryDirectory() as tmp:
                 subprocess.run(["gh", "run", "download", run_id, "--repo", repo(), "--name", pins_name, "--dir", tmp],
                                capture_output=True, check=True)
-                data = json.loads((Path(tmp) / "known-good-candidate.json").read_text())
+                data = json.loads(root_name((Path(tmp) / "known-good-candidate.json").read_text()))
             for key, pins in data.items():
                 m = PINS_KEY.match(key)
                 if not m or not isinstance(pins, dict):
@@ -202,7 +202,7 @@ def previous_release(current_runs: set[int], flavors: set[str] | None = None) ->
         if asset:
             raw = gh("api", "-H", "Accept: application/octet-stream",
                      f"repos/{repo()}/releases/assets/{asset['id']}", binary=True)
-            snap = json.loads(raw)
+            snap = json.loads(root_name(raw if isinstance(raw, str) else raw.decode()))
         else:
             ids = list(dict.fromkeys(re.findall(r"/actions/runs/(\d+)", rel.get("body") or "")))
             if not ids:
@@ -232,7 +232,7 @@ def _component_source(field: str, family: str, entry: dict) -> tuple[str, str, s
         if field == "root_commit":
             flavor = str(entry["root_flavor"]).removesuffix("+oneplus")
             url, ref = ROOT_SOURCES.get(flavor, ("", ""))
-            return root_name(flavor), url, ref
+            return flavor, url, ref
         if field == "kernel_source_commit":
             pins = entry["pins"]
             if pins.get("kernel_source") == "oneplus" and pins.get("oem_repo"):
@@ -543,7 +543,7 @@ def snapshot_from_dir(art: Path, run_number: str = "") -> dict:
         name = folder.name
         if name.endswith("-Pins"):
             try:
-                data = json.loads((folder / "known-good-candidate.json").read_text())
+                data = json.loads(root_name((folder / "known-good-candidate.json").read_text()))
             except (ValueError, OSError):
                 data = {}
             for key, pins in (data.items() if isinstance(data, dict) else ()):
@@ -618,7 +618,7 @@ def owner_main(a) -> int:
     prev: dict = {}
     if a.owner_prev and Path(a.owner_prev).is_file():
         try:
-            prev = json.loads(Path(a.owner_prev).read_text())
+            prev = json.loads(root_name(Path(a.owner_prev).read_text()))
         except ValueError:
             prev = {}
     prev = prev if isinstance(prev, dict) else {}

@@ -17,7 +17,7 @@ on:
         type: choice
         options:
           - KernelSU-Next
-          - SukiSU-Ultra
+          - SukiSU-Nova
           - FinaSU
         default: KernelSU-Next
         required: false

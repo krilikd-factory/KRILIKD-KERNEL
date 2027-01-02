@@ -80,7 +80,7 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
 ROOT_SOURCES = {
     "KernelSU-Next": ("KernelSU-Next (pershoot dev-susfs)", "https://github.com/pershoot/KernelSU-Next", "refs/heads/dev-susfs"),
     "FinaSU": ("FinaSU", "https://github.com/LyraVoid/FinaSU.git", "refs/heads/master"),
-    "SukiSU-Ultra": ("SukiSU Nova (builtin)", "https://github.com/SukiSU-Ultra/SukiSU-Ultra.git", "refs/heads/builtin"),
+    "SukiSU-Nova": ("SukiSU Nova (builtin)", "https://github.com/SukiSU-Ultra/SukiSU-Ultra.git", "refs/heads/builtin"),
 }
 
 
@@ -393,7 +393,7 @@ def main() -> int:
             if not url:
                 continue
             tip = ls_remote(url, ref).get(ref, "")
-            if url == ROOT_SOURCES["SukiSU-Ultra"][1] and tip == sukisu["stale_builtin"]:
+            if url == ROOT_SOURCES["SukiSU-Nova"][1] and tip == sukisu["stale_builtin"]:
                 tip = sukisu["pin"]  # the branch on GitHub is left behind, see sukisu.json
             if not tip:
                 row(name, pinned, "", "?", "unreachable")

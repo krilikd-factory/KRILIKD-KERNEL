@@ -25,7 +25,7 @@ TARGETS = {
 }
 
 
-ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Ultra", "KowSU", "FinaSU")
+ROOT_FLAVORS = ("KernelSU-Next", "KernelSU", "BakaSU", "SukiSU-Nova", "KowSU", "FinaSU")
 # Display order (group post, release run_ids): 6.12.69, 6.12.38, 6.6, 6.1 OnePlus 12 (GKI), 6.1
 # OnePlus 12 (OnePlus source), 6.1 OnePlus 13R, 6.1 OnePlus Ace 5, then the extra 6.12.69 No Root
 # kernel (extras stay last: it is optional).
@@ -63,7 +63,7 @@ def kernel_artifact_suffix(target, root):
     """End of the AnyKernel3 artifact name of a target's build: variant, phone tag, KRILIKD
     (as plain() gives it: without the build stamp)."""
     tag = ONEPLUS_SOURCE.get(target, ("", ""))[1]
-    return "-" + ARTIFACT_VARIANT.get(root, root_name(root)) + ("-" + tag if tag else "") + "-KRILIKD-AnyKernel3"
+    return "-" + ARTIFACT_VARIANT.get(root, root) + ("-" + tag if tag else "") + "-KRILIKD-AnyKernel3"
 
 
 def extra_noroot_enabled():
@@ -321,7 +321,7 @@ def references_from_runs():
 
 
 # The name readers know, where it is not the build system's own.
-ROOT_TITLES = {"SukiSU-Ultra": "SukiSU Nova"}
+ROOT_TITLES = {"SukiSU-Nova": "SukiSU Nova"}
 
 
 def root_title(root):
@@ -469,7 +469,7 @@ def publish_group():
         raise RuntimeError("Bot token and valid ASB_KERNEL_TOPIC_ID are required")
     references = [json.loads(path.read_text()) for path in Path("build-references").glob("*/asb-build-reference.json")]
     for entry in references:
-        entry.setdefault("root_flavor", "KernelSU-Next")  # older saved builds
+        entry["root_flavor"] = root_name(entry.get("root_flavor", "KernelSU-Next"))  # older saved builds
     pairs = [(entry["target"], entry["root_flavor"]) for entry in references]
     extras = [pair for pair in pairs if pair[0] in EXTRA_TARGETS]
     roots = {root for target, root in pairs if target not in EXTRA_TARGETS}
@@ -500,7 +500,7 @@ def publish_group():
                 # Runs of 24.12.2026 carry only the spoofed manager; their release holds the stock one.
                 from_release = next((a["name"] for a in release["assets"]
                                      if re.fullmatch(r"KernelSU_Next_.*\.apk", a["name"]) and "spoofed" not in a["name"].lower()), "")
-            if root == "SukiSU-Ultra" and root not in managers_added and not managers and release:
+            if root == "SukiSU-Nova" and root not in managers_added and not managers and release:
                 # Interface 7 builds carry no manager: upstream has not released 3.0.1 on GitHub.
                 from_release = next((a["name"] for a in release["assets"]
                                      if re.fullmatch(r"SukiSU.*\.apk", a["name"])), "")

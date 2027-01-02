@@ -73,7 +73,7 @@ def resolve(flavor="FinaSU", key="finasu", **env):
 
 class ReleaseFallback(unittest.TestCase):
     def test_release_apk_when_ci_has_no_build_of_the_commit(self):
-        for flavor, key in (("FinaSU", "finasu"), ("SukiSU-Ultra", "sukisu-ultra")):
+        for flavor, key in (("FinaSU", "finasu"), ("SukiSU-Nova", "sukisu-ultra")):
             p, rec = resolve(flavor, key, REL_JSON=release("m-release.apk"))
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual((rec["flavor"], rec["source"], rec["run_id"], rec["stock"]), (key, "release", None, KERNEL))

@@ -43,8 +43,8 @@ def file_name(variant, tag="", stamp="20270102-0354", page="4k", sublevel="157")
 
 class FileName(unittest.TestCase):
     def test_nova_and_the_stamp_are_in_the_name(self):
-        self.assertEqual(file_name("SukiSU-Ultra", "Ace5"), BASE + "-SukiSU-Nova-Ace5-20270102-0354")
-        self.assertEqual(file_name("SukiSU-Ultra", page="16k"), BASE + "-SukiSU-Nova-16k-20270102-0354")
+        self.assertEqual(file_name("SukiSU-Nova", "Ace5"), BASE + "-SukiSU-Nova-Ace5-20270102-0354")
+        self.assertEqual(file_name("SukiSU-Nova", page="16k"), BASE + "-SukiSU-Nova-16k-20270102-0354")
         self.assertEqual(file_name("KernelSU-Next"), BASE + "-KernelSU-Next-20270102-0354")
         self.assertEqual(file_name("NoRoot", stamp=""), BASE + "-NoRoot")
         with self.assertRaises(ValueError):
@@ -52,13 +52,13 @@ class FileName(unittest.TestCase):
 
     def test_plain_removes_only_the_stamp(self):
         for end in ("-KRILIKD-AnyKernel3", "-KRILIKD-AnyKernel3.zip", "-BuildInfo", "-Pins", ""):
-            self.assertEqual(names.plain(file_name("SukiSU-Ultra", "Ace5") + end), BASE + "-SukiSU-Nova-Ace5" + end)
+            self.assertEqual(names.plain(file_name("SukiSU-Nova", "Ace5") + end), BASE + "-SukiSU-Nova-Ace5" + end)
             self.assertEqual(names.plain(BASE + "-SukiSU-Ultra" + end), BASE + "-SukiSU-Nova" + end)
 
     def test_the_group_build_takes_what_the_build_names(self):
         sys.path.insert(0, str(SCRIPTS))
         import asb_group_build as group
-        for root, variant in (("SukiSU-Ultra", "SukiSU-Ultra"), ("KernelSU-Next", "KernelSU-Next"), ("No Root", "NoRoot")):
+        for root, variant in (("SukiSU-Nova", "SukiSU-Nova"), ("KernelSU-Next", "KernelSU-Next"), ("No Root", "NoRoot")):
             for target in group.TARGET_ORDER:
                 tag = group.ONEPLUS_SOURCE.get(target, ("", ""))[1]
                 kernel = file_name(variant, tag) + "-KRILIKD-AnyKernel3"

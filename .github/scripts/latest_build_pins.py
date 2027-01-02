@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import update_check
+from kernel_names import root_name
 
 def gh(*args):
     result = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
@@ -40,7 +41,7 @@ def main():
                 if result.returncode or not path.is_file():
                     continue
                 try:
-                    data = json.loads(path.read_text())
+                    data = json.loads(root_name(path.read_text()))
                     pins = data[key]
                 except (ValueError, KeyError, TypeError):
                     continue
