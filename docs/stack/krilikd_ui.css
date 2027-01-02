@@ -70,11 +70,11 @@ html[data-theme="light"]{
  * background. Cards stand on a plain canvas, so the picture is the one a real blur gives, without
  * masks and backdrop filters, which made every page switch and scroll miss frames on a phone. */
 html[data-glass]{
-  --glass-edge:rgba(255,255,255,.11);--card-rim:rgba(255,255,255,.3) rgba(255,255,255,.09) rgba(95,240,194,.2) rgba(255,255,255,.17);
+  --glass-edge:rgba(255,255,255,.11);--card-rim:rgba(255,255,255,.13);
   --rim:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.07) 28%,rgba(255,255,255,.03) 62%,rgba(95,240,194,.3));
   --card:radial-gradient(120% 100% at 0 0,rgba(255,255,255,.1),transparent 62%) 0 0/100% 200px no-repeat,radial-gradient(90% 100% at 100% 100%,rgba(62,230,176,.06),transparent 66%) 0 100%/100% 160px no-repeat,#080C0B;
   --card-edge:var(--glass-edge);
-  --card-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  --card-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(95,240,194,.12);
   --well:rgba(255,255,255,.045);
   --control:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(12,18,15,.5);
   --control-edge:var(--glass-edge);
@@ -87,10 +87,10 @@ html[data-glass]{
 html[data-glass][data-theme="light"]{
   --canvas:#E6EBEC;--bg:#E6EBEC;
   --muted:#4C535C;--faint:#59606A;
-  --glass-edge:rgba(255,255,255,.85);--card-rim:#fff rgba(255,255,255,.85) rgba(0,124,99,.16) #fff;
+  --glass-edge:rgba(255,255,255,.85);--card-rim:rgba(255,255,255,.9);
   --rim:linear-gradient(135deg,#fff,rgba(255,255,255,.35) 30%,rgba(0,124,99,.1) 64%,rgba(255,255,255,.95));
   --card:radial-gradient(120% 100% at 0 0,#fff,rgba(255,255,255,0) 64%) 0 0/100% 200px no-repeat,radial-gradient(90% 100% at 100% 100%,rgba(170,232,212,.3),rgba(170,232,212,0) 66%) 0 100%/100% 160px no-repeat,#F4F6F7;
-  --card-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(16,40,32,.06),0 16px 32px -20px rgba(16,40,32,.34);
+  --card-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,124,99,.16),0 1px 2px rgba(16,40,32,.06),0 16px 32px -20px rgba(16,40,32,.34);
   --well:rgba(20,50,42,.055);
   --control:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,.5));
   --dock:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,.3) 48%,rgba(214,242,233,.6)) padding-box,linear-gradient(#F1F6F5,#F1F6F5) padding-box,var(--rim) border-box;
@@ -151,7 +151,7 @@ html .card:not(.sheet),html .hero{
 }
 /* The bright rim of a glass edge: light enters top left and leaves bottom right. On what floats it
  * is the last layer of the background, seen through a clear border. Cards can be many screens tall,
- * so theirs is the border itself. */
+ * so theirs is a border of one colour with two inner lines: four colours on a round border are slow to draw. */
 html[data-glass] :is(.tabbar,.sheet,.toast,.kui-menu){border-color:transparent}
 html[data-glass] .card:not(.sheet){border-color:var(--card-rim)}
 /* The state card: its tone is a light falling from above, the same in every module. */
@@ -211,7 +211,7 @@ html .tabbar{
 html .tabbar button{
   position:relative;z-index:1;flex:1 1 0;min-width:0;min-height:60px;padding:6px 2px;border:0;background:none;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  color:var(--muted);transition:color .2s;
+  color:var(--muted);transition:none;
 }
 html .tab-ico{position:relative;width:60px;height:32px;display:flex;align-items:center;justify-content:center;background:none;box-shadow:none;transform:none;transition:transform .2s var(--ease)}
 html .tab-ico svg{width:22px;height:22px}
