@@ -582,7 +582,7 @@ class PublishRunsTests(unittest.TestCase):
         return captions
 
     def test_seven_nova_builds_are_posted_under_their_own_name(self):
-        nova = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
+        nova = {k: v.replace("KernelSU-Next", "SukiSU-Nova").replace("-KRILIKD-", "-20270102-0354-KRILIKD-") for k, v in self.KERNELS.items() if k != "66"}
         edits = []
         with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra", "ASB_PERF_MODE": "bore_adios_fair"}):
             caption = self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova, edits=edits)[0]
@@ -593,11 +593,14 @@ class PublishRunsTests(unittest.TestCase):
         self.assertEqual(caption.count("собрано и проверено в CI · BORE + ADIOS + FAIR · "), 5, "6.6 and the four 6.1 kernels")
         flat = [b["text"] for r in edits[0]["inline_keyboard"] for b in r]
         self.assertIn("🧩 SukiSU Nova", flat)
+        old = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
+        with patch.dict(os.environ, {"ASB_RUNS_ROOT": "SukiSU-Ultra"}):   # builds before the new names
+            self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=old)
         with self.assertRaises(RuntimeError):   # the KernelSU-Next default refuses these builds
             self.run_publish(runs="11,44,22,33,88,55,77", checked="", kernels=nova)
 
     def test_nova_manager_comes_from_the_release_when_no_build_carries_it(self):
-        nova = {k: v.replace("KernelSU-Next", "SukiSU-Ultra") for k, v in self.KERNELS.items() if k != "66"}
+        nova = {k: v.replace("KernelSU-Next", "SukiSU-Nova").replace("-KRILIKD-", "-20270102-0354-KRILIKD-") for k, v in self.KERNELS.items() if k != "66"}
         release = {"tag_name": "nova", "html_url": "https://example.org/rel", "body": "", "assets": [
             {"name": "SukiSU_v3.0.1_35207-release.apk", "browser_download_url": "https://example.org/apk"}]}
         args = dict(runs="11,44,22,33,88,55,77", checked="", kernels=nova, manager=None)

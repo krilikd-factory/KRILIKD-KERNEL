@@ -315,6 +315,17 @@ jobs:
           echo "GIT_AUTHOR_DATE=${GIT_DATE}" >> $GITHUB_ENV
           echo "Build timestamp set to: $(date -u -d @${SOURCE_DATE_EPOCH} '+%Y-%m-%d %H:%M:%S UTC') (epoch: $SOURCE_DATE_EPOCH)"
 
+      # Date and time in the file names, so saved versions of one kernel can be told apart. Only
+      # the names carry it: the kernel itself keeps its reproducible build date.
+      - name: Build stamp for the file names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stamp="$(python3 -I .github/scripts/kernel_names.py stamp)"
+          echo "KRILIKD_BUILD_STAMP=$stamp" | tee -a "$GITHUB_ENV"
+
       - name: Extract Sublevel and Set File Name
         id: extract
         uses: ./.github/actions/extract-sublevel-file-name

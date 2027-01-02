@@ -38,6 +38,10 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kernel_names import plain, root_name  # noqa: E402
 
 # build job id -> SUSFS branch variant (release-notes naming), used to pick
 # the family's SUSFS pin from the SUSFS_* env vars.
@@ -97,7 +101,7 @@ FLAVOR_MANAGERS = {
 # KernelSU-Next with its trailing spoofed link, then BakaSU with its spoofed.
 # Any other flavor keeps alphabetical order after these.
 MANAGER_FLAVOR_ORDER = ["KernelSU", "KernelSU-Next", "BakaSU",
-                        "SukiSU-Ultra", "KowSU"]
+                        "SukiSU-Nova", "KowSU"]
 
 
 def ordered_manager_flavors(flavors) -> list:
@@ -225,7 +229,7 @@ def main() -> int:
 
     fams = {}
     for j in jobs:
-        name = j.get("name") or ""
+        name = root_name(j.get("name") or "")
         fam = family_of(name)
         if not fam.startswith("build-android") or fam in EXCLUDED:
             continue  # resolve-sources, nomount, rej, release, ...
@@ -321,7 +325,7 @@ def main() -> int:
         # built a sublevel gets its own link (a KernelSU-Next + BakaSU
         # dispatch produces two kernels per version - both link).
         FLAVOR_ORDER = ["KernelSU-Next", "KernelSU", "BakaSU",
-                        "SukiSU-Ultra", "KowSU"]
+                        "SukiSU-Nova", "KowSU"]
         flav_order = [f for f in FLAVOR_ORDER if f in e["flavors"]] + \
                      sorted(f for f in e["flavors"] if f not in FLAVOR_ORDER)
         sub_flav = {}  # (tag, flavor) -> nightly.link url
@@ -338,7 +342,7 @@ def main() -> int:
                 if re.search(r"\.X(?=[.-])", art_name):
                     pat = re.sub(r"\.X(?=[.-])", ".*", art_name)
                 for a in artifacts:
-                    aname = a.get("name", "")
+                    aname = plain(a.get("name", ""))
                     if "id" not in a:
                         continue
                     normalized_name = aname.removesuffix("-KRILIKD-AnyKernel3") + "-AnyKernel3" if aname.endswith("-KRILIKD-AnyKernel3") else aname

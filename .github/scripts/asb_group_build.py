@@ -10,6 +10,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kernel_names import plain, root_name  # noqa: E402
+
 TARGETS = {
     "OnePlus 12 · android14-6.1.157": ("6.1.x-android14", "2025-12"),
     "OnePlus 12 · android14-6.1.157 (OnePlus source)": ("6.1.x-android14", "2025-12"),
@@ -57,9 +60,10 @@ ARTIFACT_VARIANT = {"No Root": "NoRoot"}
 
 
 def kernel_artifact_suffix(target, root):
-    """End of the AnyKernel3 artifact name of a target's build: variant, phone tag, KRILIKD."""
+    """End of the AnyKernel3 artifact name of a target's build: variant, phone tag, KRILIKD
+    (as plain() gives it: without the build stamp)."""
     tag = ONEPLUS_SOURCE.get(target, ("", ""))[1]
-    return "-" + ARTIFACT_VARIANT.get(root, root) + ("-" + tag if tag else "") + "-KRILIKD-AnyKernel3"
+    return "-" + ARTIFACT_VARIANT.get(root, root_name(root)) + ("-" + tag if tag else "") + "-KRILIKD-AnyKernel3"
 
 
 def extra_noroot_enabled():
@@ -298,7 +302,7 @@ def references_from_runs():
         names = [a["name"] for a in json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"] if not a["expired"]]
         kernels = [n for n in names if n.endswith("-AnyKernel3")]
         if (len(kernels) != 1 or not kernels[0].startswith(prefixes[target])
-                or not kernels[0].endswith(kernel_artifact_suffix(target, root))):
+                or not plain(kernels[0]).endswith(kernel_artifact_suffix(target, root))):
             raise RuntimeError(f"Run {run_id} does not hold the {target} {root} kernel")
         if gate:
             info_name = kernels[0].replace("-KRILIKD-AnyKernel3", "-BuildInfo")

@@ -44,6 +44,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kernel_names import root_name  # noqa: E402
 import update_check  # noqa: E402  (commits_between: the same history reads as Update Check)
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -131,7 +132,7 @@ def _flavor_label(flavor: str) -> str:
     the same family ("+oneplus#ace_5") names its phone."""
     flavor, _, device = flavor.partition("#")
     base = flavor.removesuffix("+oneplus")
-    text = {"NoRoot": "No Root"}.get(base, base)
+    text = {"NoRoot": "No Root"}.get(base, root_name(base))
     if flavor.endswith("+oneplus"):
         text = ("" if base == "KernelSU-Next" else text + " ") + "OnePlus source"
     return text + (f" ({device.replace('_', ' ').title()})" if device else "")
@@ -231,7 +232,7 @@ def _component_source(field: str, family: str, entry: dict) -> tuple[str, str, s
         if field == "root_commit":
             flavor = str(entry["root_flavor"]).removesuffix("+oneplus")
             url, ref = ROOT_SOURCES.get(flavor, ("", ""))
-            return flavor, url, ref
+            return root_name(flavor), url, ref
         if field == "kernel_source_commit":
             pins = entry["pins"]
             if pins.get("kernel_source") == "oneplus" and pins.get("oem_repo"):

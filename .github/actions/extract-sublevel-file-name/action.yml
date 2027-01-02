@@ -60,7 +60,10 @@ runs:
         FILE_NAME="${{ inputs.kernel_version }}.${SUBLEVEL}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}"
         # Append variant only when it's provided and not the default 'Normal'
         if [ -n "${{ inputs.variant }}" ] && [ "${{ inputs.variant }}" != "Normal" ]; then
-          FILE_NAME="${FILE_NAME}-${{ inputs.variant }}"
+          # The variant is the build system's id (SukiSU's repository is still called
+          # SukiSU-Ultra); the file is named after the manager it works with, SukiSU Nova.
+          VARIANT="${{ inputs.variant }}"
+          FILE_NAME="${FILE_NAME}-${VARIANT/#SukiSU-Ultra/SukiSU-Nova}"
         fi
         # A OnePlus-source build for a catalog phone (13R, Ace 5, ...) names the phone, so it
         # cannot be mistaken for the generic GKI of the same version (which does not boot there).
@@ -72,6 +75,11 @@ runs:
         # Only non-default page sizes are tagged, so 4k artifact names stay as-is.
         if [ "${{ inputs.page_size }}" = "16k" ]; then
           FILE_NAME="${FILE_NAME}-16k"
+        fi
+        # Build date and time, last (build.yml "Build stamp for the file names", kernel_names.py).
+        if [ -n "${KRILIKD_BUILD_STAMP:-}" ]; then
+          [[ "$KRILIKD_BUILD_STAMP" =~ ^[0-9]{8}-[0-9]{4}$ ]] || { echo "Invalid build stamp '$KRILIKD_BUILD_STAMP'" >&2; exit 1; }
+          FILE_NAME="${FILE_NAME}-${KRILIKD_BUILD_STAMP}"
         fi
 
         echo "SUBLEVEL=$SUBLEVEL" >> "$GITHUB_ENV"

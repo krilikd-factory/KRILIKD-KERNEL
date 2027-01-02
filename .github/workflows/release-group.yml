@@ -90,7 +90,10 @@ jobs:
             [ -n "$first" ] || ! grep -qE '\.apk$' <<< "$names" || first="$id"
             k="$(grep -- '-AnyKernel3$' <<< "$names" || true)"
             [ "$(printf '%s\n' "$k" | grep -c .)" = 1 ] || { echo "::error::run $id needs exactly one AnyKernel3 artifact"; exit 1; }
-            [ ! -e "out/$k.zip" ] || { echo "::error::two runs carry the same kernel $k"; exit 1; }
+            # Two builds of one kernel differ in the build stamp (kernel_names.py), so it is left out here.
+            same="$(sed -E 's/-20[0-9]{6}-[0-9]{4}-KRILIKD-/-KRILIKD-/; s/SukiSU-Ultra/SukiSU-Nova/' <<< "$k")"
+            [ ! -e "work/same-$same" ] || { echo "::error::two runs carry the same kernel $same"; exit 1; }
+            touch "work/same-$same"
             gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "$k" --dir "work/$k"
             (cd "work/$k" && zip -qr -9 -X "$GITHUB_WORKSPACE/out/$k.zip" .)
           done

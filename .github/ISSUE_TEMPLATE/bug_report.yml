@@ -45,7 +45,7 @@ body:
     id: root
     attributes:
       label: Root implementation
-      options: [KernelSU-Next, KernelSU, SukiSU Ultra, BakaSU, FinaSU, KowSU]
+      options: [KernelSU-Next, KernelSU, SukiSU Nova, BakaSU, FinaSU, KowSU]
     validations:
       required: true
   - type: input

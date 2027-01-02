@@ -44,7 +44,7 @@ SukiSU Nova / KernelSU-Next · SUSFS · modern schedulers · AutoSystemBoost int
 
 | Feature | What it brings | Build and device notes |
 |---|---|---|
-| 👑 **Root** | Releases come with SukiSU Nova (`SukiSU-Ultra` in the file name) or KernelSU-Next; the build system also makes KernelSU, BakaSU, KowSU, FinaSU and no-root kernels | Use the manager that matches the selected root. SUSFS compatibility depends on the variant. |
+| 👑 **Root** | Releases come with SukiSU Nova (`SukiSU-Nova` in the file name; `SukiSU-Ultra` up to 01.01.2027) or KernelSU-Next; the build system also makes KernelSU, BakaSU, KowSU, FinaSU and no-root kernels | Use the manager that matches the selected root. SUSFS compatibility depends on the variant. |
 | 🛡️ **SUSFS** | Kernel-side privacy integration for compatible KernelSU setups | Requires a compatible userspace setup: in this stack [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS) is the user-space module that drives it. Availability does not guarantee that every app will accept the device; Play Integrity and keystore attestation are the job of [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY). |
 | 🧩 **NoMount** | Kernel-side NoMount support for the module mounting setup | Built in by default; the userspace metamodule ships as a separate release file. |
 | 🔐 **Baseband Guard** | Protects critical partitions and device nodes from unauthorized writes | Applies when BBG is selected for the build. |
@@ -126,7 +126,7 @@ Open **Actions → [Build Kernels](https://github.com/krilikd-factory/KRILIKD-KE
 
 | Artifact | What you can inspect |
 |---|---|
-| 📦 **AnyKernel3** | Flashable kernel ZIP with the install guard |
+| 📦 **AnyKernel3** | Flashable kernel ZIP with the install guard. The name carries the build date and time, Moscow: `…-SukiSU-Nova-20270102-0354-KRILIKD-AnyKernel3.zip` |
 | 📋 **BuildInfo** | Final `.config`, Source provenance, Patch lifecycle decisions, capabilities and safety checks |
 | 📌 **Pins** | Exact component revisions and a device-validation template |
 | 🧩 **Companion modules** | Matching VPN Hide and NoMount files when selected |

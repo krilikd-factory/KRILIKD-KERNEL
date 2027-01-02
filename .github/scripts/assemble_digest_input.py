@@ -29,13 +29,17 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kernel_names import plain  # noqa: E402
 
 # Display label -> root id (inverse of ROOT_MATRIX in main.yml).
 RID_BY_LABEL = {
     "KernelSU-Next": "next",
     "KernelSU": "kernelsu",
     "BakaSU": "bakasu",
-    "SukiSU-Ultra": "sukisu-ultra",
+    "SukiSU-Nova": "sukisu-ultra",
     "KowSU": "kowsu",
 }
 # Longest-first so 'KernelSU' doesn't shadow 'KernelSU-Next'.
@@ -108,9 +112,10 @@ def main() -> int:
                   file=sys.stderr)
             continue
 
+        kernel = plain(file_name)
         flavor = ""
         for label in LABELS:
-            if file_name.endswith("-" + label):
+            if kernel.endswith("-" + label):
                 flavor = label
                 break
         if not flavor:
@@ -118,7 +123,7 @@ def main() -> int:
             print(f"assemble-digest: can't find flavor label in {entry}",
                   file=sys.stderr)
             continue
-        tag = file_name[: -(len(flavor) + 1)]
+        tag = kernel[: -(len(flavor) + 1)]
         if tag.endswith("-16k"):
             tag = tag[: -len("-16k")]  # display tag matches the job-name form
 
