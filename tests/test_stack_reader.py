@@ -138,6 +138,14 @@ class StackReaderTest(unittest.TestCase):
         kv = self.read()
         self.assertEqual({kv["owner.props"], kv["owner.unmount"], kv["owner.phantom_limit"]}, {"krisusfs"})
 
+    def test_a_module_being_removed_owns_nothing(self):
+        self.module("krisusfs")
+        self.module("specter")
+        self.module("krintegrity", "remove")
+        self.assertEqual(self.read()["owner.props"], "specter")
+        self.module("specter", "remove")
+        self.assertEqual(self.read()["owner.props"], "krisusfs")
+
     def test_hostile_values_are_dropped(self):
         self.module("krisusfs", version='1"; reboot; <b>', code="$(id)")
         kv = self.read()
