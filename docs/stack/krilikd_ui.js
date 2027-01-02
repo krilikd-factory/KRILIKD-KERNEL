@@ -68,18 +68,17 @@
     function place() {
       var b = bar.querySelectorAll("button"), i = 0;
       while (i < b.length && b[i].getAttribute("aria-current") !== "page") i++;
-      if (i === b.length || !b[i].offsetWidth) return;
-      if (last >= 0 && i !== last) {
+      if (i === b.length || i === last) return;
+      if (last >= 0) {
         root.setAttribute("data-dir", i > last ? "1" : "-1");
         bar.style.setProperty("--ind-k", i % 2 ? "kui-pill" : "kui-pill2");
         bar.classList.add("ind-anim");
-      } else if (i === last) bar.classList.remove("ind-anim");
+      }
       last = i;
-      bar.style.setProperty("--ind-x", b[i].offsetLeft + "px");
-      bar.style.setProperty("--ind-w", b[i].offsetWidth + "px");
+      bar.style.setProperty("--ind-i", i);
+      bar.style.setProperty("--ind-n", b.length);
     }
     new MutationObserver(place).observe(bar, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
-    addEventListener("resize", place);
     place();
   }
 

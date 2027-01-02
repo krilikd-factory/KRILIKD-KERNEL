@@ -73,3 +73,7 @@ colours, materials and movements, and each module keeps its own mark, seal and l
 - One column: `--side` and `--column` set the side edges of header, cards, tab bar and windows. The tab bar is
   never wider than the cards above it; `kui-page` goes on the element that holds the views (`main`).
 - Motion uses opacity and transform, ends by itself, and is off with reduced motion. No timers.
+- Cost: no `backdrop-filter`, no CSS mask or filter on a card, a bar or a window. Glass is painted as gradients of
+  a fixed height, so a tall card costs what a short one does. Rows of long pages get `content-visibility:auto`.
+  Endless animations only move whole elements by transform or opacity, never parts inside an SVG or a
+  background position: those repaint the page on every frame. A page switch measures nothing.
